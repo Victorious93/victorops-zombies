@@ -21,10 +21,11 @@ var crawl := false         ## procedural crawl (rigs without a Crawl clip): arms
 
 func configure(type: String) -> void:
 	match type:
-		"sprinter": hunch = 0.6; lurch = 0.08; gait_hz = 2.6; twitch_rate = 1.2
+		"sprinter": hunch = 0.7; lurch = UndeadLook.sprinter_lurch(); gait_hz = 2.35; twitch_rate = 1.35
+		"courser": hunch = 0.85; lurch = 0.2; gait_hz = 3.2; twitch_rate = 0.8
 		"brute", "warden": hunch = 0.2; lurch = 0.06; gait_hz = 1.2; twitch_rate = 0.3
 		"bloater": hunch = 0.15; lurch = 0.18; gait_hz = 1.1; twitch_rate = 0.4
-		_: hunch = randf_range(0.25, 0.5); lurch = randf_range(0.08, 0.18); gait_hz = randf_range(1.3, 1.9)
+		_: hunch = UndeadLook.walker_hunch(randf()); lurch = randf_range(0.10, 0.22); gait_hz = randf_range(1.2, 1.8)
 
 func _bone(n: String) -> int:
 	if not bones.has(n): bones[n] = get_skeleton().find_bone(n) if get_skeleton() else -1
@@ -66,6 +67,6 @@ func _process_modification_with_delta(dt: float) -> void:
 	if reach > 0.01:
 		var sway := sin(_t * 3.0) * 0.12
 		for s in [["L", 1.0], ["R", -1.0]]:
-			_add("UpperArm.%s" % s[0], Vector3.RIGHT, -reach * (1.25 + sway * s[1]))
+			_add("UpperArm.%s" % s[0], Vector3.RIGHT, -reach * (1.45 + sway * s[1]))
 			_add("LowerArm.%s" % s[0], Vector3.RIGHT, -reach * 0.25)
 			_add("Arm.%s" % s[0], Vector3.RIGHT, -reach * 1.2)

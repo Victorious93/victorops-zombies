@@ -346,15 +346,15 @@ func _update_rounds(dt: float) -> void:
 			boss_pending = Rounds.is_boss(round)
 			if boss_pending:
 				to_spawn = Rounds.boss_escort(round)
-				hud.banner("Round %d · THE WARDEN" % round, 4.0)
 				announce("ann_boss_v7"); sfx.play("boss_roar_v7", 0)
-			elif Rounds.is_special(round):
-				hud.banner("Round %d · FRENZY" % round, 3.5)
-			else:
-				hud.banner("Round %d" % round, 3.0)
+			hud.banner(WaveSequence.banner(round), 4.0 if boss_pending else (3.5 if Rounds.is_special(round) or ZombieTypes.brute_count(round) > 0 else 3.0))
+			if Rounds.is_special(round):
+				hud.info(WaveSequence.PACK_HINT, 7.0)
+				sfx.play("pack_sting_v104", -2)
 			_set_music(_music_for(round))
 			cue("round_sting_v10", ROUND_MIX.round_sting_v10, CueQueue.Prio.ROUND)
 			sfx.play("round_start_v6", ROUND_MIX.round_start_v6)
+			sfx.play("round_start_v104", -4)
 			if not boss_pending: cue("ann_round_v7", 0, CueQueue.Prio.VOICE, true, ROUND_MIX.ann_round_delay)
 			duck_music(5.0)
 			sfx.play("rumble", -3); player.add_trauma(0.45)
@@ -369,16 +369,16 @@ func _update_rounds(dt: float) -> void:
 				player.equipment.on_round_start()
 	elif to_spawn > 0:
 		spawn_cd -= dt
-		if spawn_cd <= 0.0 and zombies.size() < Rounds.MAX_ALIVE:
-			var ty := "brute" if brutes_pending > 0 and to_spawn <= Rounds.zombie_count(round) / 2 else ZombieTypes.pick(round, rng.randf())
+		if spawn_cd <= 0.0 and zombies.size() < WaveSequence.max_alive(round):
+			var ty := "brute" if brutes_pending > 0 and to_spawn <= Rounds.zombie_count(round) / 2 else WaveSequence.spawn_type(round, ZombieTypes.pick(round, rng.randf()))
 			if ty == "brute": brutes_pending -= 1
 			if boss_pending and to_spawn <= Rounds.boss_escort(round) - 2: ty = "warden"; boss_pending = false
 			var nz := spawn_zombie("", ty)
 			if ty == "warden": boss = nz
 			if ty == "brute" and elite == null: elite = nz
 			to_spawn -= 1
-			spawn_cd = Rounds.spawn_interval(round)
-	elif zombies.size() == 1 and zombies[0].state != Zombie.State.DEAD and not zombies[0].crawler:
+			spawn_cd = WaveSequence.spawn_interval(round)
+	elif zombies.size() == 1 and zombies[0].state != Zombie.State.DEAD and not zombies[0].crawler and zombies[0].ztype != WaveSequence.PACK_TYPE:
 		zombies[0].make_crawler()   ## the last one of the round drags itself along: time to train/rebuy
 	if wants_last_cue(to_spawn, zombies.size(), last_cue_round, round) and intermission <= 0.0 \
 			and is_instance_valid(zombies[0]) and zombies[0].state != Zombie.State.DEAD:
@@ -390,6 +390,7 @@ func _update_rounds(dt: float) -> void:
 		hud.info("Round %d complete — restock and rebuild" % round)
 		sfx.play("round_end", -7)
 		sfx.play("round_end_v6", -1)
+		sfx.play("round_end_v104", -3)
 		if pact.on_round_end(round): _seal_pact()
 		duck_music(4.0)
 		hud.round_transition(false)
@@ -650,7 +651,8 @@ func on_zombie_killed(z: Zombie, p: Player, headshot: bool, knife := false) -> v
 		if pk != "": spawn_gear_drop("pak", pk, z.global_position)
 		elif rng.randf() < Backpack.DROP_CHANCE: spawn_gear_drop("gadget", Backpack.GADGETS.keys()[rng.randi_range(0, 2)], z.global_position)
 	var pu := power.roll(rng)
-	var forced := ZombieTypes.guaranteed_drop(z.ztype)
+	var pack_end := to_spawn == 0 and zombies.is_empty() and WaveSequence.is_special(round)
+	var forced := WaveSequence.PACK_DROP if pack_end else ZombieTypes.guaranteed_drop(z.ztype)
 	if forced != "": _spawn_drop(forced, z.global_position)
 	elif pu != "" and z.window and not _outside_map(z): _spawn_drop(pu, z.global_position)
 	if ZombieTypes.ALL[z.ztype].points > 0 and p:

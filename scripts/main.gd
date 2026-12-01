@@ -29,6 +29,7 @@ func _ready() -> void:
 	elif args.has("town"): _town(args["town"])
 	elif args.has("v10shots"): _v10shots(args["v10shots"])
 	elif args.has("v103shots"): _v103shots(args["v103shots"])
+	elif args.has("v104shots"): _v104shots(args["v104shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -183,7 +184,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots"]:
 		if args.has(k): return true
 	return false
 
@@ -287,6 +288,62 @@ func _v103shots(dir: String) -> void:
 	await _wait(40); await _snap(dir, "v103_06_wall_staccato.png")
 	pl.loadout.give(Weapons.make(Weapons.EXTRA_WONDER)); pl.apply_reload_perk()
 	await _wait(20); await _snap(dir, "v103_07_prism_veil.png")
+	get_tree().quit()
+
+
+## --v104shots=<dir>: v10.4 undead + wave-sequence review. VOZ_PRESET=high|low sets quality.
+## Crowds and close-ups on Main Street, a crawler, a Nightcourser pack, and the neon round slam.
+func _v104shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	for d in Facility.DOORS: game.map.open_door(d); game.facility.open_doors[d] = true; game.facility.open_areas[Facility.DOORS[d].opens] = true
+	game.throw_power(Node3D.new())
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	# Crowd on Main Street looking west
+	game.round = 6
+	pl.global_position = Vector3(29.0, 0.1, -1.0); pl.yaw = -PI / 2.0; pl.pitch = 0.04; pl.velocity = Vector3.ZERO
+	var zs: Array = []
+	for i in 8:
+		var ty := "sprinter" if i >= 6 else "walker"
+		var z: Zombie = game.spawn_zombie("", ty)
+		z.drop_in = false; z.state = Zombie.State.CHASE; z.model.position.y = 0.0; z.model.rotation.x = z.lean
+		z.set_physics_process(false)
+		var side := (i % 4) - 1.5
+		z.global_position = Vector3(22.5 + (i / 4) * 2.2, 0.05, side * 1.35)
+		var dv: Vector3 = pl.global_position - z.global_position; z.rotation.y = atan2(-dv.x, -dv.z)
+		z.model.rotation.y = PI; z._locomotion(); zs.append(z)
+	await _wait(20); await _snap(dir, "v104_%s_01_crowd.png" % tag)
+	# Close-up walker
+	pl.global_position = Vector3(24.2, 0.1, -1.35); pl.yaw = -PI / 2.0; pl.pitch = 0.12
+	await _wait(8); await _snap(dir, "v104_%s_02_walker_close.png" % tag)
+	# Crawler close-up
+	if zs.size() > 1 and zs[1].can_crawl():
+		zs[1].make_crawler(); zs[1]._locomotion()
+	pl.global_position = Vector3(24.0, 0.1, 0.0); pl.pitch = -0.28
+	await _wait(8); await _snap(dir, "v104_%s_03_crawler_close.png" % tag)
+	for z in zs:
+		if is_instance_valid(z): z.queue_free()
+	game.zombies.clear()
+	# Nightcourser pack
+	pl.global_position = Vector3(29.0, 0.1, -1.0); pl.yaw = -PI / 2.0; pl.pitch = 0.06
+	for i in 6:
+		var z: Zombie = game.spawn_zombie("", "courser")
+		z.drop_in = false; z.state = Zombie.State.CHASE; z.model.position.y = 0.0
+		z.set_physics_process(false)
+		z.global_position = Vector3(23.0 + (i % 3) * 1.6, 0.05, ((i / 3) - 0.5) * 1.8)
+		var dv2: Vector3 = pl.global_position - z.global_position; z.rotation.y = atan2(-dv2.x, -dv2.z)
+		zs.append(z)
+	await _wait(12); await _snap(dir, "v104_%s_04_pack.png" % tag)
+	pl.global_position = Vector3(24.6, 0.1, -0.9); pl.pitch = -0.15
+	await _wait(8); await _snap(dir, "v104_%s_05_courser_close.png" % tag)
+	# Neon round slam
+	game.hud.tally_flip(6); game.hud.round_slam(6); game.hud.round_transition(true)
+	await _wait(12); await _snap(dir, "v104_%s_06_round_slam.png" % tag)
 	get_tree().quit()
 
 ## --v8shots=<dir>: menu, the Service Passage door prompt, the between-round countdown and the results screen.
