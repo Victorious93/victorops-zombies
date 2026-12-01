@@ -157,3 +157,7 @@ No new asset files. Everything added in v10 is built in code from primitives and
 ## v10.1 (graphics pass: dusk, wet streets, generator payoff, slam shockwave, round transition)
 
 No new asset files and no third-party content. Everything added in v10.1 is generated in code at run time and is original: the puddle alpha mask (seeded `FastNoiseLite` blob, `FacilityMap.puddle_texture`), the Brute slam crack decal (`Fx._crack_tex`, procedural radial spokes), the generator exhaust and power-on flash (Godot `CPUParticles3D`, `OmniLight3D`, gradient textures), the round-transition edge vignette (`GradientTexture2D`), and the new sky, fog and wet-paving values (`scripts/rules/dusk_look.gd`). Existing CC0 ambientCG textures (`asphalt026c`, `bricks076c`) are only re-tinted and given a lower roughness.
+
+## v10.2 (graphics pass: muzzle, impacts, lamps, wounds, station glow)
+
+No new asset files and no third-party content. Everything added in v10.2 is generated in code at run time and is original: the muzzle-flash star and streak (`Viewmodel`, existing `_star_tex`), bullet crater decals and impact flashes (`Fx._crater_tex`, unshaded quads), warm sodium light-pool retints, the Mystery Crate floor pool, the Overcharge Forge core light, and the wound-overlay instance seed (`shaders/zombie_rim.gdshader`). Tuning lives in `scripts/rules/combat_look.gd`. Existing CC0 gun models and ambientCG materials are unchanged.
