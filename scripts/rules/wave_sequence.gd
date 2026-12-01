@@ -27,11 +27,11 @@ static func is_reserved(round: int) -> bool:
 ## Next pack round after [last]: prefer +5, then +4, then +6, then walk forward past reserved rounds.
 static func next_after(last: int) -> int:
 	for d in [GAP_PREF, GAP_MIN, GAP_MAX]:
-		var c := last + d
-		if c > last and not is_reserved(c): return c
-	var c := last + GAP_PREF
-	while is_reserved(c): c += 1
-	return c
+		var cand: int = last + int(d)
+		if cand > last and not is_reserved(cand): return cand
+	var n: int = last + GAP_PREF
+	while is_reserved(n): n += 1
+	return n
 
 ## Walk the deterministic schedule (5, 10, 14, 19, …).
 static func is_special(round: int) -> bool:
