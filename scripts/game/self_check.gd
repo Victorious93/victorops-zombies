@@ -37,6 +37,7 @@ func _ready() -> void:
 	await _t_purchases_and_nav()
 	await _t_forge_and_pickups()
 	await _t_v10_2_look()
+	await _t_v10_5_entry_atmos()
 	await _t_choices()
 	await _t_elite()
 	await _t_damage_and_pause()
@@ -407,6 +408,49 @@ func _t_v10_2_look() -> void:
 	pl.global_position = Vector3(0, 0.1, 3)
 	game.hitscan(pl, Vector3(0, 1.2, 3), Vector3(0, -1, 0), Weapons.make("sidearm"))
 	ok(game.fx.decals.size() >= 1, "a floor shot leaves a bullet crater", "%d" % game.fx.decals.size())
+
+# ---------------------------------------------------------------- v10.5: entry staging + atmosphere
+func _t_v10_5_entry_atmos() -> void:
+	var at: AtmosFx = game.map.atmos
+	ok(at != null and at.barrels.size() == AtmosLook.BARRELS.size(), "burning barrels built", "%d" % (at.barrels.size() if at else -1))
+	ok(at != null and at.accent_lights.size() == AtmosLook.NEON_STRIPS.size(), "neon accent strips built")
+	var keep := game.settings.preset
+	game.settings.set_preset("low"); game.apply_settings()
+	var lit := 0
+	for b in at.barrels: lit += 1 if (b.light as OmniLight3D).visible else 0
+	for l in at.accent_lights: lit += 1 if l.visible else 0
+	ok(lit == 0, "Low adds no atmosphere lights", "%d lit" % lit)
+	ok(not at.fog_sheets[0].visible, "Low hides ground-fog sheets")
+	game.settings.set_preset("high"); game.apply_settings()
+	ok(at.fog_sheets[0].visible and at.accent_lights[0].visible, "High shows fog sheets and neon light")
+	game.settings.set_preset(keep); game.apply_settings()
+	var w: WindowBarricade = game.map.windows["w_yard_n"]
+	w.bar.repair_all(); w.refresh()
+	ok(w.stubs.size() == w.bar.max_planks, "every board slot has splinter stubs")
+	var shown := 0
+	for pair in w.stubs: shown += 1 if pair[0].visible else 0
+	ok(shown == 0, "a full window shows no stubs", "%d" % shown)
+	w.bar.damage(w.bar.plank_hp * 2); w.refresh()
+	shown = 0
+	for pair in w.stubs: shown += 1 if pair[0].visible else 0
+	ok(shown == 2, "two torn boards leave two stub pairs", "%d" % shown)
+	ok(w.nail_points(0).size() == 2, "each board has two nail points")
+	w.bar.repair_all(); w.refresh()
+	# a ground riser raises its arms and leaves a grave scar
+	var before := game.fx.scars_made
+	var z: Zombie = null
+	for i in 12:
+		z = game.spawn_zombie("w_yard_s", "walker")
+		if not z.drop_in: break
+		z.queue_free(); game.zombies.erase(z); z = null
+	if z != null:
+		await frames(3)
+		ok(z.zpose == null or z.zpose.reach_target >= 0.99, "ground riser reaches up hands-first", "%.2f" % (z.zpose.reach_target if z.zpose else -1.0))
+		ok(game.fx.scars_made > before, "rise leaves a grave scar", "%d" % game.fx.scars_made)
+		z.queue_free(); game.zombies.erase(z)
+	else:
+		ok(false, "could spawn a ground riser")
+	await frames(2)
 
 # ---------------------------------------------------------------- v10: the Brute
 func _t_elite() -> void:

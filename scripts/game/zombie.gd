@@ -105,6 +105,7 @@ func setup(p_game, p_window: WindowBarricade, round: int, p_type := "walker") ->
 		"courser":
 			runner = true; speed = Rounds.RUN_SPEED * randf_range(0.95, 1.08); lean = 0.4; voice_pitch *= 1.45; drop_in = true
 	outfit = pick_outfit(ztype, randi())   # v7.5: fitted per variant
+	voice = UndeadEntry.voice_for(ztype, randi())   # v10.5: six original synthesized throats
 	pre_maimed = outfit != "" and randf() < 0.2
 
 func _ready() -> void:
@@ -177,8 +178,11 @@ func _ready() -> void:
 	else:
 		model.position.y = -1.8; t = RISE_TIME
 		_play("Idle")
-		if game and game.fx: game.fx.dirt_burst(global_position)
-		if game and game.sfx: game.sfx.play_at("dirt_rise", global_position, -6, randf_range(0.85, 1.1))
+		if game and game.fx: game.fx.dirt_burst(global_position); game.fx.grave_scar(global_position)
+		if game and game.sfx:
+			game.sfx.play_at("dirt_rise", global_position, -6, randf_range(0.85, 1.1))
+			game.sfx.play_at("rise_v105", global_position + Vector3.UP * 0.3, -5, voice_pitch)
+		if zpose: zpose.reach_target = 1.0; zpose.reach = 1.0   # v10.5: hands break the surface first
 
 ## Cold blue-green rim so zombies read as silhouettes in the dark. Shared per source material (batches).
 static var _rim_cache := {}
@@ -605,7 +609,7 @@ func _ramp(dt: float) -> void:
 	gait = nt; runner = true
 	speed = Gait.speed(gait, spawn_round) * randf_range(0.95, 1.08)
 	lean = Gait.lean(gait)
-	if game and game.sfx: game.sfx.play_at("groan%d" % voice, global_position + Vector3.UP * 1.5, 0, voice_pitch * 1.25)
+	if game and game.sfx: game.sfx.play_at(UndeadEntry.groan_sound(voice), global_position + Vector3.UP * 1.5, 0, voice_pitch * 1.25)
 func make_crawler() -> void:
 	if not crawler and state != State.DEAD and can_crawl(): _become_crawler()
 ## zombie_a has a keyframed Crawl clip; zombie_b (simple rig) crawls procedurally: prone body, arms dragging.
@@ -841,6 +845,7 @@ func _physics_process(dt: float) -> void:
 				# v7.10: staged claw-out — lurches up in jolts, kicking dirt each heave
 				var k := clampf(1.0 - t / RISE_TIME, 0.0, 1.0)
 				model.position.y = rise_offset(k)
+				if zpose: zpose.reach_target = UndeadEntry.rise_reach(k)
 				model.rotation.x = sin(t * 9.0) * 0.18 * (1.0 - k) - 0.25 * (1.0 - k)
 				rise_kick -= dt
 				if rise_kick <= 0.0 and k < 0.9 and game and game.fx:
@@ -848,6 +853,7 @@ func _physics_process(dt: float) -> void:
 			if t <= 0.0:
 				model.rotation.x = 0
 				model.position.y = 0; state = State.TO_WINDOW; agent.target_position = window.outside_point
+				if zpose: zpose.reach_target = 0.35
 		State.TO_WINDOW:
 			if _flat_dist(window.outside_point) < 0.7:
 				state = State.TEAR; t = 1.0; watch.reset()
@@ -861,6 +867,7 @@ func _physics_process(dt: float) -> void:
 				_play("Run" if anims.has("Run") else "Walk", 0.1)
 			else:
 				_play("Punch", 0.2, 0.8)
+				if zpose: zpose.reach_target = UndeadEntry.tear_reach(window.bar.planks(), window.bar.max_planks)   # v10.5 arms through the gap
 				# reach through the gap and swipe anyone standing at the window
 				swipe_cd -= dt
 				var pl = game.player
@@ -868,7 +875,7 @@ func _physics_process(dt: float) -> void:
 						and _flat_dist(pl.global_position) < SWIPE_REACH + 0.6 and pl.global_position.distance_to(window.inside_point) < SWIPE_REACH:
 					swipe_cd = 1.3
 					pl.take_damage(SWIPE_DAMAGE * dmg_mult, global_position)
-					game.sfx.play_at("zombie_attack", window.center(), -2)
+					game.sfx.play_at(UndeadEntry.attack_sound(randi()), window.center(), -2, voice_pitch)
 				t -= dt
 				if t <= 0.0:
 					t = randf_range(0.9, 1.4)
@@ -876,6 +883,7 @@ func _physics_process(dt: float) -> void:
 					window.rip_plank()
 					window.bar.damage(window.bar.plank_hp); window.refresh()
 					game.sfx.play_at("plank_rip", window.center(), -4, randf_range(0.9, 1.1))
+					game.sfx.play_at("plank_crack_v105", window.center(), -3, randf_range(0.9, 1.1))
 					game.sfx.play_at("plank_pull_v6", window.center(), -3, randf_range(0.9, 1.1))
 					game.fx.splinters(window.center())
 		State.VAULT:
@@ -921,7 +929,7 @@ func _physics_process(dt: float) -> void:
 					if d < (1.25 if crawler else 1.75) and dy < 1.6 and not pl.is_downed and game.melee_clear(global_position, pl.global_position):
 						pl.take_damage((CRAWLER_DAMAGE if crawler else SWIPE_DAMAGE) * dmg_mult, global_position)
 						if ZombieTypes.is_heavy(ztype): pl.add_trauma(0.5)
-						game.sfx.play_at("zombie_attack", global_position + Vector3.UP, -2, voice_pitch)
+						game.sfx.play_at(UndeadEntry.attack_sound(randi()), global_position + Vector3.UP, -2, voice_pitch)
 					else:
 						game.sfx.play_at("swipe_miss", global_position + Vector3.UP, -8, randf_range(0.9, 1.1))
 			elif lunge_t > 0.0:
@@ -959,7 +967,7 @@ func _physics_process(dt: float) -> void:
 	groan_cd -= dt
 	if groan_cd <= 0.0:
 		groan_cd = randf_range(3.5, 9) if not runner else randf_range(2.5, 6)
-		game.sfx.play_at("groan%d" % voice, global_position + Vector3.UP * 1.5, -4, voice_pitch * randf_range(0.96, 1.04))
+		game.sfx.play_at(UndeadEntry.groan_sound(voice), global_position + Vector3.UP * 1.5, -4, voice_pitch * randf_range(0.96, 1.04))
 
 ## Each special has an audible + visible tell so players can read it before it is on top of them.
 func _tells(dt: float) -> void:

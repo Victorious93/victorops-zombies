@@ -20,15 +20,19 @@
 
 ---
 
-Original offline, single-player, first-person, round-based zombie survival for **Android** (first-class) and desktop. Engine: **Godot 4.7.2 stable**, GDScript only, Mobile renderer (GL Compatibility fallback). Version **10.4.0**, package `com.victorious.zombie`.
+Original offline, single-player, first-person, round-based zombie survival for **Android** (first-class) and desktop. Engine: **Godot 4.7.2 stable**, GDScript only, Mobile renderer (GL Compatibility fallback). Version **10.5.0**, package `com.victorious.zombie`.
 
 > This README is also the project's living guide: status, controls, architecture, how to run, export and verify, attribution, and what is left. The game has **never been installed or run on a device or emulator**; see the status table.
 
 ## Download
 
-Pre-release test builds are listed on the [Releases page](https://github.com/Victorious93/victorops-zombies/releases): [`v10.2-gfx-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.2-gfx-test) (graphics) and [`v10.3-features-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.3-features-test) (features). This source is **10.4.0** (classic-style original undead look and wave sequence on top of the v10.3 features). Every push also builds a release APK in CI and uploads it as the `victor-zombies-apk` artifact on the [Godot CI workflow](https://github.com/Victorious93/victorops-zombies/actions/workflows/godot.yml).
+Pre-release test builds are listed on the [Releases page](https://github.com/Victorious93/victorops-zombies/releases): [`v10.2-gfx-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.2-gfx-test) (graphics), [`v10.3-features-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.3-features-test) (features), [`v10.4-zombies-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.4-zombies-test) (undead + wave sequence) and [`v10.5-polish-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.5-polish-test) (entry, voices, atmosphere). This source is **10.5.0** (classic entry staging, original synthesized undead voices and a neon/ember atmosphere pass on top of v10.4). Every push also builds a release APK in CI and uploads it as the `victor-zombies-apk` artifact on the [Godot CI workflow](https://github.com/Victorious93/victorops-zombies/actions/workflows/godot.yml).
 
-## Status (v10.4.0 — classic-style undead look and wave sequence)
+## Status (v10.5.0 — classic entry, original voices, atmosphere)
+
+**v10.5:** the undead now claw up **hands-first** out of a churned-dirt grave scar, and at a boarded window they **reach through the gap** while they rip the boards off; every torn board leaves **splintered stubs** on the frame, boards carry nail heads, and rebuilding nails each board back with a hot glint and a hammer strike. Six new **original zombie voices** and three attack snarls are synthesized from scratch (`tools/gen_audio_v105.py`: a jittery glottal pulse through moving vocal-tract formants plus breath and growl, no samples or recordings), with new board-crack, hammer, ground-rise and fire-crackle sounds. **Atmosphere:** burning barrels with rising embers and flickering fire light on Main Street and in the courtyard, neon accent strips in the fleet palette (#00E5FF / #FF2BD6) on the shop fronts, and drifting ground-fog sheets. Quality tiers stay cheap: **Low** adds no lights (glowing cards only, a thin ember stream), **Medium** adds the fire and neon lights, **High** adds the fog sheets and more embers. Review captures (`--v105shots`) now use free capture cameras with the gun, arms and HUD hidden so nothing covers the zombies. All original work; nothing from Activision or Call of Duty. Version 10.5.0 (code 15). Built on v10.4.
+
+### v10.4.0 — classic-style undead look and wave sequence
 
 **v10.4:** original shambling undead (torn soldier and Ashgrove townsfolk outfits, grey-green rotting skin, neon eyes, per-limb gore, crawlers when the legs go) and a classic wave sequence: a big neon round slam, original start/end stingers, a 10-second intermission, trickle spawns with a max-alive cap, more sprinters later, and a **Nightcourser pack** every 4–6 rounds (never on a Brute or Warden round) that leaves a guaranteed RESTOCK drop. All zombie and pack assets are original procedural work; nothing is copied from Activision or Call of Duty. Version 10.4.0 (code 14). Built on v10.3.
 
@@ -198,7 +202,7 @@ Release: `--export-release` with `GODOT_ANDROID_KEYSTORE_RELEASE_*`, then `tools
 
 - `scripts/rules/` — pure, unit-tested rules and **all tuning values**: `rounds.gd` (counts, health, speed, spawn pace, cap), `weapons.gd` / `weapon_def.gd`, `economy.gd`, `facility.gd` (doors, areas, windows), `forge.gd`, `power_ups.gd`, `ammo.gd`, `loadout.gd`, `high_score.gd`, `game_settings.gd` (quality presets), `zombie_types.gd`, `gait.gd`.
 - `scripts/game/` — the 3D game: `game.gd` (match, round director, purchases, pause), `player.gd` (movement, input, guns), `zombie.gd` (navmesh AI, attacks, death), `facility_map.gd` (town shell: walls, roofs, facades, lamps, machines; navmesh rebaked when a door opens) + `town_kit.gd` (mesh batcher and building / furniture pieces) + `scenery.gd` (dressing, vehicles, signage, skyline), `hud.gd`, `touch_controls.gd`, `viewmodel.gd` / `fps_arms.gd`, `fx.gd`, `sfx.gd`, `self_check.gd`.
-- `scripts/main.gd` — menu and command-line modes (`--check`, `--sim`, `--shots`, `--clip`, `--views`, `--hud`, `--v8shots`, `--town`, `--v10shots`, `--v103shots`). `scripts/game/help_panel.gd` — the How to play card, including the v10.3 Settings section built from the rule tables.
+- `scripts/main.gd` — menu and command-line modes (`--check`, `--sim`, `--shots`, `--clip`, `--views`, `--hud`, `--v8shots`, `--town`, `--v10shots`, `--v103shots`, `--v104shots`, `--v105shots` (capture cameras, viewmodel and HUD hidden)). `scripts/game/help_panel.gd` — the How to play card, including the v10.3 Settings section built from the rule tables.
 - `tests/` — GUT tests. `tools/` — audio generators and APK signing. `legacy/libgdx/` — the earlier 2D Kotlin/libGDX version, kept as the backup of the original project.
 
 Decisions in v10 (final run):

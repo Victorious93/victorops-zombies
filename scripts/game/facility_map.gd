@@ -20,6 +20,7 @@ const ROOFED := [Rect2(-10, -10, 20, 20), Rect2(10, -10, 16, 20), Rect2(10, -26,
 var game
 var kit: TownKit
 var windows := {}      # id -> WindowBarricade
+var atmos: AtmosFx
 var doors := {}        # id -> StaticBody3D
 var room_lights: Array = []    # lights enabled by power
 var emergency_lights: Array = []
@@ -489,6 +490,7 @@ func build(p_game) -> void:
 	_puddles()
 	_place_machines()
 	_place_fuses()
+	atmos = AtmosFx.new(); add_child(atmos); atmos.build()   # v10.5 embers, neon accents, ground fog
 	kit.commit()
 
 ## Victory Diner (area "intake", x -10..10, z -10..10): the start room.

@@ -12,6 +12,7 @@ var outside_point: Vector3
 var spawn_point: Vector3
 
 var rest: Array = []   ## each plank's nailed-in transform (slam_plank animates back to it)
+var stubs: Array = []  ## v10.5: per plank slot, the two splintered stubs left nailed to the frame once it is torn off
 const SLAM_TIME := 0.16      ## v7.7 repair feel: plank flies from the player's hands into place
 const SLAM_FROM := Vector3(0.0, -0.55, -0.9)   ## start offset (local; -Z is inside, toward the player)
 
@@ -26,6 +27,20 @@ func build(p_width: float) -> void:
 		mi.position = Vector3(0, 1.12 + i * 0.18, 0.16 + (i % 2) * 0.04)
 		mi.rotation.z = randf_range(-0.18, 0.18)
 		add_child(mi); planks.append(mi); rest.append(mi.transform)
+		# v10.5: nail heads on both ends of the plank (ride with it when it is ripped or slammed back)
+		for sx: float in [-1.0, 1.0]:
+			var nail := MeshInstance3D.new(); var nm := BoxMesh.new(); nm.size = Vector3(0.035, 0.035, 0.02); nail.mesh = nm
+			nail.material_override = _nail_mat(); nail.position = Vector3(sx * (width * 0.5 + 0.08), 0.0, -0.035)
+			mi.add_child(nail)
+		# splintered stubs that stay on the frame after this plank is torn away
+		var pair: Array = []
+		for sx: float in [-1.0, 1.0]:
+			var st := MeshInstance3D.new(); var sm := BoxMesh.new()
+			sm.size = Vector3(UndeadEntry.STUB_LEN, 0.13, 0.05); st.mesh = sm; st.material_override = _stub_mat()
+			st.position = Vector3(sx * (width * 0.5 + 0.175 - UndeadEntry.STUB_LEN * 0.5), mi.position.y, mi.position.z)
+			st.rotation.z = mi.rotation.z + randf_range(-0.25, 0.25); st.visible = false
+			add_child(st); pair.append(st)
+		stubs.append(pair)
 	inside_point = to_global(Vector3(0, 0, -1.0))
 	outside_point = to_global(Vector3(0, 0, 1.1))
 	spawn_point = to_global(Vector3(randf_range(-2, 2), 0, 7.0))
@@ -35,6 +50,29 @@ func refresh() -> void:
 	var n := bar.planks()
 	for i in planks.size():
 		planks[i].visible = i < n
+		if i < stubs.size():
+			for st in stubs[i]: st.visible = UndeadEntry.stub_visible(i, n)
+
+static var _nail: StandardMaterial3D
+static func _nail_mat() -> StandardMaterial3D:
+	if _nail == null:
+		_nail = StandardMaterial3D.new(); _nail.albedo_color = Color(0.22, 0.22, 0.24); _nail.metallic = 0.8; _nail.roughness = 0.4
+	return _nail
+static var _stub: StandardMaterial3D
+static func _stub_mat() -> StandardMaterial3D:
+	if _stub == null:   # paler, freshly split wood so torn slots read against the dark frame
+		_stub = StandardMaterial3D.new(); _stub.albedo_color = Color(0.62, 0.46, 0.3); _stub.roughness = 0.95
+	return _stub
+
+## World points of plank i's two nails (for the rebuild glint).
+func nail_points(i: int) -> Array:
+	if i < 0 or i >= rest.size(): return []
+	var r: Transform3D = rest[i]
+	return [to_global(r * Vector3(-(width * 0.5 + 0.08), 0, -0.035)), to_global(r * Vector3(width * 0.5 + 0.08, 0, -0.035))]
+
+## Unit normal pointing from the window toward the inside (where the player rebuilds from).
+func inside_normal() -> Vector3:
+	return -global_transform.basis.z.normalized()
 
 func center() -> Vector3:
 	return global_position + Vector3(0, 1.0, 0)

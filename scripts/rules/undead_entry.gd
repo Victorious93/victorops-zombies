@@ -1,0 +1,43 @@
+class_name UndeadEntry
+## v10.5 classic entry staging (original): undead claw up out of the ground hands-first, and reach
+## through boarded windows while they tear planks off. Barricade frames keep splintered stubs where a
+## plank was ripped away, so a half-torn window reads at a glance. Pure rules, no scene access.
+
+const VOICES := 6               ## groan_v105_1..6 (tools/gen_audio_v105.py)
+const ATTACKS := 3              ## attack_v105_1..3
+const SCAR_LIFE := 9.0          ## seconds the churned-dirt grave scar stays after a rise
+const STUB_LEN := 0.16          ## splintered plank stub length left on each side of the frame
+
+## Arms during the rise: up and clawing for the first two thirds, then lowering as the body clears.
+static func rise_reach(k: float) -> float:
+	k = clampf(k, 0.0, 1.0)
+	if k < 0.66: return 1.0
+	return clampf(1.0 - (k - 0.66) / 0.34, 0.0, 1.0) * 0.8 + 0.2
+
+## Reach through the gap while tearing: full when planks are gone, half while the frame is still boarded.
+static func tear_reach(planks_left: int, max_planks: int) -> float:
+	if max_planks <= 0: return 1.0
+	return lerpf(1.0, 0.55, clampf(float(planks_left) / float(max_planks), 0.0, 1.0))
+
+## A plank slot shows splintered stubs once that plank has been torn off (slots >= planks_left).
+static func stub_visible(slot: int, planks_left: int) -> bool:
+	return slot >= planks_left
+
+## Which original voice a zombie uses: heavy types share the deepest throats, the rest spread out.
+static func voice_for(type: String, roll: int) -> int:
+	if type == "brute" or type == "warden": return 4 if posmod(roll, 2) == 0 else 2
+	if type == "sprinter" or type == "courser": return [3, 5][posmod(roll, 2)]
+	return posmod(roll, VOICES) + 1
+
+static func groan_sound(voice: int) -> String:
+	return "groan_v105_%d" % clampi(voice, 1, VOICES)
+
+static func attack_sound(roll: int) -> String:
+	return "attack_v105_%d" % (posmod(roll, ATTACKS) + 1)
+
+## Grave scar fade: solid for most of its life, then fades out over the last 30%.
+static func scar_alpha(age: float) -> float:
+	if age <= 0.0: return 1.0
+	var k := age / SCAR_LIFE
+	if k >= 1.0: return 0.0
+	return 1.0 if k < 0.7 else 1.0 - (k - 0.7) / 0.3

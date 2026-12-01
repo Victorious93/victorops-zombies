@@ -25,6 +25,7 @@ static func loop_lines() -> Array:
 	return [
 		"Kill zombies for points: +%d per hit, +%d per kill, +%d for a headshot kill, +%d with the knife." % [Economy.HIT, Economy.KILL, Economy.KILL_CRIT, Economy.KILL_KNIFE],
 		"Spend points on doors, wall weapons and ammo. Rebuild boarded windows between rounds (hold USE).",
+		"The undead claw up out of the ground (watch for churned dirt) or climb the walls, then rip the window boards off one at a time and reach through. Splintered stubs show how many boards are gone; hold USE at the window to nail them back for points.",
 		"OBJECTIVE: open the Back Alley (%d) and crank the generator. Power switches on the %s and the tonic machines." % [Facility.DOORS.north.cost, OverchargeForge.NAME],
 		"Three districts — Diner Block, Workshop Row, Main Street — joined in two loops, so there is always a way round.",
 		"Every %d rounds a BRUTE arrives: armoured, weak in its glowing head. When a red ring appears, leave it; after the slam it is winded and unarmoured." % ZombieTypes.BRUTE_EVERY,
@@ -45,6 +46,7 @@ static func settings_lines() -> Array:
 		"Wall-buy loadout — Classic hangs %s. Swapped hangs %s. The wall signs change with the loadout; the Armory still picks which of the three starts in the diner." % [_names(WallBuys.guns(WallBuys.CLASSIC)), _names(WallBuys.guns(WallBuys.SWAPPED))],
 		"Frame limit (30 / 60 / Unlimited) and resolution scale (100% / 75% / 50%) apply immediately. Unlimited uses vsync. Resolution scale is the 3D render scale; Preset keeps the Low / Medium / High scale.",
 		"Audio driver is saved and applied on the next launch when the OS allows it; Android usually keeps the engine's built-in driver. Mix presets and an output-device list (when the OS provides one) are also in Settings.",
+		"Graphics — Low keeps the neon signs and barrel fires as glowing cards with no extra lights; Medium adds neon and fire light; High adds drifting ground fog and more embers.",
 		"Save log file writes a timestamped report (game log, FPS and frame times, device and renderer, current settings) to the app folder, and tries a copy in Downloads or Documents.",
 	]
 
