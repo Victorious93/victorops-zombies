@@ -28,6 +28,7 @@ func _ready() -> void:
 	elif args.has("v8shots"): _v8shots(args["v8shots"])
 	elif args.has("town"): _town(args["town"])
 	elif args.has("v10shots"): _v10shots(args["v10shots"])
+	elif args.has("v103shots"): _v103shots(args["v103shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -82,6 +83,8 @@ func show_menu() -> void:
 	get_tree().paused = false; Engine.time_scale = 1.0
 	if game: game.queue_free(); game = null
 	Game.load_settings(settings)
+	settings.apply_audio_startup()
+	settings.apply_engine(get_viewport())
 	_build_diorama()
 	menu = CanvasLayer.new(); add_child(menu)
 	var shade := ColorRect.new(); shade.color = Color(0, 0, 0, 0.35); shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -117,7 +120,7 @@ func show_menu() -> void:
 	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 16); box.add_child(row)
 	var sb := _menu_btn("Settings", 24, 220, 54); row.add_child(sb)
 	sb.pressed.connect(func():
-		var panel := SettingsPanel.make(settings, func(): Game.save_settings(settings), [])
+		var panel := SettingsPanel.make(settings, func(): settings.apply_engine(get_viewport()); Game.save_settings(settings), [])
 		var close := _menu_btn("Back", 28, 320, 64)
 		panel.get_child(0).add_child(close)
 		close.pressed.connect(panel.queue_free)
@@ -154,9 +157,10 @@ func _show_armory() -> void:
 	t.add_theme_font_size_override("font_size", 34); t.add_theme_color_override("font_color", Color(0.3, 0.95, 1.0)); v.add_child(t)
 	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 20); v.add_child(row)
 	var group := ButtonGroup.new()
-	for id in GameSettings.STARTER_GUNS:
+	var armory_guns: Array = WallBuys.guns(settings.wall_loadout)
+	for id in armory_guns:
 		var w := Weapons.make(id)
-		var b := _menu_btn("%s\n%d pts · %d dmg · %d mag" % [w.name, Weapons.WALL_PRICES[id], w.damage, w.mag_size], 22, 300, 96)
+		var b := _menu_btn("%s\n%d pts · %d dmg · %d mag" % [w.name, WallBuys.price(id), w.damage, w.mag_size], 22, 300, 96)
 		b.toggle_mode = true; b.button_group = group; b.button_pressed = settings.starter_gun == id
 		var gid: String = id
 		b.pressed.connect(func(): settings.starter_gun = gid; Game.save_settings(settings))
@@ -179,7 +183,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots"]:
 		if args.has(k): return true
 	return false
 
@@ -245,6 +249,44 @@ func _v10shots(dir: String) -> void:
 	game.on_player_bled_out(pl)
 	await _wait(8); await _snap(dir, "v10_12_results.png")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://v10shots_highscore.cfg"))
+	get_tree().quit()
+
+## --v103shots=<dir>: v10.3 feature review — menu, How to play, Settings (top and the new
+## weapons / performance / audio / log rows), and a Swapped wall-buy with a new gun.
+func _v103shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	Game.load_settings(settings)
+	settings.extra_guns = true
+	settings.wall_loadout = WallBuys.SWAPPED
+	settings.starter_gun = "burst"
+	settings.apply_engine(get_viewport())
+	await _wait(30); await _snap(dir, "v103_01_menu.png")
+	var help := HelpPanel.make(args.has("touch")); menu.add_child(help)
+	await _wait(8); await _snap(dir, "v103_02_how_to_play.png")
+	help.queue_free()
+	var panel := SettingsPanel.make(settings, func(): settings.apply_engine(get_viewport()); Game.save_settings(settings), [])
+	menu.add_child(panel)
+	await _wait(8); await _snap(dir, "v103_03_settings_top.png")
+	var scroll: ScrollContainer = panel.get_child(0)
+	scroll.scroll_vertical = 2400
+	await _wait(8); await _snap(dir, "v103_04_settings_features.png")
+	scroll.scroll_vertical = 4000
+	await _wait(8); await _snap(dir, "v103_05_settings_log.png")
+	panel.queue_free()
+	Game.save_settings(settings)
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	game.settings.extra_guns = true
+	game.settings.wall_loadout = WallBuys.SWAPPED
+	game.crate.use_extra(true)
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(40)
+	# Diner west wall, Swapped loadout: Staccato Carbine hangs here.
+	pl.global_position = Vector3(-8.2, 0.1, -3.0); pl.yaw = PI / 2.0; pl.pitch = 0.08; pl.velocity = Vector3.ZERO
+	await _wait(40); await _snap(dir, "v103_06_wall_staccato.png")
+	pl.loadout.give(Weapons.make(Weapons.EXTRA_WONDER)); pl.apply_reload_perk()
+	await _wait(20); await _snap(dir, "v103_07_prism_veil.png")
 	get_tree().quit()
 
 ## --v8shots=<dir>: menu, the Service Passage door prompt, the between-round countdown and the results screen.
