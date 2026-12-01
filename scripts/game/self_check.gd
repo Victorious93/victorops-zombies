@@ -487,6 +487,9 @@ func _t_touch() -> void:
 		if not t.buttons.has(n): ok(false, "touch button '%s' exists" % n)
 	ok(TouchLayout.overlaps(t.buttons).is_empty(), "touch buttons do not overlap")
 	pl.global_position = Vector3(0, 0.1, 3); pl.yaw = 0.0; pl.pitch = 0.0; pl.velocity = Vector3.ZERO
+	# The crate / Forge tests may leave a slow gun in hand (Rail Lancer is 0.9 s). 30 frames is then
+	# only one shot, which flaked the "three fingers" check. Pin a fast automatic so the fire count is stable.
+	pl.loadout.give(Weapons.make("smg"))
 	pl.ammo().refill(); pl.fire_cd = 0.0
 	await frames(5)
 	var s := t.size
