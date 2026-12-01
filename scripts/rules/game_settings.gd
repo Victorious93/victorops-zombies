@@ -70,12 +70,15 @@ func frame_limit_fps() -> int:
 ## switched at runtime (see apply_audio_startup); mix latency is stored for the next launch
 ## and the output device is switched now when the OS lists one.
 func apply_engine(vp: Viewport = null) -> void:
-	var cap := frame_limit_fps()
-	Engine.max_fps = cap
-	if cap == 0:
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
-	else:
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	# Headless runs (--check, --sim, CI) use --fixed-fps. Do not override max_fps or vsync
+	# there: it made the multi-touch fire check flaky (1 shot instead of >= 2).
+	if not OS.has_feature("headless"):
+		var cap := frame_limit_fps()
+		Engine.max_fps = cap
+		if cap == 0:
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+		else:
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	if vp:
 		var base := float(data().scale)
 		vp.scaling_3d_scale = resolution_value(base)
