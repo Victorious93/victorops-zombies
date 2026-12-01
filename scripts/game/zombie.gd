@@ -103,7 +103,7 @@ func setup(p_game, p_window: WindowBarricade, round: int, p_type := "walker") ->
 		"bloater":
 			runner = false; speed = Rounds.WALK_SPEED * 0.85; variant = "zombie_b"; voice_pitch *= 0.75
 		"courser":
-			runner = true; speed = Rounds.RUN_SPEED * randf_range(1.2, 1.35); lean = 0.4; voice_pitch *= 1.45; drop_in = true
+			runner = true; speed = Rounds.RUN_SPEED * randf_range(0.95, 1.08); lean = 0.4; voice_pitch *= 1.45; drop_in = true
 	outfit = pick_outfit(ztype, randi())   # v7.5: fitted per variant
 	pre_maimed = outfit != "" and randf() < 0.2
 

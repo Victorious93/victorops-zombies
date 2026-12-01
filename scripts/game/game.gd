@@ -377,7 +377,7 @@ func _update_rounds(dt: float) -> void:
 			if ty == "warden": boss = nz
 			if ty == "brute" and elite == null: elite = nz
 			to_spawn -= 1
-			spawn_cd = Rounds.spawn_interval(round)
+			spawn_cd = WaveSequence.spawn_interval(round)
 	elif zombies.size() == 1 and zombies[0].state != Zombie.State.DEAD and not zombies[0].crawler and zombies[0].ztype != WaveSequence.PACK_TYPE:
 		zombies[0].make_crawler()   ## the last one of the round drags itself along: time to train/rebuy
 	if wants_last_cue(to_spawn, zombies.size(), last_cue_round, round) and intermission <= 0.0 \

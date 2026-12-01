@@ -12,7 +12,7 @@ const GAP_PREF := 5
 const GAP_MIN := 4
 const GAP_MAX := 6
 const PACK_COUNT_SCALE := 0.75
-const PACK_MAX_ALIVE := 16
+const PACK_MAX_ALIVE := 12
 const INTERMISSION := 10.0
 const BRUTE_EVERY := 4
 const BOSS_EVERY := 15
@@ -46,6 +46,11 @@ static func is_special(round: int) -> bool:
 static func max_alive(round: int) -> int:
 	return PACK_MAX_ALIVE if is_special(round) else Rounds.MAX_ALIVE
 
+## Pack rounds trickle a little slower so the bot (and a player) is not swarmed all at once.
+static func spawn_interval(round: int) -> float:
+	var s := Rounds.spawn_interval(round)
+	return s * 1.25 if is_special(round) else s
+
 static func spawn_type(round: int, fallback: String) -> String:
 	return PACK_TYPE if is_special(round) else fallback
 
@@ -65,7 +70,7 @@ static func row(round: int) -> Dictionary:
 		"brute": ZombieTypes.is_brute_round(round),
 		"boss": Rounds.is_boss(round),
 		"max_alive": max_alive(round),
-		"interval": Rounds.spawn_interval(round),
+		"interval": spawn_interval(round),
 		"sprinter": ZombieTypes.sprinter_chance(round),
 		"type": PACK_TYPE if is_special(round) else "mix",
 	}
