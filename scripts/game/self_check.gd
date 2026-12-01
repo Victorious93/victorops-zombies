@@ -399,11 +399,14 @@ func _t_v10_2_look() -> void:
 	for l in game.map.room_lights:
 		if is_instance_valid(l) and l.get_node_or_null("LightPool") != null: pooled += 1
 	ok(pooled >= 8, "street lamps carry warm floor pools", "%d of %d" % [pooled, game.map.room_lights.size()])
-	# a floor shot must leave a crater decal (the unshaded impact flash is timed and may already be gone)
-	var before := game.fx.decals.size()
+	# a floor shot must leave a crater decal (the unshaded impact flash is timed and may already be gone).
+	# The decal ring is capped (Fx.MAX_DECALS), so clear it first — a full ring would stay the same size.
+	for d in game.fx.decals:
+		if is_instance_valid(d): d.queue_free()
+	game.fx.decals.clear()
 	pl.global_position = Vector3(0, 0.1, 3)
 	game.hitscan(pl, Vector3(0, 1.2, 3), Vector3(0, -1, 0), Weapons.make("sidearm"))
-	ok(game.fx.decals.size() > before, "a floor shot leaves a bullet crater", "%d -> %d" % [before, game.fx.decals.size()])
+	ok(game.fx.decals.size() >= 1, "a floor shot leaves a bullet crater", "%d" % game.fx.decals.size())
 
 # ---------------------------------------------------------------- v10: the Brute
 func _t_elite() -> void:
