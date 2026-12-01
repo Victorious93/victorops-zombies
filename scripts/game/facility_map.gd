@@ -1163,11 +1163,11 @@ func _process(dt: float) -> void:
 		var spd := (1.4 if on else 0.25) * (1.0 + i * 0.4) * (1 if i % 2 == 0 else -1) * (1.0 + 7.0 * sin(clampf(forge_work / OverchargeForge.FORGE_TIME, 0, 1) * PI))
 		r.scale = Vector3.ONE * (1.0 + (0.25 * sin(_t * 20.0) if forge_work > 0.0 else 0.0))
 		r.rotation.x += dt * spd; r.rotation.y += dt * spd * 0.7
-	var pulse := CombatLook.forge_pulse(_t, forge_work > 0.0)
+	var fp := CombatLook.forge_pulse(_t, forge_work > 0.0)
 	if forge_light:
-		forge_light.light_energy = CombatLook.FORGE_LIGHT_ENERGY * pulse * (1.0 if on else 0.5)
+		forge_light.light_energy = CombatLook.FORGE_LIGHT_ENERGY * fp * (1.0 if on else 0.5)
 	if forge_core and forge_core.material_override is StandardMaterial3D:
-		(forge_core.material_override as StandardMaterial3D).emission_energy_multiplier = CombatLook.FORGE_CORE_ENERGY * pulse * (1.0 if on else 0.55)
+		(forge_core.material_override as StandardMaterial3D).emission_energy_multiplier = CombatLook.FORGE_CORE_ENERGY * fp * (1.0 if on else 0.55)
 	_process_power_fx(dt, on)
 	if power_beacon_light:   # strobe until the generator runs, then a steady glow
 		power_beacon_light.light_energy = 1.2 if on else 2.6 * pow(0.5 + 0.5 * sin(_t * 6.0), 3.0)
