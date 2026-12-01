@@ -31,12 +31,28 @@ static func loop_lines() -> Array:
 		"Down = last stand with the sidearm for %d s. Bleed out and the match ends." % int(LastStand.BLEED_OUT),
 	]
 
+static func _names(ids: Array, rare: String = "") -> String:
+	var n: Array = []
+	for id in ids:
+		var w := Weapons.make(id)
+		if w: n.append("%s (rare)" % w.name if id == rare else w.name)
+	return ", ".join(n)
+
+static func settings_lines() -> Array:
+	return [
+		"Extra guns — when this Settings toggle is on, the Mystery Crate can also roll %s." % _names(Weapons.EXTRA_IDS, Weapons.EXTRA_WONDER),
+		"Wall-buy loadout — Classic hangs %s. Swapped hangs %s. The wall signs change with the loadout; the Armory still picks which of the three starts in the diner." % [_names(WallBuys.guns(WallBuys.CLASSIC)), _names(WallBuys.guns(WallBuys.SWAPPED))],
+		"Frame limit (30 / 60 / Unlimited) and resolution scale (100% / 75% / 50%) apply immediately. Unlimited uses vsync. Resolution scale is the 3D render scale; Preset keeps the Low / Medium / High scale.",
+		"Audio driver is saved and applied on the next launch when the OS allows it; Android usually keeps the engine's built-in driver. Mix presets and an output-device list (when the OS provides one) are also in Settings.",
+		"Save log file writes a timestamped report (game log, FPS and frame times, device and renderer, current settings) to the app folder, and tries a copy in Downloads or Documents.",
+	]
+
 static func shop_lines() -> Array:
 	var out := []
 	for id in Perks.CORE:
 		out.append("%s (%d) — %s" % [Perks.ALL[id].name, Perks.ALL[id].cost, Perks.ALL[id].desc])
 	out.append("%s (%d) — Mk.2: double damage and magazine, faster fire and reload, new look and tracer" % [OverchargeForge.NAME, OverchargeForge.new().cost])
-	out.append("Mystery Crate (%d) — a random weapon you do not already carry" % MysteryCrate.COST)
+	out.append("Mystery Crate (%d) — a random weapon you do not already carry. With Extra guns on, the pool also includes %s." % [MysteryCrate.COST, _names(Weapons.EXTRA_IDS, Weapons.EXTRA_WONDER)])
 	var pu := []
 	for id in PowerUps.ALL: pu.append("%s %s: %s" % [PowerUps.ICONS[id], PowerUps.ALL[id].name, PowerUps.ALL[id].desc])
 	out.append("Glowing drops (walk over them; timed ones last %d s) — %s" % [int(PowerUps.DURATION), "  ·  ".join(pu)])
@@ -65,6 +81,7 @@ static func make(touch: bool) -> Control:
 	_section(box, "SURVIVE", loop_lines())
 	_section(box, "CONTROLS (%s)" % ("touch" if touch else "keyboard + mouse / gamepad"), controls(touch))
 	_section(box, "WHAT POINTS BUY", shop_lines())
+	_section(box, "SETTINGS", settings_lines())
 	var b := Button.new(); b.text = "Back"; b.custom_minimum_size = Vector2(300, 60); b.add_theme_font_size_override("font_size", 28)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; b.pressed.connect(root.queue_free); box.add_child(b)
 	return root
