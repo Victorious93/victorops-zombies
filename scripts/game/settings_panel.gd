@@ -145,9 +145,13 @@ static func make(st: GameSettings, on_change: Callable, buttons: Array = [], tit
 	if devices.size() > 1:
 		var opts: Array = [["", "Default"]]
 		for d in devices:
-			opts.append([str(d), str(d)])
-		var cur := st.audio_device if st.audio_device in devices else ""
-		_choice(_row(box, "Output device"), opts, cur, func(v): st.audio_device = v; on_change.call())
+			var name := str(d)
+			if name == "" or name.to_lower() == "default":
+				continue
+			opts.append([name, name])
+		if opts.size() > 1:
+			var cur := st.audio_device if st.audio_device in devices else ""
+			_choice(_row(box, "Output device"), opts, cur, func(v): st.audio_device = v; on_change.call())
 	_header(box, "BUG REPORTS")
 	var lh := _row(box, "Save log file")
 	var lb := Button.new(); lb.text = "Save log file"; lb.custom_minimum_size = Vector2(260, 52)

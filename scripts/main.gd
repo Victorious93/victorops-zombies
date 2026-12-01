@@ -268,8 +268,8 @@ func _v103shots(dir: String) -> void:
 	menu.add_child(panel)
 	await _wait(8); await _snap(dir, "v103_03_settings_top.png")
 	var scroll: ScrollContainer = panel.get_child(0)
-	scroll.scroll_vertical = 2400
-	await _wait(8); await _snap(dir, "v103_04_settings_features.png")
+	scroll.scroll_vertical = 1000
+	await _wait(8); await _snap(dir, "v103_04_settings_weapons.png")
 	scroll.scroll_vertical = 4000
 	await _wait(8); await _snap(dir, "v103_05_settings_log.png")
 	panel.queue_free()
