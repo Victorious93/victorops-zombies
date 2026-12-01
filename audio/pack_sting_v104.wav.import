@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://cpackstingv104"
-path="res://.godot/imported/pack_sting_v104.wav-v104.sample"
+uid="uid://b3rbfm7dlnn32"
+path="res://.godot/imported/pack_sting_v104.wav-6037c2d70dffb97f67af924346f9b6be.sample"
 
 [deps]
 
 source_file="res://audio/pack_sting_v104.wav"
-dest_files=["res://.godot/imported/pack_sting_v104.wav-v104.sample"]
+dest_files=["res://.godot/imported/pack_sting_v104.wav-6037c2d70dffb97f67af924346f9b6be.sample"]
 
 [params]
 
