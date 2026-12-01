@@ -183,9 +183,10 @@ static func _rim_mat(src: StandardMaterial3D) -> StandardMaterial3D:
 		_rim_cache[src] = m
 	return _rim_cache[src]
 
-## Skin variations: 4 shared tints x grime/blood detail per type (shared materials keep batching).
-var skin := randi() % 4
-const SKINS := [Color(0.68, 0.76, 0.6), Color(0.64, 0.68, 0.62), Color(0.74, 0.72, 0.58), Color(0.6, 0.68, 0.66)]   ## v7: rotting grey-green
+## Skin variations: 8 shared tints x grime/blood detail per type (shared materials keep batching).
+const SKINS := [Color(0.68, 0.76, 0.6), Color(0.64, 0.68, 0.62), Color(0.74, 0.72, 0.58), Color(0.6, 0.68, 0.66),
+	Color(0.70, 0.74, 0.66), Color(0.58, 0.64, 0.62), Color(0.72, 0.75, 0.63), Color(0.62, 0.66, 0.70)]   ## v10.2: more rotting greys, still never orange
+var skin := randi() % SKINS.size()
 const FILL := 0.12   ## self-fill emission so dark variants stay readable
 static var _skin_cache := {}
 static var _grime: Texture2D
@@ -441,7 +442,10 @@ func take_damage(dmg: int, headshot: bool, player, part := "body", force := Vect
 		game.fx.sparks(global_position + Vector3.UP * 1.3, force.normalized() * -1.0 + Vector3.UP * 0.3, Color(1, 0.8, 0.4), 8, 0.3, 4.0)
 		game.sfx.play_at("plank_rip", global_position + Vector3.UP * 1.3, -12, 2.2)
 	hp -= dmg
-	flash_t = 0.07
+	flash_t = CombatLook.HIT_FLASH_TIME
+	if game and game.fx:
+		var hit_at := global_position + Vector3.UP * (1.55 if headshot else 1.1)
+		game.fx.flesh_flash(hit_at, force)
 	# v7.11 gibbing: heavy hits and explosives tear limbs off (legs → crawler) on non-lethal hits
 	if hp > 0 and not headshot:
 		var g := Gib.decide(part, float(dmg) / max_hp, explosive_hit, randf(), arm_lost, crawler)
@@ -519,7 +523,10 @@ func _apply_rim() -> void:
 	_wound_lv = lv
 	var mat := rim_material(lv)
 	for m in meshes:
-		if m is GeometryInstance3D and is_instance_valid(m): (m as GeometryInstance3D).material_overlay = mat
+		if m is GeometryInstance3D and is_instance_valid(m):
+			(m as GeometryInstance3D).material_overlay = mat
+			# instance seed: same shared material (batches) but different wound placement per zombie
+			(m as GeometryInstance3D).set_instance_shader_parameter("wound_id", float(skin))
 ## v7.14 blood trail: distance walked since the last drop.
 var trail_dist := 0.0
 func _trail(moved: float) -> void:

@@ -21,7 +21,7 @@ var _mats := {}
 
 func _ready() -> void:
 	_blood_tex = _radial(Color(0.2, 0.0, 0.01, 0.95), Color(0.1, 0.0, 0.0, 0.0), 128, true)
-	_hole_tex = _radial(Color(0.03, 0.03, 0.03, 1.0), Color(0.15, 0.13, 0.1, 0.0), 32, false)
+	_hole_tex = _crater_tex()
 	_soft_tex = _radial(Color(1, 1, 1, 1), Color(1, 1, 1, 0), 32, false)
 
 func _radial(a: Color, b: Color, size: int, splat: bool) -> Texture2D:
@@ -38,6 +38,33 @@ func _radial(a: Color, b: Color, size: int, splat: bool) -> Texture2D:
 			for bl in blobs: v = maxf(v, clampf(1.0 - p.distance_to(bl[0]) / bl[1], 0, 1))
 			v = smoothstep(0.0, 0.35, v)
 			img.set_pixel(x, y, b.lerp(a, v))
+	return ImageTexture.create_from_image(img)
+
+## v10.2: a dark pit with a pale raised rim and a few hairline cracks, so holes read on both High and Low.
+func _crater_tex() -> Texture2D:
+	var n := 48
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new(); rng.seed = 42
+	var cracks: Array = []
+	for i in 5: cracks.append(rng.randf() * TAU)
+	var mid := Vector2(n, n) / 2.0
+	for y in n:
+		for x in n:
+			var p := Vector2(x, y) - mid
+			var d := p.length() / (n / 2.0)
+			var a := 0.0
+			if d < 0.22: a = 1.0
+			elif d < 0.38: a = lerpf(1.0, 0.55, (d - 0.22) / 0.16)
+			elif d < 0.55: a = lerpf(0.55, 0.85, (d - 0.38) / 0.17)   # raised rim
+			elif d < 1.0: a = lerpf(0.55, 0.0, (d - 0.55) / 0.45)
+			var ang := atan2(p.y, p.x)
+			for c in cracks:
+				var da := absf(wrapf(ang - c, -PI, PI))
+				if da < 0.08 and d > 0.2 and d < 0.92: a = maxf(a, 0.7 * (1.0 - d))
+			var col := Color(0.04, 0.035, 0.03, a) if d < 0.4 else Color(0.16, 0.14, 0.11, a)
+			if d < 0.22: col = Color(0.02, 0.02, 0.02, a)
+			img.set_pixel(x, y, col)
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 func _quad_mat(key: String, tex: Texture2D, color := Color.WHITE, unshaded := false, additive := false) -> StandardMaterial3D:
@@ -70,15 +97,28 @@ func surface_quad(at: Vector3, normal: Vector3, size: float, mat: Material, life
 	return mi
 
 func bullet_hole(at: Vector3, normal: Vector3, heavy := false) -> void:
-	surface_quad(at, normal, randf_range(0.07, 0.11) * (1.6 if heavy else 1.0), _quad_mat("hole", _hole_tex))
-	# hot spark streaks + a chunky dust/debris puff
-	sparks(at, normal, Color(1.0, 0.8, 0.45), 12 if heavy else 8, 0.24, 6.5)
-	sparks(at, normal, Color(1.0, 0.95, 0.8), 3, 0.08, 2.0, 0.07)   # v7.13 brief hot flash at the hit point
+	var sz := randf_range(CombatLook.HOLE_SIZE_MIN, CombatLook.HOLE_SIZE_MAX) * (CombatLook.HOLE_HEAVY if heavy else 1.0)
+	surface_quad(at, normal, sz, _quad_mat("hole", _hole_tex))
+	# unshaded impact flash (reads on Low, where post-process glow is off)
+	surface_quad(at, normal, CombatLook.IMPACT_FLASH_SIZE * (1.3 if heavy else 1.0), _quad_mat("impact_flash", _soft_tex, Color(1.0, 0.85, 0.45, 0.95), true, true), CombatLook.IMPACT_FLASH_TIME)
+	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.8, 0.45); l.light_energy = CombatLook.IMPACT_LIGHT_ENERGY * (1.3 if heavy else 1.0)
+	l.omni_range = CombatLook.IMPACT_LIGHT_RANGE; l.shadow_enabled = false
+	add_child(l); l.global_position = at + normal * 0.05
+	var tl := create_tween(); tl.tween_property(l, "light_energy", 0.0, CombatLook.IMPACT_LIGHT_TIME); tl.tween_callback(l.queue_free)
+	# hot spark streaks
+	sparks(at, normal, Color(1.0, 0.8, 0.45), CombatLook.spark_count(heavy, 1.0), 0.26, 7.0)
+	sparks(at, normal, Color(1.0, 0.95, 0.8), 4 if heavy else 3, 0.08, 2.2, 0.07)
 	# v7.12 fix3: dust puffs within arm's reach of the camera fill the screen as dark blobs
 	# (fast guns hitting a nearby barricade/wall), so only spawn them a safe distance away.
 	if near_camera(at): return
-	sparks(at, normal, Color(0.42, 0.4, 0.37), 10 if heavy else 6, 0.55, 2.2, 0.06)
-	if heavy: sparks(at, normal, Color(0.25, 0.23, 0.2), 6, 0.8, 3.0, 0.035)
+	sparks(at, normal, Color(0.48, 0.44, 0.38), CombatLook.dust_count(heavy, 1.0), 0.6, 2.4, 0.07)
+	if heavy: sparks(at, normal, Color(0.28, 0.25, 0.21), 6, 0.85, 3.2, 0.04)
+
+## Brief unshaded flesh burst at a hit (visual only; blood decals stay on blood_hit).
+func flesh_flash(at: Vector3, dir: Vector3) -> void:
+	var n := (-dir if dir.length() > 0.01 else Vector3.UP).normalized()
+	surface_quad(at, n, CombatLook.FLESH_FLASH_SIZE, _quad_mat("flesh_flash", _soft_tex, Color(0.85, 0.12, 0.08, 0.9), true, true), CombatLook.FLESH_FLASH_TIME)
+	sparks(at, n, Color(0.75, 0.05, 0.04), 6, 0.2, 3.0, 0.035)
 
 const PUFF_MIN_DIST := 2.5
 func near_camera(at: Vector3) -> bool:

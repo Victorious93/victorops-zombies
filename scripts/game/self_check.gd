@@ -36,6 +36,7 @@ func _ready() -> void:
 	await _t_ammo_rules()
 	await _t_purchases_and_nav()
 	await _t_forge_and_pickups()
+	await _t_v10_2_look()
 	await _t_choices()
 	await _t_elite()
 	await _t_damage_and_pause()
@@ -386,6 +387,23 @@ func _t_choices() -> void:
 	for z in game.zombies.duplicate():
 		if is_instance_valid(z): z.queue_free()
 	game.zombies.clear()
+
+# ---------------------------------------------------------------- v10.2 combat look (cosmetic only)
+func _t_v10_2_look() -> void:
+	var cn: CrateNode = game.crate_node
+	ok(cn != null and cn.light != null and cn.pool != null, "mystery crate has a light and a floor pool")
+	ok(cn.light.light_energy >= CombatLook.CRATE_IDLE_ENERGY * 0.7, "crate idle glow is on", "%.2f" % (cn.light.light_energy if cn and cn.light else -1.0))
+	ok(game.map.forge_light != null and game.map.forge_core != null, "upgrade station has a core light")
+	ok(game.map.forge_light.light_energy > 0.5, "upgrade station glows after power", "%.2f" % (game.map.forge_light.light_energy if game.map.forge_light else -1.0))
+	var pooled := 0
+	for l in game.map.room_lights:
+		if is_instance_valid(l) and l.get_node_or_null("LightPool") != null: pooled += 1
+	ok(pooled >= 8, "street lamps carry warm floor pools", "%d of %d" % [pooled, game.map.room_lights.size()])
+	# a floor shot must leave a crater decal (the unshaded impact flash is timed and may already be gone)
+	var before := game.fx.decals.size()
+	pl.global_position = Vector3(0, 0.1, 3)
+	game.hitscan(pl, Vector3(0, 1.2, 3), Vector3(0, -1, 0), Weapons.make("sidearm"))
+	ok(game.fx.decals.size() > before, "a floor shot leaves a bullet crater", "%d -> %d" % [before, game.fx.decals.size()])
 
 # ---------------------------------------------------------------- v10: the Brute
 func _t_elite() -> void:
