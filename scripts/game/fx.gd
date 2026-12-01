@@ -336,10 +336,13 @@ func _crack_tex() -> Texture2D:
 ## v10.5 grave scar: a churned-dirt crater where an undead clawed out of the ground. It stays a few
 ## seconds (UndeadEntry.SCAR_LIFE) and then sinks away, so a crowd's rise points read on the street.
 var scars_made := 0
+var _scar_tex: Texture2D
 func grave_scar(at: Vector3) -> MeshInstance3D:
 	scars_made += 1
-	var m := surface_quad(Vector3(at.x, at.y + 0.01, at.z), Vector3.UP, randf_range(1.2, 1.6), _quad_mat("grave_scar", _hole_tex, Color(0.55, 0.42, 0.3, 0.95)), UndeadEntry.SCAR_LIFE)
-	m.scale = Vector3.ONE * 0.4
+	if _scar_tex == null: _scar_tex = _radial(Color(0.36, 0.26, 0.16, 0.97), Color(0.24, 0.17, 0.1, 0.0), 64, true)
+	var m := surface_quad(Vector3(at.x, at.y + 0.01, at.z), Vector3.UP, randf_range(1.3, 1.7), _quad_mat("grave_scar", _scar_tex), UndeadEntry.SCAR_LIFE)
+	surface_quad(Vector3(at.x, at.y + 0.014, at.z), Vector3.UP, 0.8, _quad_mat("grave_pit", _hole_tex, Color(0.7, 0.6, 0.5, 0.9)), UndeadEntry.SCAR_LIFE)
+	m.scale = Vector3.ONE * 0.7
 	var tw := create_tween()
 	tw.tween_property(m, "scale", Vector3.ONE, 0.5).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(UndeadEntry.SCAR_LIFE * 0.7 - 0.5)

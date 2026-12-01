@@ -10,7 +10,7 @@ const EMBER := Color(1.0, 0.45, 0.1)
 const FIRE := Color(1.0, 0.55, 0.2)
 
 ## Burning barrels on Main Street and in the courtyard (open-air, out of the zombie lanes).
-const BARRELS := [Vector3(27.2, 0, 7.6), Vector3(44.6, 0, -13.2), Vector3(27.4, 0, 28.4), Vector3(44.6, 0, 12.2)]
+const BARRELS := [Vector3(27.4, 0, -6.0), Vector3(44.6, 0, -13.2), Vector3(27.4, 0, 28.4), Vector3(44.6, 0, 16.5)]
 ## Neon accent strips on shop fronts: [position, size, colour index 0 = cyan, 1 = magenta, yaw].
 const NEON_STRIPS := [
 	[Vector3(45.74, 3.2, -11.5), Vector3(0.06, 0.08, 6.0), 0, 0.0],

@@ -6,13 +6,17 @@ class_name UndeadEntry
 const VOICES := 6               ## groan_v105_1..6 (tools/gen_audio_v105.py)
 const ATTACKS := 3              ## attack_v105_1..3
 const SCAR_LIFE := 9.0          ## seconds the churned-dirt grave scar stays after a rise
-const STUB_LEN := 0.16          ## splintered plank stub length left on each side of the frame
+const STUB_LEN := 0.42          ## splintered plank stub length left on each side (about 0.25 m shows inside the opening)
 
 ## Arms during the rise: up and clawing for the first two thirds, then lowering as the body clears.
 static func rise_reach(k: float) -> float:
 	k = clampf(k, 0.0, 1.0)
 	if k < 0.66: return 1.0
 	return clampf(1.0 - (k - 0.66) / 0.34, 0.0, 1.0) * 0.8 + 0.2
+
+## Extra overhead lift while rising: arms straight up out of the dirt at first, level by 80 % of the climb.
+static func rise_lift(k: float) -> float:
+	return clampf(1.0 - clampf(k, 0.0, 1.0) / 0.8, 0.0, 1.0)
 
 ## Reach through the gap while tearing: full when planks are gone, half while the frame is still boarded.
 static func tear_reach(planks_left: int, max_planks: int) -> float:

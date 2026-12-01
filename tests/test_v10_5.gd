@@ -117,3 +117,9 @@ func test_manual_covers_entry_and_atmosphere_tiers():
 	assert_string_contains(st, "ground fog")
 	for line in HelpPanel.loop_lines() + HelpPanel.settings_lines():
 		assert_false(String(line).to_lower().contains("call of duty"))
+
+func test_rise_lift_starts_overhead_and_settles():
+	assert_eq(UndeadEntry.rise_lift(0.0), 1.0)
+	assert_almost_eq(UndeadEntry.rise_lift(0.4), 0.5, 0.001)
+	assert_eq(UndeadEntry.rise_lift(0.8), 0.0)
+	assert_eq(UndeadEntry.rise_lift(1.0), 0.0)

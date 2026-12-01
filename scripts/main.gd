@@ -355,6 +355,7 @@ var cap_cam: Camera3D
 func _cap(pos: Vector3, look: Vector3, fov := 55.0) -> void:
 	if cap_cam == null:
 		cap_cam = Camera3D.new(); cap_cam.near = 0.05; cap_cam.far = 200.0; game.add_child(cap_cam)
+		cap_cam.cull_mask &= ~ViewmodelOverlay.LAYER   # the first-person gun/arms layer stays out of the shot
 	cap_cam.fov = fov; cap_cam.global_position = pos; cap_cam.look_at(look, Vector3.UP); cap_cam.current = true
 
 func _cap_frame(targets: Array, from_dir: Vector3, fov := 55.0, margin := 1.25, height := 1.6, aim_y := 1.0) -> void:
@@ -394,70 +395,70 @@ func _v105shots(dir: String) -> void:
 	game.hud.visible = false
 	if game.touch: game.touch.visible = false
 	game.round = 6
-	pl.global_position = Vector3(10.0, 0.1, 0.0); pl.velocity = Vector3.ZERO
-	# 01 crowd on Main Street (same layout as the v10.4 crowd), framed from the front-left, eye height
+	pl.global_position = Vector3(0.0, 0.1, 0.0); pl.velocity = Vector3.ZERO
+	# 01 crowd: eight undead in the open middle of Main Street, framed from the south at eye height
+	# (the v10.4 crowd capture stood them behind the player camera, so it showed none of them)
 	var zs: Array = []
 	var pts: Array = []
-	var face := Vector3(29.0, 0.0, -1.0)
 	for i in 8:
-		var z: Zombie = game.spawn_zombie("", "sprinter" if i >= 6 else "walker")
-		var side := (i % 4) - 1.5
-		var at := Vector3(22.5 + (i / 4) * 2.2, 0.05, side * 1.35) + Vector3(8.0, 0, 0)
-		_stand(z, at, face); zs.append(z); pts.append(at)
-	_cap_frame(pts, Vector3(-1.0, 0, 0.35), 55.0, 1.15, 1.7, 1.0)
+		var z: Zombie = game.spawn_zombie("", "sprinter" if i < 2 else "walker")
+		var at := Vector3(37.6 + (i % 4) * 1.4 + (0.6 if i >= 4 else 0.0), 0.05, 0.8 - (i / 4) * 2.0)
+		_stand(z, at, at + Vector3(0, 0, 6)); zs.append(z); pts.append(at)
+	_cap_frame(pts, Vector3(-0.2, 0, 1.0), 55.0, 0.95, 1.65, 1.0)
 	await _wait(20); await _snap(dir, "v105_%s_01_crowd.png" % tag)
-	# 02 one walker, three-quarter close-up
-	_cap_frame([zs[1].global_position], Vector3(-1.0, 0, 0.6), 40.0, 1.6, 1.55, 1.3)
+	# 02 one walker from the near row, three-quarter close-up
+	_cap_frame([zs[2].global_position], Vector3(0.35, 0, 1.0), 40.0, 1.5, 1.55, 1.25)
 	await _wait(8); await _snap(dir, "v105_%s_02_walker_close.png" % tag)
 	_clear_zombies(); await _wait(4)
-	# 03 classic ground rise: three undead clawing up at different heights on the street
+	# 03 classic ground rise: three undead at 25 / 50 / 80 % of the climb, side by side
 	var rp: Array = []
 	var ks := [0.25, 0.5, 0.8]
 	for i in 3:
 		var z := _riser("w_yard_s")
-		var at := Vector3(36.0 + i * 1.6, 0.05, 2.0 - i * 1.2)
-		z.global_position = at; z.rotation.y = atan2(1.0, -0.5)
-		z.t = Zombie.RISE_TIME * (1.0 - ks[i]); rp.append(at); zs.append(z)
+		var at := Vector3(39.0 + i * 1.5, 0.05, 0.0)
+		z.global_position = at; z.rotation.y = PI; z.model.rotation.y = PI
+		z.t = Zombie.RISE_TIME * (1.0 - ks[i]); rp.append(at)
+		if game.fx.has_method("grave_scar"): game.fx.call("grave_scar", at)   # v10.5 only; v10.4 has no scar
+		else: game.fx.dirt_burst(at)
 	await _wait(3)
 	for z in game.zombies:
 		if is_instance_valid(z): z.set_physics_process(false)
-	_cap_frame(rp, Vector3(-1.0, 0, 0.5), 50.0, 1.35, 1.5, 0.6)
+	_cap_frame(rp, Vector3(0.12, 0, 1.0), 50.0, 1.0, 1.25, 0.45)
 	await _wait(14); await _snap(dir, "v105_%s_03_ground_rise.png" % tag)
 	_clear_zombies(); await _wait(4)
-	# 04 window tear-down seen from inside: two planks gone, an undead reaching through the gap
-	var w: WindowBarricade = game.map.windows["w_yard_n"]
+	# 04 window tear-down from the street side: three boards gone, an undead reaching through
+	var w: WindowBarricade = game.map.windows["w_yard_s"]
 	w.bar.repair_all(); w.bar.damage(w.bar.plank_hp * 3); w.refresh()
-	var tz: Zombie = game.spawn_zombie("w_yard_n", "walker")
+	var tz: Zombie = game.spawn_zombie("w_yard_s", "walker")
 	tz.drop_in = false; tz.model.position.y = 0.0; tz.model.rotation.x = 0.0
-	tz.global_position = w.outside_point; tz.state = Zombie.State.TEAR; tz.t = 9.0
+	tz.global_position = w.to_global(Vector3(0, 0, 0.6)); tz.state = Zombie.State.TEAR; tz.t = 9.0
 	var inn: Vector3 = (w.inside_point - w.outside_point); inn.y = 0.0; inn = inn.normalized()
-	_cap(w.center() + inn * 2.6 + Vector3(0.0, 0.25, 0.7), w.center() + Vector3(0, -0.05, 0), 55.0)
+	_cap(w.center() + inn * 2.3 + Vector3(0.0, 0.35, 0.0), w.center() + Vector3(0, 0.05, 0), 55.0)
 	await _wait(40); tz.set_physics_process(false)
 	await _wait(4); await _snap(dir, "v105_%s_04_window_tear.png" % tag)
 	_clear_zombies()
-	# 05 rebuild: three planks slam back in (nail glints + dust)
+	# 05 rebuild: boards slam back in (nail glints + dust); the player stands off to the side
 	w.bar.repair_all(); w.bar.damage(w.bar.plank_hp * 4); w.refresh()
-	pl.global_position = w.inside_point + inn * 0.6; pl.velocity = Vector3.ZERO
+	pl.global_position = w.inside_point + inn * 0.4 + Vector3(0, 0, 1.2); pl.velocity = Vector3.ZERO
 	game.repair_window(pl, w); await _wait(int(WindowBarricade.SLAM_TIME * 60.0) + 2)
 	game.repair_window(pl, w); await _wait(int(WindowBarricade.SLAM_TIME * 60.0) + 3)
 	await _snap(dir, "v105_%s_05_window_rebuild.png" % tag)
-	pl.global_position = Vector3(10.0, 0.1, 0.0)
-	# 06 burning barrel corner on Main Street with a pair of walkers
-	var bp := Vector3(27.2, 0.0, 7.6)
+	pl.global_position = Vector3(0.0, 0.1, 0.0)
+	# 06 burning-barrel corner under the west neon strip, with a pair of walkers
+	var bp := Vector3(27.4, 0.0, -6.0)
 	var near: Array = [bp]
 	for i in 2:
 		var z: Zombie = game.spawn_zombie("", "walker")
-		var at := bp + Vector3(2.2 + i * 1.3, 0.05, -1.4 - i * 1.6)
-		_stand(z, at, Vector3(36, 0, -2)); near.append(at)
-	_cap_frame(near, Vector3(1.0, 0, -0.35), 55.0, 1.2, 1.7, 0.9)
+		var at := bp + Vector3(1.4 + i * 1.2, 0.05, 0.4 - i * 0.7)
+		_stand(z, at, at + Vector3(0.25, 0, 1.0) * 5.0); near.append(at)
+	_cap_frame(near, Vector3(0.25, 0, 1.0), 55.0, 1.0, 1.5, 0.9)
 	await _wait(30); await _snap(dir, "v105_%s_06_barrel_embers.png" % tag)
 	_clear_zombies()
 	# 07 wide dusk street: neon accents on the shop fronts, ground fog, a shambling line
-	var line: Array = []
 	for i in 5:
 		var z: Zombie = game.spawn_zombie("", "walker")
 		var at := Vector3(38.0 + (i % 3) * 1.5, 0.05, -4.0 + i * 1.7)
-		_stand(z, at, Vector3(28, 0, 6)); line.append(at)
+		_stand(z, at, Vector3(28, 0, 6))
 	_cap(Vector3(28.5, 2.4, 9.0), Vector3(43.0, 1.4, -5.0), 62.0)
 	await _wait(30); await _snap(dir, "v105_%s_07_neon_street.png" % tag)
 	get_tree().quit()

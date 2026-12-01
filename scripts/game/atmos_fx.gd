@@ -10,6 +10,7 @@ var fog_sheets: Array = []
 var neon_mats: Array = []
 var _t := 0.0
 var preset := "medium"
+const FIRE_ENERGY := 2.1
 static var _soft: Texture2D
 
 static func soft_tex() -> Texture2D:
@@ -44,11 +45,11 @@ func _barrel(at: Vector3, seed: float) -> void:
 	# glowing coals inside the rim (unshaded, so it reads on Low with glow off)
 	var coal := MeshInstance3D.new(); var cd := CylinderMesh.new(); cd.top_radius = 0.27; cd.bottom_radius = 0.27; cd.height = 0.02
 	coal.mesh = cd; coal.material_override = _unshaded(Color(1.0, 0.35, 0.05), false); coal.position.y = 0.86; root.add_child(coal)
-	var flame := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.7, 1.0); flame.mesh = q
+	var flame := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.85, 1.25); flame.mesh = q
 	var fm := _unshaded(Color(AtmosLook.FIRE, 0.85), true, soft_tex()); fm.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-	flame.material_override = fm; flame.position.y = 1.25; flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flame.material_override = fm; flame.position.y = 1.4; flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(flame)
-	var l := OmniLight3D.new(); l.light_color = AtmosLook.FIRE; l.light_energy = 1.4; l.omni_range = 6.5
+	var l := OmniLight3D.new(); l.light_color = AtmosLook.FIRE; l.light_energy = FIRE_ENERGY; l.omni_range = 7.5
 	l.omni_attenuation = 1.4; l.shadow_enabled = false; l.light_specular = 0.3; l.position.y = 1.3; root.add_child(l)
 	var e := CPUParticles3D.new(); e.amount = 24; e.lifetime = 2.6; e.preprocess = 2.6
 	e.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; e.emission_sphere_radius = 0.22
@@ -65,6 +66,9 @@ func _barrel(at: Vector3, seed: float) -> void:
 		s = s.duplicate(); s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_begin = 0; s.loop_end = int(s.get_length() * s.mix_rate)
 		snd.stream = s; snd.autoplay = true
 	snd.position.y = 1.0; root.add_child(snd)
+	# solid like the town's other fire barrels (world layer), so nobody walks through it
+	var sb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var cy := CylinderShape3D.new(); cy.radius = 0.3; cy.height = 0.9
+	cs.shape = cy; cs.position.y = 0.45; sb.add_child(cs); root.add_child(sb)
 	barrels.append({"light": l, "flame": flame, "embers": e, "seed": seed, "root": root})
 
 func _neon(spec: Array) -> void:
@@ -110,7 +114,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	for b in barrels:
 		var k := AtmosLook.fire_flicker(_t, b.seed)
-		(b.light as OmniLight3D).light_energy = 1.4 * k
+		(b.light as OmniLight3D).light_energy = FIRE_ENERGY * k
 		(b.flame as MeshInstance3D).scale = Vector3(0.9 + 0.15 * k, 0.75 + 0.35 * k, 1.0)
 	for i in fog_sheets.size():
 		var m: StandardMaterial3D = fog_sheets[i].material_override

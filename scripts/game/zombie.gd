@@ -182,7 +182,7 @@ func _ready() -> void:
 		if game and game.sfx:
 			game.sfx.play_at("dirt_rise", global_position, -6, randf_range(0.85, 1.1))
 			game.sfx.play_at("rise_v105", global_position + Vector3.UP * 0.3, -5, voice_pitch)
-		if zpose: zpose.reach_target = 1.0; zpose.reach = 1.0   # v10.5: hands break the surface first
+		if zpose: zpose.reach_target = 1.0; zpose.reach = 1.0; zpose.lift = 1.0   # v10.5: hands break the surface first
 
 ## Cold blue-green rim so zombies read as silhouettes in the dark. Shared per source material (batches).
 static var _rim_cache := {}
@@ -845,7 +845,7 @@ func _physics_process(dt: float) -> void:
 				# v7.10: staged claw-out — lurches up in jolts, kicking dirt each heave
 				var k := clampf(1.0 - t / RISE_TIME, 0.0, 1.0)
 				model.position.y = rise_offset(k)
-				if zpose: zpose.reach_target = UndeadEntry.rise_reach(k)
+				if zpose: zpose.reach_target = UndeadEntry.rise_reach(k); zpose.lift = UndeadEntry.rise_lift(k)
 				model.rotation.x = sin(t * 9.0) * 0.18 * (1.0 - k) - 0.25 * (1.0 - k)
 				rise_kick -= dt
 				if rise_kick <= 0.0 and k < 0.9 and game and game.fx:
@@ -853,7 +853,7 @@ func _physics_process(dt: float) -> void:
 			if t <= 0.0:
 				model.rotation.x = 0
 				model.position.y = 0; state = State.TO_WINDOW; agent.target_position = window.outside_point
-				if zpose: zpose.reach_target = 0.35
+				if zpose: zpose.reach_target = 0.35; zpose.lift = 0.0
 		State.TO_WINDOW:
 			if _flat_dist(window.outside_point) < 0.7:
 				state = State.TEAR; t = 1.0; watch.reset()
