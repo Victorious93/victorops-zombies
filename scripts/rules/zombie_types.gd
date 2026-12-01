@@ -3,6 +3,7 @@ class_name ZombieTypes
 ##  sprinter: lean, fast, low HP, hunched; panting chatter is its tell.
 ##  brute:    armoured mini-boss every BRUTE_EVERY rounds; slow, huge, chain rattle + roar; drops RESTOCK.
 ##  bloater:  swollen, slow; gurgles when close, bursts into a lingering gas cloud on death or when it reaches you.
+##  courser:  v10.4 original Nightcourser pack runner (special rounds only); low, fast, ends in a RESTOCK drop.
 
 const BRUTE_EVERY := 4        ## v10: the elite arrives on rounds 4, 8, 12, ... (was every 8)
 const BRUTE_PAIR_FROM := 12   ## two Brutes per elite round from here on
@@ -26,6 +27,7 @@ const ALL := {
 	"brute":    {"hp": 6.0, "speed": 0.75, "scale": 1.45, "dmg": 1.4, "armor": 0.5, "tint": Color(0.78, 0.7, 0.66), "points": 500},
 	"warden":   {"hp": 30.0, "speed": 0.9, "scale": 1.85, "dmg": 1.9, "armor": 0.6, "tint": Color(0.66, 0.54, 0.8), "points": 2500},
 	"bloater":  {"hp": 1.6, "speed": 0.7, "scale": 1.15, "dmg": 1.0, "armor": 0.0, "tint": Color(0.75, 0.9, 0.45), "points": 60},
+	"courser":  {"hp": 0.45, "speed": 2.15, "scale": 0.72, "dmg": 0.55, "armor": 0.0, "tint": Color(0.55, 0.7, 0.62), "points": 30},
 }
 const BLOATER_RADIUS := 3.2      ## burst damage radius (m)
 const BLOATER_BURST := 35        ## burst damage to the player at the centre

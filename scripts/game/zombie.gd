@@ -88,7 +88,7 @@ func setup(p_game, p_window: WindowBarricade, round: int, p_type := "walker") ->
 	runner = gait != Gait.Tier.WALK
 	speed = Gait.speed(gait, round) * randf_range(0.9, 1.12)
 	spawn_round = round; lean = Gait.lean(gait)
-	variant = "zombie_b" if randf() < 0.35 else "zombie_a"
+	variant = UndeadLook.pick_variant(ztype, randf())
 	voice = randi() % 5 + 1
 	voice_pitch = randf_range(0.78, 1.22) * (0.88 if variant == "zombie_b" else 1.0)
 	drop_in = randf() < 0.35
@@ -102,6 +102,8 @@ func setup(p_game, p_window: WindowBarricade, round: int, p_type := "walker") ->
 			if ztype == "warden": speed = Rounds.WALK_SPEED * 1.7
 		"bloater":
 			runner = false; speed = Rounds.WALK_SPEED * 0.85; variant = "zombie_b"; voice_pitch *= 0.75
+		"courser":
+			runner = true; speed = Rounds.RUN_SPEED * randf_range(1.2, 1.35); lean = 0.4; voice_pitch *= 1.45; drop_in = true
 	outfit = pick_outfit(ztype, randi())   # v7.5: fitted per variant
 	pre_maimed = outfit != "" and randf() < 0.2
 
@@ -117,8 +119,11 @@ func _ready() -> void:
 	agent.radius = 0.4; agent.height = 1.8
 	add_child(agent)
 	var ch := HEIGHT * randf_range(0.94, 1.06); set_meta("char_h", ch)
-	var c := ModelLib.character(variant, ch)
+	var c: Array = CourserModel.build() if ztype == "courser" else ModelLib.character(variant, ch)
 	model = c[0]; ap = c[1]
+	if ztype == "courser":
+		cap.radius = 0.28; cap.height = 0.7; shape.position.y = 0.35
+		agent.radius = 0.28; agent.height = 0.7
 	var td: Dictionary = ZombieTypes.ALL[ztype]
 	var sc: float = td.scale
 	match ztype:
@@ -163,6 +168,7 @@ func _ready() -> void:
 	_apply_rim()
 	if zpose and has_hat(): zpose.head_twitch = 0.3   # hatted heads twitch less so caps stay seated
 	if pre_maimed: _maim_silently()
+	if ztype != "courser" and UndeadLook.missing_jaw(randf()): _missing_jaw()
 	t = 0.9; groan_cd = randf_range(1, 6)
 	if drop_in:
 		# climbs over the yard wall: appears on top, drops down with a thud
@@ -234,23 +240,21 @@ func _eyes() -> void:
 	var hb := skel.find_bone("Head")
 	if hb < 0: return
 	head_snap = HeadSnap.new(); head_snap.bone = hb; skel.add_child(head_snap)
-	if _eye_mat == null:
-		_eye_mat = StandardMaterial3D.new(); _eye_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_eye_mat.albedo_color = Color(1.0, 0.75, 0.2) * 2.2
+	var eye_mat := UndeadLook.eye_mat(UndeadLook.eye_color(spawn_round, ztype))
 	var ba := BoneAttachment3D.new(); ba.bone_name = "Head"; skel.add_child(ba)
 	var gs := skel.global_transform.basis.get_scale() if skel.is_inside_tree() else skel.basis.get_scale() * model.scale
 	var inv := Vector3(1.0 / maxf(gs.x, 0.001), 1.0 / maxf(gs.y, 0.001), 1.0 / maxf(gs.z, 0.001))
 	var head_h := HEIGHT * 0.075   # eye height above the head joint
 	for sx in [-1.0, 1.0]:
 		var mi := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.016; sm.height = 0.032
-		sm.radial_segments = 6; sm.rings = 3; mi.mesh = sm; mi.material_override = _eye_mat
+		sm.radial_segments = 6; sm.rings = 3; mi.mesh = sm; mi.material_override = eye_mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.scale = inv; mi.position = Vector3(sx * 0.045, head_h, 0.11) * inv
 		ba.add_child(mi); eyes.append(mi)
 
 ## Type silhouettes: brute helmet + shoulder plates, bloater glowing pustules, sprinter bare and hunched.
 func _dress() -> void:
-	if ztype == "walker" or ztype == "sprinter": return
+	if ztype == "walker" or ztype == "sprinter" or ztype == "courser": return
 	var root := model
 	var inv := Vector3.ONE
 	if skel: var gs := skel.global_transform.basis.get_scale(); inv = Vector3(1.0 / gs.x, 1.0 / gs.y, 1.0 / gs.z)
@@ -297,11 +301,11 @@ func _dress() -> void:
 		weak_light.position = Vector3(0, head_y() + 0.25, 0); add_child(weak_light)
 
 ## v7.4 variety: procedural (original) clothing on light zombies — worker hi-vis + hard hat, lab coat, guard uniform + cap, or bare rags.
-const OUTFITS := ["worker", "labcoat", "guard", "rags"]
+const OUTFITS := UndeadLook.OUTFITS
 var outfit := ""
 var pre_maimed := false   ## spawns already missing a forearm
 static func pick_outfit(type: String, roll: int) -> String:
-	return "" if ZombieTypes.is_heavy(type) or type == "bloater" else OUTFITS[posmod(roll, OUTFITS.size())]
+	return UndeadLook.pick_outfit(type, roll)
 ## v7.5: [bone, shape, size, centre, colour, emissive]. shape: "shell" (rounded elliptical tube), "dome" (rounded cap), "brim", "patch".
 ## Centre/size are in the character's height-normalised model space (HEIGHT = 1.8, front = +Z), measured per variant
 ## with a vertex/bone probe. zombie_a: torso y 0.6..0.95, x +-0.31, z -0.40..0.06; hips y 0.45..0.6; skull top y 1.8 (z -0.09..0.37).
@@ -333,6 +337,17 @@ static func outfit_parts(o: String, v := "zombie_a") -> Array:
 			[hd[0], "dome", hs * Vector3(1.0, 0.85, 1.0), h, Color(0.08, 0.1, 0.2), false],
 			[hd[0], "brim", Vector3(hs.x * 0.75, 0.03, hs.z * 0.5), h + Vector3(0, hs.y * 0.12, hs.z * 0.45), Color(0.04, 0.05, 0.1), false],
 			[ch[0], "patch", Vector3(0.07, 0.07, 0.02), Vector3(-cs.x * 0.2, top, bz), Color(0.85, 0.7, 0.2), true]]
+		"soldier": return [[ch[0], "shell", cs, c, Color(0.28, 0.32, 0.22), false],
+			[hp[0], "shell", hp[2] * Vector3(1.04, 1.15, 1.04), hp[1], Color(0.22, 0.24, 0.18), false],
+			[ch[0], "patch", Vector3(0.08, 0.06, 0.02), Vector3(cs.x * 0.18, top, bz), Color(0.35, 0.22, 0.1), false],
+			[hd[0], "dome", hs * Vector3(0.95, 0.7, 0.95), h + Vector3(0, hs.y * 0.05, 0), Color(0.24, 0.26, 0.18), false],
+			[hd[0], "brim", Vector3(hs.x * 0.7, 0.025, hs.z * 0.45), h + Vector3(0, hs.y * 0.08, hs.z * 0.4), Color(0.18, 0.2, 0.14), false]]
+		"diner": return [[ch[0], "shell", cs * Vector3(1.02, 0.9, 1.02), c, Color(0.45, 0.12, 0.16), false],
+			[ch[0], "shell", Vector3(cs.x * 1.08, cs.y * 0.7, cs.z * 0.35), c + Vector3(0, -cs.y * 0.05, cs.z * 0.28), Color(0.78, 0.74, 0.68), false],
+			[hp[0], "shell", hp[2] * Vector3(1.05, 1.3, 1.05), hp[1] - Vector3(0, hp[2].y * 0.15, 0), Color(0.2, 0.18, 0.16), false]]
+		"mechanic": return [[ch[0], "shell", cs * Vector3(1.04, 1.05, 1.04), c, Color(0.22, 0.32, 0.4), false],
+			[hp[0], "shell", hp[2] * Vector3(1.08, 1.5, 1.08), hp[1] - Vector3(0, hp[2].y * 0.25, 0), Color(0.18, 0.26, 0.32), false],
+			[ch[0], "patch", Vector3(0.09, 0.07, 0.02), Vector3(-cs.x * 0.18, top, bz), Color(0.7, 0.45, 0.1), true]]
 	return []
 static var _mesh_cache := {}
 ## Unit-sized rounded meshes (scaled per part) — no more raw boxes.
@@ -375,7 +390,7 @@ func _outfit() -> void:
 		if bi < 0: continue
 		var ba := BoneAttachment3D.new(); ba.bone_name = pt[0]; skel.add_child(ba); outfit_nodes.append(ba)
 		var mi := MeshInstance3D.new(); mi.mesh = part_mesh(pt[1])
-		mi.material_override = cloth_mat(pt[4], pt[5])
+		mi.material_override = cloth_mat(UndeadLook.tint_cloth(pt[4], outfit, skin), pt[5])
 		var want := Transform3D(Basis.from_scale(pt[2] * k), pt[3] * k)   # in model space
 		# BoneAttachment applies the bone pose in skeleton space; undo the skeleton->model part too
 		mi.transform = (model_from_skel * skel.get_bone_global_rest(bi)).affine_inverse() * want
@@ -387,6 +402,46 @@ func model_height() -> float:
 func _maim_silently() -> void:
 	var b := "LowerArm.L" if randf() < 0.5 else "LowerArm.R"
 	if skel and skel.find_bone(b) >= 0: arm_lost = true; _pop_bone(b)
+
+## v10.4: some undead are already missing a lower jaw (original procedural wound, not a ripped asset).
+func _missing_jaw() -> void:
+	for b in ["Jaw", "jaw", "Mandible", "Chin"]:
+		if skel and skel.find_bone(b) >= 0:
+			_pop_bone(b); return
+	if skel == null or skel.find_bone("Head") < 0: return
+	var ba := BoneAttachment3D.new(); ba.bone_name = "Head"; skel.add_child(ba)
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new(); sm.radius = 0.05; sm.height = 0.07; sm.radial_segments = 8; sm.rings = 4
+	mi.mesh = sm; mi.material_override = _gore_mat()
+	mi.position = Vector3(0, -0.07, 0.08); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ba.add_child(mi)
+
+var gore_nodes: Array = []
+static var _gore_shared: StandardMaterial3D
+static func _gore_mat() -> StandardMaterial3D:
+	if _gore_shared == null:
+		_gore_shared = StandardMaterial3D.new()
+		_gore_shared.albedo_color = Color(0.28, 0.04, 0.04)
+		_gore_shared.roughness = 0.9
+		_gore_shared.emission_enabled = true
+		_gore_shared.emission = Color(0.25, 0.02, 0.02)
+		_gore_shared.emission_energy_multiplier = 0.25
+	return _gore_shared
+
+## Per-limb gore patch on the hit bone (shared material, capped for mobile draw calls).
+func _limb_gore(part: String) -> void:
+	if skel == null or gore_nodes.size() >= 4: return
+	var bone := "Head" if part == "head" else ("LowerLeg.L" if part == "legs" else "Torso")
+	if skel.find_bone(bone) < 0:
+		bone = "Body" if skel.find_bone("Body") >= 0 else ("Head" if skel.find_bone("Head") >= 0 else "")
+	if bone == "": return
+	var ba := BoneAttachment3D.new(); ba.bone_name = bone; skel.add_child(ba); gore_nodes.append(ba)
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new(); sm.radius = 0.06 if part == "head" else 0.08; sm.height = sm.radius * 1.4; sm.radial_segments = 8; sm.rings = 4
+	mi.mesh = sm; mi.material_override = _gore_mat()
+	mi.position = Vector3(randf_range(-0.06, 0.06), randf_range(-0.04, 0.05), 0.1)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ba.add_child(mi)
 
 func _collect_meshes(n: Node) -> void:
 	if n is MeshInstance3D: meshes.append(n)
@@ -460,6 +515,7 @@ func take_damage(dmg: int, headshot: bool, player, part := "body", force := Vect
 	if hp <= 0:
 		die(player, headshot, force, dmg)
 		return
+	_limb_gore(part)
 	_apply_rim()
 	# stagger: knocked back, slowed, interrupts a wind-up on big hits
 	var heavy := float(dmg) / max_hp * (0.25 if ZombieTypes.is_heavy(ztype) else 1.0)
@@ -554,6 +610,7 @@ func make_crawler() -> void:
 	if not crawler and state != State.DEAD and can_crawl(): _become_crawler()
 ## zombie_a has a keyframed Crawl clip; zombie_b (simple rig) crawls procedurally: prone body, arms dragging.
 func can_crawl() -> bool:
+	if ztype == "courser": return false
 	return anims.has("Crawl") or (skel != null and skel.find_bone("Body") >= 0)
 var proc_crawl := false
 const CRAWL_PITCH := 1.38   ## prone: model pitched forward (rad)
@@ -839,7 +896,7 @@ func _physics_process(dt: float) -> void:
 			if pl == null: return
 			_ramp(dt)
 			var d := _flat_dist(pl.global_position)
-			if zpose: zpose.reach_target = 1.0 if (d < 7.0 and attack_anim_t <= 0.0 and not crawler and not runner) else (0.4 if d < 7.0 and runner else 0.0)
+			if zpose: zpose.reach_target = 1.0 if (d < 7.0 and attack_anim_t <= 0.0 and not crawler and not runner) else (0.55 if not crawler and not runner else (0.4 if d < 7.0 and runner else 0.0))
 			var dy: float = absf(pl.global_position.y - global_position.y)
 			lunge_cd -= dt
 			slam_cd -= dt

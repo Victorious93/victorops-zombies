@@ -28,6 +28,7 @@ static func loop_lines() -> Array:
 		"OBJECTIVE: open the Back Alley (%d) and crank the generator. Power switches on the %s and the tonic machines." % [Facility.DOORS.north.cost, OverchargeForge.NAME],
 		"Three districts — Diner Block, Workshop Row, Main Street — joined in two loops, so there is always a way round.",
 		"Every %d rounds a BRUTE arrives: armoured, weak in its glowing head. When a red ring appears, leave it; after the slam it is winded and unarmoured." % ZombieTypes.BRUTE_EVERY,
+		"Every 4 to 6 rounds a NIGHTCOURSER PACK arrives: fast original pack creatures. Clearing the pack always leaves a RESTOCK drop.",
 		"Down = last stand with the sidearm for %d s. Bleed out and the match ends." % int(LastStand.BLEED_OUT),
 	]
 

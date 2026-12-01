@@ -49,9 +49,9 @@ static func zombie_speed(round: int) -> float:
 static func spawn_interval(round: int) -> float:
 	return maxf(2.0 - round * 0.1, 0.4)
 
-## Every 5th round is a "Frenzy" special round: fewer but faster zombies.
+## Special rounds are a Nightcourser pack every 4-6 rounds (see WaveSequence). Brute and Warden rounds are left alone.
 static func is_special(round: int) -> bool:
-	return round >= SPECIAL_EVERY and round % SPECIAL_EVERY == 0 and not is_boss(round)
+	return WaveSequence.is_special(round)
 
 ## Every 15th round is a boss round: the Warden arrives with a thinner escort.
 const BOSS_EVERY := 15

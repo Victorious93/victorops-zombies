@@ -20,15 +20,17 @@
 
 ---
 
-Original offline, single-player, first-person, round-based zombie survival for **Android** (first-class) and desktop. Engine: **Godot 4.7.2 stable**, GDScript only, Mobile renderer (GL Compatibility fallback). Version **10.3.0**, package `com.victorious.zombie`.
+Original offline, single-player, first-person, round-based zombie survival for **Android** (first-class) and desktop. Engine: **Godot 4.7.2 stable**, GDScript only, Mobile renderer (GL Compatibility fallback). Version **10.4.0**, package `com.victorious.zombie`.
 
 > This README is also the project's living guide: status, controls, architecture, how to run, export and verify, attribution, and what is left. The game has **never been installed or run on a device or emulator**; see the status table.
 
 ## Download
 
-Pre-release test builds are listed on the [Releases page](https://github.com/Victorious93/victorops-zombies/releases): [`v10.2-gfx-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.2-gfx-test) (graphics) and [`v10.3-features-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.3-features-test) (features). This source is **10.3.0** (v10.2 combat graphics plus Extra Guns, wall-buy loadouts, frame / resolution / audio settings, Save log file). Every push also builds a release APK in CI and uploads it as the `victor-zombies-apk` artifact on the [Godot CI workflow](https://github.com/Victorious93/victorops-zombies/actions/workflows/godot.yml).
+Pre-release test builds are listed on the [Releases page](https://github.com/Victorious93/victorops-zombies/releases): [`v10.2-gfx-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.2-gfx-test) (graphics) and [`v10.3-features-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.3-features-test) (features). This source is **10.4.0** (classic-style original undead look and wave sequence on top of the v10.3 features). Every push also builds a release APK in CI and uploads it as the `victor-zombies-apk` artifact on the [Godot CI workflow](https://github.com/Victorious93/victorops-zombies/actions/workflows/godot.yml).
 
-## Status (v10.3.0 — Extra Guns, wall loadouts, performance and log settings)
+## Status (v10.4.0 — classic-style undead look and wave sequence)
+
+**v10.4:** original shambling undead (torn soldier and Ashgrove townsfolk outfits, grey-green rotting skin, neon eyes, per-limb gore, crawlers when the legs go) and a classic wave sequence: a big neon round slam, original start/end stingers, a 10-second intermission, trickle spawns with a max-alive cap, more sprinters later, and a **Nightcourser pack** every 4–6 rounds (never on a Brute or Warden round) that leaves a guaranteed RESTOCK drop. All zombie and pack assets are original procedural work; nothing is copied from Activision or Call of Duty. Version 10.4.0 (code 14). Built on v10.3.
 
 **v10.2 graphics:** warmer street-lamp pools with a sodium flicker, a bigger crossed muzzle flash, bullet impacts with sparks, dust and crater decals, more zombie skin and wound variety with a clearer hit flash, and a breathing glow on the Mystery Crate and Overcharge Forge. These still read on the Low quality preset (no post-process glow). Version 10.2.0 (code 12). Built on the v10.1 dusk pass (wet streets, generator payoff, Brute shockwave, round vignette).
 
@@ -39,7 +41,7 @@ Pre-release test builds are listed on the [Releases page](https://github.com/Vic
 | Three districts, seven buyable doors, two closed loops | Done | scene check: navigation before and after every door, both loops walked by the player capsule |
 | **Power objective** (crank the generator) with signs, cable, beacon and an on-screen objective line | Done (new in v10) | scene check + screenshots |
 | Wall weapons, ammunition, Mystery Crate, three tonics, Overcharge Forge, timed pickups | Done; purchase-safety fixes in v10; Extra Guns and wall loadouts in v10.3 | scene check + unit tests |
-| Shambler, jogger / sprinter, Bloater, **Brute elite with a telegraphed slam** (new behaviour in v10), Warden boss | Done | scene check + 10-round bot run |
+| Shambler, jogger / sprinter, Bloater, **Brute elite with a telegraphed slam** (new behaviour in v10), Warden boss, **Nightcourser pack** (v10.4 special rounds) | Done | scene check + unit tests + 10-round bot run |
 | Settings (graphics, audio, sensitivity, invert look, shake, touch layout, Extra guns, wall loadout, frame limit, resolution scale, audio mode, Save log file) saved to disk | Done (new options in v10.3) | unit tests (round trip) + scene check |
 | Best round, best score, **lifetime kills / headshots / matches / Brutes** (new in v10) | Done | scene check + unit tests |
 | Restart clears match state and keeps settings and records | Done | scene check (15 assertions on the new match) |
