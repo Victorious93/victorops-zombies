@@ -23,6 +23,15 @@ static func make(id: String) -> WeaponDef:
 			recoil_pattern = [Vector2(1, 0)], upgrade_name = "Gloam Requiem", color = Color(0.35, 0.95, 0.85)})
 		"reaper": return WeaponDef.new("reaper", "Hive Reaper", 105, 0.055).setup({weight = 2.6, mag_size = 500, reserve_mags = 1, reload_time = 6.5, automatic = true, spread_deg = 2.4, recoil = 0.7, ads_time = 0.55,
 			spin_up = 0.9, recoil_pattern = [Vector2(1, 0.3), Vector2(0.8, -0.4), Vector2(1.1, 0.2)], upgrade_name = "Hive Sovereign", color = Color(0.3, 1.0, 0.55)})
+		# v10.3 Extra Guns pack (original names and stats; crate-only unless a wall loadout lists them)
+		"burst": return WeaponDef.new("burst", "Staccato Carbine", 95, 0.09).setup({weight = 0.95, mag_size = 24, reserve_mags = 7, reload_time = 1.9, automatic = true, spread_deg = 0.8, recoil = 1.2, ads_time = 0.22,
+			recoil_pattern = [Vector2(1, 0.15), Vector2(0.9, -0.2), Vector2(1.1, 0.25)], upgrade_name = "Staccato Hail", color = Color(0.18, 0.42, 0.48)})
+		"slug": return WeaponDef.new("slug", "Breach Slugger", 220, 0.85).setup({weight = 1.3, pellets = 1, mag_size = 5, reserve_mags = 8, reload_time = 2.2, shell_reload = 0.45, spread_deg = 1.2, recoil = 5.5, ads_time = 0.28,
+			recoil_pattern = [Vector2(1, 0.15)], upgrade_name = "Breachbreaker", color = Color(0.42, 0.28, 0.18)})
+		"twin": return WeaponDef.new("twin", "Twinbit SMG", 65, 0.06).setup({weight = 0.65, mag_size = 24, reserve_mags = 8, reload_time = 1.6, automatic = true, spread_deg = 2.6, recoil = 0.7, ads_time = 0.16,
+			recoil_pattern = [Vector2(1, -0.5), Vector2(0.8, 0.45), Vector2(1, 0.15), Vector2(0.7, -0.35)], upgrade_name = "Twinbit Fury", color = Color(0.22, 0.28, 0.38)})
+		"prism": return WeaponDef.new("prism", "Prism Veil", 850, 0.4).setup({weight = 1.0, pierce = 3, splash = 50.0, mag_size = 8, reserve_mags = 5, reload_time = 2.3, spread_deg = 0.15, recoil = 2.0, ads_time = 0.2,
+			recoil_pattern = [Vector2(1, 0)], upgrade_name = "Prism Cascade", color = Color(1.0, 0.17, 0.84)})
 	return null
 
 ## v7.12 alien LMG, sold only on the Sealed Annex pedestal (not in the crate).
@@ -35,12 +44,18 @@ const QUEST_WONDER := "gloam"
 const ALL_IDS := ["sidearm", "scatter", "rifle", "cannon", "smg", "lmg", "nova"]
 ## The crate-only wonder weapon (original design: a resonance-field projector).
 const WONDER := "nova"
+## v10.3 Extra Guns pack: added to the Mystery Crate when Settings > Extra guns is on.
+## prism is a rare wonder-style weapon (original: a folded-light projector). Never a wall gun.
+const EXTRA_IDS := ["burst", "slug", "twin", "prism"]
+const EXTRA_WONDER := "prism"
 ## CC0 Quaternius models (see ASSETS.md) used for each weapon's viewmodel and wall-buy.
-const MODELS := {"sidearm": "pistol", "scatter": "shotgun", "rifle": "rifle", "cannon": "launcher", "smg": "smg", "lmg": "lmg", "nova": "raygun", "gloam": "raygun", "reaper": "lmg"}
+const MODELS := {"sidearm": "pistol", "scatter": "shotgun", "rifle": "rifle", "cannon": "launcher", "smg": "smg", "lmg": "lmg", "nova": "raygun", "gloam": "raygun", "reaper": "lmg",
+	"burst": "rifle", "slug": "shotgun", "twin": "smg", "prism": "raygun"}
 const STARTER := "sidearm"
 
 ## Wall-buy chalk outlines: weapon id -> price (500-1500). Buying it again while owned refills ammo at half price.
-const WALL_PRICES := {"smg": 1000, "scatter": 1200, "rifle": 1400}
+## Includes Classic and Swapped loadout guns (see WallBuys).
+const WALL_PRICES := {"smg": 1000, "scatter": 1200, "rifle": 1400, "burst": 1100, "slug": 1400, "twin": 1000}
 
 static func ammo_price(id: String) -> int:
 	return int(WALL_PRICES.get(id, 0) / 2)

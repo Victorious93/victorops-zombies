@@ -104,6 +104,7 @@ func _ready() -> void:
 	player.touch = touch
 	sfx.start_ambient()
 	_start_music()
+	crate.use_extra(settings.extra_guns)
 	apply_settings()
 	hud.banner("Hold the line", 3.0)
 	crate_mover = CrateMover.new(map.crate_spots, rng)
@@ -168,12 +169,13 @@ static func flashlight_casts_shadows(shadows_setting: bool, power_on: bool, comp
 
 func apply_settings() -> void:
 	var d := settings.data()
-	get_viewport().scaling_3d_scale = d.scale
+	settings.apply_engine(get_viewport())
 	get_viewport().msaa_3d = Viewport.MSAA_2X if d.msaa >= 2 else Viewport.MSAA_DISABLED
 	env.glow_enabled = d.glow
 	env.fog_enabled = d.fog
 	fx.particle_scale = d.particles
 	if map: map.apply_quality(d)
+	crate.use_extra(settings.extra_guns)
 	if music:
 		if (music_id != "music") != settings.beats: _set_music(_music_for(maxi(round, 1)))
 		music.volume_db = music_base()
