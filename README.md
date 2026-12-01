@@ -20,24 +20,24 @@
 
 ---
 
-Original offline, single-player, first-person, round-based zombie survival for **Android** (first-class) and desktop. Engine: **Godot 4.7.2 stable**, GDScript only, Mobile renderer (GL Compatibility fallback). Version **10.0.0**, package `com.victorious.zombie`.
+Original offline, single-player, first-person, round-based zombie survival for **Android** (first-class) and desktop. Engine: **Godot 4.7.2 stable**, GDScript only, Mobile renderer (GL Compatibility fallback). Version **10.3.0**, package `com.victorious.zombie`.
 
 > This README is also the project's living guide: status, controls, architecture, how to run, export and verify, attribution, and what is left. The game has **never been installed or run on a device or emulator**; see the status table.
 
 ## Download
 
-Pre-release test builds are listed on the [Releases page](https://github.com/Victorious93/victorops-zombies/releases) (the newest tagged build there is `v7.14-test`, older than the v10.0.0 source described below). Every push also builds a release APK in CI and uploads it as the `victor-zombies-apk` artifact on the [Godot CI workflow](https://github.com/Victorious93/victorops-zombies/actions/workflows/godot.yml).
+Pre-release test builds are listed on the [Releases page](https://github.com/Victorious93/victorops-zombies/releases). The newest tagged graphics build is [`v10.1-gfx-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.1-gfx-test) (version 10.1.0). This source is **10.3.0** (Extra Guns, wall-buy loadouts, frame / resolution / audio settings, Save log file). Every push also builds a release APK in CI and uploads it as the `victor-zombies-apk` artifact on the [Godot CI workflow](https://github.com/Victorious93/victorops-zombies/actions/workflows/godot.yml).
 
-## Status (v10.0.0 — final implementation run)
+## Status (v10.3.0 — Extra Guns, wall loadouts, performance and log settings)
 
 | Area | State | Evidence |
 |---|---|---|
 | Main menu → How to play → match → pause → results → restart / menu | Done | scene check (headless) + desktop screenshots |
 | Three districts, seven buyable doors, two closed loops | Done | scene check: navigation before and after every door, both loops walked by the player capsule |
 | **Power objective** (crank the generator) with signs, cable, beacon and an on-screen objective line | Done (new in v10) | scene check + screenshots |
-| Wall weapons, ammunition, Mystery Crate, three tonics, Overcharge Forge, timed pickups | Done; purchase-safety fixes in v10 | scene check |
+| Wall weapons, ammunition, Mystery Crate, three tonics, Overcharge Forge, timed pickups | Done; purchase-safety fixes in v10; Extra Guns and wall loadouts in v10.3 | scene check + unit tests |
 | Shambler, jogger / sprinter, Bloater, **Brute elite with a telegraphed slam** (new behaviour in v10), Warden boss | Done | scene check + 10-round bot run |
-| Settings (graphics, audio, sensitivity, invert look, shake, touch layout) saved to disk | Done | unit tests (round trip) |
+| Settings (graphics, audio, sensitivity, invert look, shake, touch layout, Extra guns, wall loadout, frame limit, resolution scale, audio mode, Save log file) saved to disk | Done (new options in v10.3) | unit tests (round trip) + scene check |
 | Best round, best score, **lifetime kills / headshots / matches / Brutes** (new in v10) | Done | scene check + unit tests |
 | Restart clears match state and keeps settings and records | Done | scene check (15 assertions on the new match) |
 | Touch (three simultaneous fingers), keyboard + mouse, gamepad | Implemented | touch: synthetic events in the scene check. **No hardware test.** Gamepad: not exercised by any automated check |
@@ -84,9 +84,18 @@ Two closed loops: Diner → Back Alley → Garage → Store → Diner, and Store
 | Scatterbolt (pump-action shotgun) | 6 × 60 | pump, 0.75 s | 6 / 54 | 0.4 s per shell | 5.0° | 1200 |
 | Pulse Rifle (automatic) | 110 | auto, 0.11 s | 30 / 180 | 2.0 s magazine | 1.0° | 1400 |
 
-Headshots ×2. Walls stop bullets. Ammunition refills at the wall for half the gun's price (only when not full). Two weapon slots; a third gun replaces the one in hand.
+Those three are the **Classic** wall-buy loadout. Settings can switch the walls to a **Swapped** loadout (signs and models update on the next match). The Armory still picks which of the current three hangs in the diner.
 
-**Mystery Crate** (950, price shown on its sign and in the prompt): a random weapon from a weighted table (Scatterbolt, SMG, Pulse Rifle, Grinder LMG, Rail Lancer, Nova Disruptor). v10: it never rolls a weapon you already carry, so it cannot overwrite an upgraded gun with a stock one.
+| Weapon (Swapped walls / Extra pack) | Damage | Fire | Mag / reserve | Reload | Spread | Cost |
+|---|---|---|---|---|---|---|
+| Staccato Carbine | 95 | auto, 0.09 s | 24 / 168 | 1.9 s magazine | 0.8° | 1100 (Swapped wall) |
+| Breach Slugger (single slug) | 220 | pump, 0.85 s | 5 / 40 | 0.45 s per shell | 1.2° | 1400 (Swapped wall) |
+| Twinbit SMG | 65 | auto, 0.06 s | 24 / 192 | 1.6 s magazine | 2.6° | 1000 (Swapped wall) |
+| Prism Veil (rare wonder-style) | 850, pierce 3, splash | semi, 0.40 s | 8 / 40 | 2.3 s magazine | 0.15° | crate only |
+
+Headshots ×2. Walls stop bullets. Ammunition refills at the wall for half the gun's price (only when not full). Two weapon slots; a third gun replaces the one in hand. All of these names and stats are original; nothing is copied from other games.
+
+**Mystery Crate** (950, price shown on its sign and in the prompt): a random weapon from a weighted table (Scatterbolt, SMG, Pulse Rifle, Grinder LMG, Rail Lancer, Nova Disruptor). v10: it never rolls a weapon you already carry, so it cannot overwrite an upgraded gun with a stock one. v10.3: Settings ▸ Extra guns adds the Staccato Carbine, Breach Slugger, Twinbit SMG and the rare Prism Veil to that pool. The crate still never offers the quest-only Gloam Harp or the Annex-only Hive Reaper.
 
 **Enhancements (tonics, need power, bought once each):**
 
@@ -134,7 +143,7 @@ Difficulty comes from several dials, not only health: zombies per round (6 → 3
 
 The same table, plus the loop and every price, is in the game under **How to play** (main menu and pause screen); a four-step tutorial runs on the first match and can be skipped.
 
-Settings (menu and pause, saved to `user://settings.cfg`): look sensitivity, invert vertical look, look curve, camera shake, graphics Low / Medium / High, music and effects volume, music style, aim assist, auto-fire, gyro, stick mode, button size and opacity, and a drag-to-place touch layout editor (safe-area aware). The pause screen also shows the objective, both weapons with their stats, owned tonics and running timed effects, and has Resume / How to play / Restart match / Main menu.
+Settings (menu and pause, saved to `user://settings.cfg`): look sensitivity, invert vertical look, look curve, camera shake, graphics Low / Medium / High, **frame limit** (30 / 60 / Unlimited with vsync), **resolution scale** (Preset keeps the Low / Medium / High 3D scale; 100% / 75% / 50% override it), music and effects volume, music style, **audio driver** (saved and applied on the next launch when the OS allows it; Android usually keeps the engine's built-in driver) plus mix presets and an output-device list when the OS provides one, **Extra guns** and **wall-buy loadout** (Classic or Swapped), aim assist, auto-fire, gyro, stick mode, button size and opacity, a drag-to-place touch layout editor (safe-area aware), and **Save log file** (writes a timestamped report with the game log, FPS and frame times, device and renderer info and current settings to `user://logs`, and tries a copy in Downloads or Documents; no INTERNET permission is added). The pause screen also shows the objective, both weapons with their stats, owned tonics and running timed effects, and has Resume / How to play / Restart match / Main menu.
 
 ## Run
 
@@ -148,13 +157,14 @@ In the Android Godot editor: open the folder, let it import, press Play.
 ## Verify
 
 ```bash
-godot --headless -s addons/gut/gut_cmdln.gd -gexit      # 285 rule tests (pure logic)
-godot --headless --fixed-fps 60 -- --check              # 138 scene checks, exit code 0 = all passed
+godot --headless -s addons/gut/gut_cmdln.gd -gexit      # 305 rule tests (pure logic)
+godot --headless --fixed-fps 60 -- --check              # 142 scene checks, exit code 0 = all passed
 godot --headless --fixed-fps 60 -- --sim=10             # a bot plays rounds 1-10 and prints a report
-xvfb-run -a godot --rendering-driver opengl3 -- --v10shots=<dir>   # 12 review screenshots (needs a display)
+xvfb-run -a godot --rendering-driver opengl3 -- --v10shots=<dir>   # 12 v10 review screenshots (needs a display)
+xvfb-run -a godot --rendering-driver opengl3 -- --v103shots=<dir>  # v10.3 Settings and new-gun screenshots
 ```
 
-Results of this pass (Godot 4.7.2, Linux, 2026-11-11): 285 / 285 tests, 137 / 138 scene checks, bot reached round 11 with 245 kills, 0 downs and 0 stuck zombies (it met Brutes on rounds 4 and 8).
+Results of this pass (Godot 4.7.2, Linux, 2026-11-30): 305 / 305 tests, 142 / 142 scene checks, bot reached round 11 with 245 kills, 0 downs and 0 stuck zombies (it met Brutes on rounds 4 and 8; same result as the v10.0.0 run).
 
 `--check` (`scripts/game/self_check.gd`) drives the real scene without a renderer. It covers the complete flow in order: countdown and three rounds; exact damage, headshots, walls, shotgun, reload and switch rules; an unaffordable door, a door charged once, navigation after every door, both loops; wall weapon and ammunition; **the power objective through the real interaction** (prompt, one crank per press, power on, signs switch, tonics refused before power); the Forge (charged once, gun locked, stats doubled); pickups and expiry; **each tonic charged once and its effect on the player; the pause status text; the crate's price sign, refusal when short, one charge per roll, never a carried weapon; no weapon trade while the gun is in the Forge; a knock-down during an upgrade still returns the upgraded gun; self-revive removes tonic effects; the Brute's health, armour, weak point, slam telegraph, dodge, hit, winded window, bounty and drop**; hit grace and regeneration; pause, the pause menu and the focus-loss rule; three simultaneous touches; death, results text, records and **lifetime totals; then restart: power off, objective reset, no tonics, stock weapons, no enemies, no timed effects or pickups, normal time scale, zeroed statistics, settings unchanged, records kept; back to the menu and into a third fresh match**.
 
@@ -175,7 +185,7 @@ printf '4.7.2.stable' > android/.build_version && touch android/build/.gdignore
 GODOT_ANDROID_KEYSTORE_DEBUG_PATH=debug.keystore GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey \
 GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android godot --headless --export-debug Android build/victor-zombies-debug.apk
 ```
-**Built in this pass (v10.0.0):** a **debug** APK, `build/victor-zombies-debug.apk`, about 227 MB, exported with the commands above on Linux (Godot 4.7.2, JDK 21, build-tools 35.0.0) and signed with a throwaway debug key. Checked with `aapt2 dump badging` and `apksigner verify`: package `com.victorious.zombie`, versionCode 10, versionName 10.0.0, minSdk 24, targetSdk 35, `arm64-v8a` + `armeabi-v7a`, APK Signature Scheme v2 verifies. v10 also drops the INTERNET, network-state and Wi-Fi permissions (left over from the co-op plan); only VIBRATE remains. The APK is **not committed** (it is over GitHub's 100 MB file limit and `*.apk` is git-ignored) and it was **not installed or launched** on any device or emulator: the sandbox has neither. A release build was not made here because no release keystore exists in this environment; CI builds one on every push (below). The first Gradle run needs network access to Google's and Maven Central's repositories; one attempt here failed with HTTP 429 from Maven Central and succeeded on retry.
+**Built in v10.1:** the prerelease [`v10.1-gfx-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.1-gfx-test) (`victor-zombies-v10.1-gfx-test.apk`, about 214 MB), package `com.victorious.zombie`, versionCode 11, versionName 10.1.0, minSdk 24, targetSdk 35, `arm64-v8a` + `armeabi-v7a`, signed v2 + v3 with the fixed VictorOps Zombies debug key. It was **not installed or launched** on a device. v10 dropped the INTERNET, network-state and Wi-Fi permissions (left over from the co-op plan); only VIBRATE remains. The APK is **not committed** (it is over GitHub's 100 MB file limit and `*.apk` is git-ignored). A v10.3 feature test APK is built the same way (versionCode 13, versionName 10.3.0) when this branch is published.
 
 Release: `--export-release` with `GODOT_ANDROID_KEYSTORE_RELEASE_*`, then `tools/sign_apk.sh`. CI (`.github/workflows/godot.yml`) runs the tests and the scene check, exports a release APK and uploads it as the `victor-zombies-apk` artifact on every push. Signing keys are never committed. minSdk 24, targetSdk 35, arm64-v8a + armeabi-v7a, landscape, immersive.
 
@@ -183,7 +193,7 @@ Release: `--export-release` with `GODOT_ANDROID_KEYSTORE_RELEASE_*`, then `tools
 
 - `scripts/rules/` — pure, unit-tested rules and **all tuning values**: `rounds.gd` (counts, health, speed, spawn pace, cap), `weapons.gd` / `weapon_def.gd`, `economy.gd`, `facility.gd` (doors, areas, windows), `forge.gd`, `power_ups.gd`, `ammo.gd`, `loadout.gd`, `high_score.gd`, `game_settings.gd` (quality presets), `zombie_types.gd`, `gait.gd`.
 - `scripts/game/` — the 3D game: `game.gd` (match, round director, purchases, pause), `player.gd` (movement, input, guns), `zombie.gd` (navmesh AI, attacks, death), `facility_map.gd` (town shell: walls, roofs, facades, lamps, machines; navmesh rebaked when a door opens) + `town_kit.gd` (mesh batcher and building / furniture pieces) + `scenery.gd` (dressing, vehicles, signage, skyline), `hud.gd`, `touch_controls.gd`, `viewmodel.gd` / `fps_arms.gd`, `fx.gd`, `sfx.gd`, `self_check.gd`.
-- `scripts/main.gd` — menu and command-line modes (`--check`, `--sim`, `--shots`, `--clip`, `--views`, `--hud`, `--v8shots`, `--town`, `--v10shots`). `scripts/game/help_panel.gd` — the How to play card.
+- `scripts/main.gd` — menu and command-line modes (`--check`, `--sim`, `--shots`, `--clip`, `--views`, `--hud`, `--v8shots`, `--town`, `--v10shots`, `--v103shots`). `scripts/game/help_panel.gd` — the How to play card, including the v10.3 Settings section built from the rule tables.
 - `tests/` — GUT tests. `tools/` — audio generators and APK signing. `legacy/libgdx/` — the earlier 2D Kotlin/libGDX version, kept as the backup of the original project.
 
 Decisions in v10 (final run):
@@ -212,7 +222,7 @@ Decisions in v8: the loop was closed with one extra door rather than re-cutting 
 - New door or room: add it to `Facility.DOORS` / `WINDOWS` / `DISTRICTS` / `AREA_RECTS`, cut the gap in `facility_map.gd`, extend `_t_purchases_and_nav` in `self_check.gd`.
 - Elite tuning: `ZombieTypes.SLAM_*`, `BRUTE_EVERY`, `ALL.brute`; behaviour in `zombie.gd` (`_slam_start`, `_slam_land`).
 - Help text: `scripts/game/help_panel.gd` builds itself from the rule tables; change the rules, not the text.
-- New weapon: `Weapons.make`, a model name in `Weapons.MODELS`, optionally `WALL_PRICES`.
+- New weapon: `Weapons.make`, a model name in `Weapons.MODELS`, optionally `WALL_PRICES`. Extra crate guns go in `Weapons.EXTRA_IDS` / `MysteryCrate.EXTRA_TABLE`. Wall layouts live in `WallBuys.LOADOUTS`.
 - After any gameplay change: bump `config/version` in `project.godot` and `version/*` in `export_presets.cfg`, update this file.
 
 ## Remaining work and limits
