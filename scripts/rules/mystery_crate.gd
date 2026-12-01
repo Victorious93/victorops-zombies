@@ -4,9 +4,21 @@ extends RefCounted
 
 const COST := 950
 const DEFAULT_TABLE := [["scatter", 25], ["smg", 25], ["rifle", 22], ["lmg", 13], ["cannon", 10], ["nova", 5]]
+## v10.3 Extra Guns pack. prism is the rare wonder-style roll. Combined with DEFAULT_TABLE when enabled.
+const EXTRA_TABLE := [["burst", 12], ["slug", 10], ["twin", 12], ["prism", 4]]
 
 var cost: int = COST
-var table: Array = DEFAULT_TABLE
+var table: Array = DEFAULT_TABLE.duplicate(true)
+
+## Classic table, or classic plus the Extra Guns pack. Always a fresh copy so rolls cannot mutate the consts.
+static func table_for(extra_guns: bool) -> Array:
+	var t: Array = DEFAULT_TABLE.duplicate(true)
+	if extra_guns:
+		t.append_array(EXTRA_TABLE.duplicate(true))
+	return t
+
+func use_extra(extra_guns: bool) -> void:
+	table = table_for(extra_guns)
 
 func total_weight() -> int:
 	var t := 0
