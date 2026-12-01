@@ -1032,9 +1032,7 @@ func _place_machines() -> void:
 	move_crate(crate_spots[0][0], crate_spots[0][1])
 	# Wall-buys
 	# Armory (menu): the chosen starter gun hangs in the spawn room; the others take the remaining spots.
-	var order: Array = GameSettings.STARTER_GUNS.duplicate()
-	var starter: String = game.settings.starter_gun if game.settings and game.settings.starter_gun in order else "smg"
-	order.erase(starter); order.push_front(starter)
+	var order := GameSettings.wall_order(game.settings.starter_gun if game.settings else "smg")
 	_wall_buy(order[0], Vector3(-9.75, 1.6, -3), PI / 2)
 	_wall_buy(order[1], Vector3(-9.75, 1.6, -20), PI / 2)
 	_wall_buy(order[2], Vector3(12.6, 1.6, 9.75), PI)

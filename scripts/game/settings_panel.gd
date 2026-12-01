@@ -18,10 +18,14 @@ static func _slider(h: HBoxContainer, lo: float, hi: float, v: float, step: floa
 	s.value_changed.connect(func(x): val.text = "%.2f" % x; cb.call(x))
 	h.add_child(s); h.add_child(val)
 
-static func _choice(h: HBoxContainer, opts: Array, cur: String, cb: Callable) -> void:
+## Numbers get [suffix] ("60" -> "60 fps"); words are capitalised ("auto" -> "Auto").
+static func _choice_label(o: String, suffix: String) -> String:
+	return o + suffix if o.is_valid_int() else o.capitalize()
+
+static func _choice(h: HBoxContainer, opts: Array, cur: String, cb: Callable, suffix := "") -> void:
 	var grp := ButtonGroup.new()
 	for o in opts:
-		var b := Button.new(); b.toggle_mode = true; b.button_group = grp; b.text = String(o).capitalize()
+		var b := Button.new(); b.toggle_mode = true; b.button_group = grp; b.text = _choice_label(String(o), suffix)
 		b.custom_minimum_size = Vector2(120, 48); b.add_theme_font_size_override("font_size", 22)
 		b.button_pressed = cur == o
 		b.pressed.connect(func(): cb.call(o))
@@ -84,6 +88,19 @@ static func make(st: GameSettings, on_change: Callable, buttons: Array = [], tit
 	var ch := _row(box, "Touch controls")
 	var cbt := Button.new(); cbt.text = "Controls…"; cbt.custom_minimum_size = Vector2(220, 52); cbt.add_theme_font_size_override("font_size", 22)
 	cbt.pressed.connect(func(): ControlsEditor.open(root, st, on_change)); ch.add_child(cbt)
+	# v11 diagnostics (the idea from the BOZ Diagnostic launcher): frame limit, resolution, bug-report file
+	var dt := Label.new(); dt.text = "DIAGNOSTICS"; dt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dt.add_theme_font_size_override("font_size", 28); dt.add_theme_color_override("font_color", Color(0.3, 0.95, 1.0)); box.add_child(dt)
+	var set_limit := func(v): st.frame_limit = v; on_change.call()
+	var set_res := func(v): st.resolution = v; on_change.call()
+	_choice(_row(box, "Frame limit"), GameSettings.FRAME_LIMITS, st.frame_limit, set_limit, " fps")
+	_choice(_row(box, "Resolution"), GameSettings.RESOLUTIONS, st.resolution, set_res, "%")
+	var lh := _row(box, "Bug report")
+	var lb := Button.new(); lb.text = "Save log file"; lb.custom_minimum_size = Vector2(220, 52); lb.add_theme_font_size_override("font_size", 22); lh.add_child(lb)
+	var ll := Label.new(); ll.name = "DiagStatus"; ll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ll.custom_minimum_size = Vector2(0, 0)
+	ll.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ll.add_theme_font_size_override("font_size", 18); ll.add_theme_color_override("font_color", Color(0.8, 0.95, 1.0))
+	box.add_child(ll)
+	lb.pressed.connect(func(): ll.text = Diag.save_report(st))
 	var bth := _row(box, "Rap beats (music)")
 	var bt := CheckButton.new(); bt.button_pressed = st.beats; bt.custom_minimum_size = Vector2(80, 48)
 	bt.toggled.connect(func(on): st.beats = on; on_change.call()); bth.add_child(bt)

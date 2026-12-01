@@ -63,7 +63,7 @@ func test_crate_probabilities():
 	var b := MysteryCrate.new(); var s := 0.0
 	for e in b.table: s += b.probability_of(e[0])
 	assert_almost_eq(s, 1.0, 1e-9)
-	assert_almost_eq(b.probability_of("nova"), 0.05, 1e-9)
+	assert_almost_eq(b.probability_of("nova"), 5.0 / b.total_weight(), 1e-9)   # v11: weights sum to 160, nova stays the rarest
 
 func test_crate_distribution():
 	var b := MysteryCrate.new(); var rng := RandomNumberGenerator.new(); rng.seed = 42

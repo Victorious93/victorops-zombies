@@ -152,11 +152,12 @@ func _show_armory() -> void:
 	var v := VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 18); panel.add_child(v)
 	var t := Label.new(); t.text = "ARMORY  ·  choose your spawn-room wall gun"; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_font_size_override("font_size", 34); t.add_theme_color_override("font_color", Color(0.3, 0.95, 1.0)); v.add_child(t)
-	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 20); v.add_child(row)
+	var row := GridContainer.new(); row.columns = 4; row.add_theme_constant_override("h_separation", 14); row.add_theme_constant_override("v_separation", 14)
+	var rowc := CenterContainer.new(); rowc.add_child(row); v.add_child(rowc)
 	var group := ButtonGroup.new()
 	for id in GameSettings.STARTER_GUNS:
 		var w := Weapons.make(id)
-		var b := _menu_btn("%s\n%d pts · %d dmg · %d mag" % [w.name, Weapons.WALL_PRICES[id], w.damage, w.mag_size], 22, 300, 96)
+		var b := _menu_btn("%s\n%d pts · %d dmg · %d mag" % [w.name, Weapons.WALL_PRICES[id], w.damage, w.mag_size], 20, 280, 96)
 		b.toggle_mode = true; b.button_group = group; b.button_pressed = settings.starter_gun == id
 		var gid: String = id
 		b.pressed.connect(func(): settings.starter_gun = gid; Game.save_settings(settings))

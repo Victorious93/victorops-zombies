@@ -3,7 +3,9 @@ extends RefCounted
 ## Mystery Crate: weighted random weapon for a point cost (same table as the libGDX MysteryBox).
 
 const COST := 950
-const DEFAULT_TABLE := [["scatter", 25], ["smg", 25], ["rifle", 22], ["lmg", 13], ["cannon", 10], ["nova", 5]]
+## v11: the five extra guns join the crate. The Nova stays the rarest roll (total weight 160).
+const DEFAULT_TABLE := [["scatter", 25], ["smg", 25], ["rifle", 22], ["lmg", 13], ["cannon", 10], ["nova", 5],
+	["wasp", 14], ["marksman", 12], ["hammer", 10], ["vanguard", 12], ["brace", 12]]
 
 var cost: int = COST
 var table: Array = DEFAULT_TABLE

@@ -3,7 +3,7 @@ class_name GunFeel
 
 const BASE_FOV := 75.0
 ## ADS field of view per weapon: scopes zoom harder, close-range guns barely zoom.
-const ADS_FOV := {"sidearm": 62.0, "scatter": 66.0, "rifle": 52.0, "cannon": 38.0, "smg": 60.0, "lmg": 56.0, "nova": 58.0}
+const ADS_FOV := {"sidearm": 62.0, "scatter": 66.0, "rifle": 52.0, "cannon": 38.0, "smg": 60.0, "lmg": 56.0, "nova": 58.0, "wasp": 60.0, "marksman": 44.0, "hammer": 64.0, "vanguard": 54.0, "brace": 64.0}
 const PAP_ZOOM_BONUS := 0.95  ## upgraded guns zoom a touch further
 
 static func ads_fov(id: String, upgraded := false) -> float:

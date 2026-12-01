@@ -145,6 +145,7 @@ static func load_settings(s: GameSettings) -> void:
 		s.from_dict(cf.get_value("voz", "settings", {}))
 	else:
 		s.set_preset(GameSettings.default_preset(OS.has_feature("mobile")))
+		if OS.has_feature("mobile"): s.frame_limit = "60"   # first run on a phone: no point drawing 90/120 fps and heating up
 
 static func save_settings(s: GameSettings) -> void:
 	var cf := ConfigFile.new(); cf.set_value("voz", "settings", s.to_dict()); cf.save(SETTINGS_PATH)
@@ -168,7 +169,8 @@ static func flashlight_casts_shadows(shadows_setting: bool, power_on: bool, comp
 
 func apply_settings() -> void:
 	var d := settings.data()
-	get_viewport().scaling_3d_scale = d.scale
+	get_viewport().scaling_3d_scale = GameSettings.render_scale(d.scale, settings.resolution)
+	Engine.max_fps = GameSettings.frame_limit_fps(settings.frame_limit)
 	get_viewport().msaa_3d = Viewport.MSAA_2X if d.msaa >= 2 else Viewport.MSAA_DISABLED
 	env.glow_enabled = d.glow
 	env.fog_enabled = d.fog
@@ -270,6 +272,7 @@ func add_interactable(pos: Vector3, radius: float, prompt: Callable, use: Callab
 
 # ---------------------------------------------------------------- loop
 func _process(dt: float) -> void:
+	Diag.tick()
 	if sfx and is_instance_valid(player): sfx.update_beds(player.global_position, dt)
 	if over or player == null or paused: return
 	_update_prompt()

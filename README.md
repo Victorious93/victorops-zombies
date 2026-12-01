@@ -47,6 +47,14 @@ Pre-release test builds are listed on the [Releases page](https://github.com/Vic
 
 Not production-ready: nothing in this repository has been run on Android hardware.
 
+## v11 additions (ideas from the sibling [boz](https://github.com/Victorious93/boz) repo)
+
+- **Five more guns** in the Mystery Crate and on the walls: Wasp PDW (compact auto SMG), Longshot DMR (semi-auto marksman), Hammerhead (8-pellet shotgun), Vanguard AR (heavy auto rifle), Double Brace (two-shot close-range shotgun, 500). The Armory (main menu) now offers all eight wall guns for the spawn room; the default layout is unchanged. Stats are first-pass and unplayed.
+- **Diagnostics block in Settings**: *Frame limit* (60 / 30 / Auto; a first run on a phone starts at 60), *Resolution* (Preset / 100 / 75 / 60 %) and **Save log file**, which writes device info, recent frame-time stats (average, 1 % low, worst frame), your settings and the last 200 engine-log lines to a text file and copies it to the clipboard for bug reports. No permissions or network are used; if Downloads is not writable the file stays in app storage and the clipboard copy is the way out.
+- **`scripts/build.sh`** runs the unit tests, scene check, release export, signing and verification locally, the same steps CI runs. `CLAUDE.md` and `AGENTS.md` hold the project rules and state.
+
+Status: unit tests (316) pass headless; the export stage of `build.sh` was not run in the sandbox it was written in; nothing here has run on a device.
+
 ## The game loop
 
 Menu → **START MATCH** → a 4 s countdown → round 1. Kill zombies for points (+10 hit, +60 kill, +100 headshot kill, +130 knife kill), spend them, survive the 10 s break (health refills, countdown on screen), repeat until you bleed out. The results screen shows the run (rounds, kills, headshots, points, districts opened, power, Brutes), **best round**, **best score** and **lifetime totals** (all in `user://highscore.cfg`), then *Play again* or *Main menu*.

@@ -23,6 +23,16 @@ static func make(id: String) -> WeaponDef:
 			recoil_pattern = [Vector2(1, 0)], upgrade_name = "Gloam Requiem", color = Color(0.35, 0.95, 0.85)})
 		"reaper": return WeaponDef.new("reaper", "Hive Reaper", 105, 0.055).setup({weight = 2.6, mag_size = 500, reserve_mags = 1, reload_time = 6.5, automatic = true, spread_deg = 2.4, recoil = 0.7, ads_time = 0.55,
 			spin_up = 0.9, recoil_pattern = [Vector2(1, 0.3), Vector2(0.8, -0.4), Vector2(1.1, 0.2)], upgrade_name = "Hive Sovereign", color = Color(0.3, 1.0, 0.55)})
+		"wasp": return WeaponDef.new("wasp", "Wasp PDW", 85, 0.065).setup({weight = 0.65, mag_size = 30, reserve_mags = 8, reload_time = 1.7, automatic = true, spread_deg = 2.6, recoil = 0.9, ads_time = 0.16,
+				recoil_pattern = [Vector2(1, 0.4), Vector2(0.9, -0.5), Vector2(1, 0.3), Vector2(0.8, -0.3)], upgrade_name = "Hornet Nest", color = Color(0.42, 0.36, 0.2)})
+		"marksman": return WeaponDef.new("marksman", "Longshot DMR", 160, 0.22).setup({weight = 1.2, mag_size = 12, reserve_mags = 6, reload_time = 2.2, spread_deg = 0.3, recoil = 2.6, ads_time = 0.3,
+				recoil_pattern = [Vector2(1, 0.15), Vector2(1.1, -0.2)], upgrade_name = "Longest Shot", color = Color(0.4, 0.3, 0.2)})
+		"hammer": return WeaponDef.new("hammer", "Hammerhead", 48, 0.5).setup({weight = 1.3, pellets = 8, mag_size = 8, reserve_mags = 7, reload_time = 2.6, spread_deg = 4.2, recoil = 3.6, ads_time = 0.27,
+				recoil_pattern = [Vector2(1, 0.25), Vector2(1, -0.2)], upgrade_name = "Sledgehammer", color = Color(0.5, 0.2, 0.18)})
+		"vanguard": return WeaponDef.new("vanguard", "Vanguard AR", 100, 0.085).setup({weight = 1.05, mag_size = 30, reserve_mags = 7, reload_time = 2.1, automatic = true, spread_deg = 1.3, recoil = 1.2, ads_time = 0.24,
+				recoil_pattern = [Vector2(1, 0.1), Vector2(1, 0.3), Vector2(0.9, -0.2), Vector2(1.1, 0.35)], upgrade_name = "Vanguard Prime", color = Color(0.22, 0.3, 0.38)})
+		"brace": return WeaponDef.new("brace", "Double Brace", 70, 0.35).setup({weight = 1.1, pellets = 5, mag_size = 2, reserve_mags = 12, reload_time = 1.6, spread_deg = 3.4, recoil = 4.0, ads_time = 0.22,
+				recoil_pattern = [Vector2(1, 0.2)], upgrade_name = "Twin Thunder", color = Color(0.36, 0.28, 0.3)})
 	return null
 
 ## v7.12 alien LMG, sold only on the Sealed Annex pedestal (not in the crate).
@@ -32,15 +42,17 @@ const ALIEN_AMMO := 4000
 ## Built from the three hidden parts (WonderQuest); never offered by the Mystery Crate.
 const QUEST_WONDER := "gloam"
 
-const ALL_IDS := ["sidearm", "scatter", "rifle", "cannon", "smg", "lmg", "nova"]
+const ALL_IDS := ["sidearm", "scatter", "rifle", "cannon", "smg", "lmg", "nova", "wasp", "marksman", "hammer", "vanguard", "brace"]
+## v11: guns the stock crate never rolled, now in the crate and sold on the walls (the idea behind boz's "extra guns").
+const EXTRA_IDS := ["wasp", "marksman", "hammer", "vanguard", "brace"]
 ## The crate-only wonder weapon (original design: a resonance-field projector).
 const WONDER := "nova"
 ## CC0 Quaternius models (see ASSETS.md) used for each weapon's viewmodel and wall-buy.
-const MODELS := {"sidearm": "pistol", "scatter": "shotgun", "rifle": "rifle", "cannon": "launcher", "smg": "smg", "lmg": "lmg", "nova": "raygun", "gloam": "raygun", "reaper": "lmg"}
+const MODELS := {"sidearm": "pistol", "scatter": "shotgun", "rifle": "rifle", "cannon": "launcher", "smg": "smg", "lmg": "lmg", "nova": "raygun", "wasp": "smg", "marksman": "rifle", "hammer": "shotgun", "vanguard": "rifle", "brace": "shotgun", "gloam": "raygun", "reaper": "lmg"}
 const STARTER := "sidearm"
 
 ## Wall-buy chalk outlines: weapon id -> price (500-1500). Buying it again while owned refills ammo at half price.
-const WALL_PRICES := {"smg": 1000, "scatter": 1200, "rifle": 1400}
+const WALL_PRICES := {"smg": 1000, "scatter": 1200, "rifle": 1400, "wasp": 1200, "marksman": 1000, "hammer": 1500, "vanguard": 1500, "brace": 500}
 
 static func ammo_price(id: String) -> int:
 	return int(WALL_PRICES.get(id, 0) / 2)
