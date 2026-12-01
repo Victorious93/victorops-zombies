@@ -2,11 +2,14 @@ shader_type spatial;
 // v7.14 zombie rim + wound sheen overlay. Unshaded and lamp-independent, so warm lamps can never
 // tint the skin orange (the v7.13 rim experiment). Cool moonlight edge + a few wet dark-red wound
 // patches placed in object space (they stay put on the body as it animates). One cheap pass.
+// v10.2: a second noise octave and a per-instance seed so two zombies at the same health don't
+// share the exact same scabs, without breaking material batching.
 render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled;
 uniform vec4 rim_color : source_color = vec4(0.55, 0.66, 0.78, 1.0);
 uniform float rim_strength = 0.22;
 uniform float wound = 0.0;          // 0 healthy .. 1 near death
 uniform float wound_seed = 0.0;
+instance uniform float wound_id = 0.0;
 varying vec3 opos;
 void vertex() { opos = VERTEX; }
 float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -19,11 +22,16 @@ float vnoise(vec3 p) {
 void fragment() {
 	float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 	float rim = pow(1.0 - ndv, 3.0) * rim_strength;
-	float n = vnoise(opos * 5.5 + vec3(wound_seed));
-	float patch = smoothstep(0.78 - wound * 0.18, 0.86 - wound * 0.18, n) * step(0.01, wound);
+	vec3 seed = vec3(wound_seed + wound_id * 1.7);
+	float n = vnoise(opos * 5.5 + seed);
+	float n2 = vnoise(opos * 11.0 + seed * 2.1);
+	float patch = max(
+		smoothstep(0.76 - wound * 0.22, 0.86 - wound * 0.18, n),
+		smoothstep(0.84 - wound * 0.16, 0.93 - wound * 0.10, n2) * 0.9
+	) * step(0.01, wound);
 	// wet sheen: brighter glint on the patch edge that faces the camera
-	float wet = pow(ndv, 6.0) * 0.35;
-	vec3 blood = vec3(0.16, 0.012, 0.01) + vec3(0.3, 0.05, 0.04) * wet;
+	float wet = pow(ndv, 6.0) * 0.45;
+	vec3 blood = vec3(0.18, 0.015, 0.01) + vec3(0.38, 0.06, 0.04) * wet;
 	ALBEDO = mix(rim_color.rgb, blood, patch);
-	ALPHA = clamp(max(rim, patch * (0.55 + wound * 0.3)), 0.0, 0.85);
+	ALPHA = clamp(max(rim, patch * (0.62 + wound * 0.32)), 0.0, 0.9);
 }

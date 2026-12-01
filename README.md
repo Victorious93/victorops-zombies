@@ -20,15 +20,18 @@
 
 ---
 
-Original offline, single-player, first-person, round-based zombie survival for **Android** (first-class) and desktop. Engine: **Godot 4.7.2 stable**, GDScript only, Mobile renderer (GL Compatibility fallback). Version **10.0.0**, package `com.victorious.zombie`.
+Original offline, single-player, first-person, round-based zombie survival for **Android** (first-class) and desktop. Engine: **Godot 4.7.2 stable**, GDScript only, Mobile renderer (GL Compatibility fallback). Version **10.2.0**, package `com.victorious.zombie`.
 
 > This README is also the project's living guide: status, controls, architecture, how to run, export and verify, attribution, and what is left. The game has **never been installed or run on a device or emulator**; see the status table.
 
 ## Download
 
-Pre-release test builds are listed on the [Releases page](https://github.com/Victorious93/victorops-zombies/releases) (the newest tagged build there is `v7.14-test`, older than the v10.0.0 source described below). Every push also builds a release APK in CI and uploads it as the `victor-zombies-apk` artifact on the [Godot CI workflow](https://github.com/Victorious93/victorops-zombies/actions/workflows/godot.yml).
+Pre-release test builds are listed on the [Releases page](https://github.com/Victorious93/victorops-zombies/releases) (the newest tagged build there is `v10.1-gfx-test`; this source is 10.2.0). Every push also builds a release APK in CI and uploads it as the `victor-zombies-apk` artifact on the [Godot CI workflow](https://github.com/Victorious93/victorops-zombies/actions/workflows/godot.yml).
 
-## Status (v10.0.0 — final implementation run)
+## Status (v10.2.0 — combat graphics pass)
+
+**v10.2 graphics:** warmer street-lamp pools with a sodium flicker, a bigger crossed muzzle flash, bullet impacts with sparks, dust and crater decals, more zombie skin and wound variety with a clearer hit flash, and a breathing glow on the Mystery Crate and Overcharge Forge. These still read on the Low quality preset (no post-process glow). Version 10.2.0 (code 12). Built on the v10.1 dusk pass (wet streets, generator payoff, Brute shockwave, round vignette).
+
 
 | Area | State | Evidence |
 |---|---|---|

@@ -33,6 +33,8 @@ var fuses := {}               # id -> [mesh material, light]
 var dust: Array = []
 var shadow_lights: Array = []
 var forge_rings: Array = []
+var forge_light: OmniLight3D
+var forge_core: MeshInstance3D
 var forge_work := 0.0   ## seconds left on the current upgrade animation
 ## v7.3: perk-machine glow after power. The old 3.0 panel / 3.2 neon / 1.5 light blew the machine front
 ## out to a white slab at arm's length (glow + tonemap saturate the emission); these read as lit
@@ -624,8 +626,8 @@ func _build_lamps() -> void:
 	for p in [Vector3(0, H - 0.3, 0), Vector3(0, H - 0.3, -18), Vector3(18, H - 0.3, 0), Vector3(18, H - 0.3, -18)]:
 		var inside := in_roofed(p.x, p.z)
 		_fixture(p, 1.4, inside)
-		var warm := Color(1.0, 0.82, 0.58) if p.z > -10 and p.x < 10 else Color(1.0, 0.9, 0.75)
-		var w := light(p + Vector3(0, -0.4, 0), warm, 2.4, 12.0)
+		var warm := CombatLook.LAMP_WARM_INDOOR if inside else CombatLook.LAMP_WARM
+		var w := light(p + Vector3(0, -0.4, 0), warm, CombatLook.LAMP_ENERGY_MAIN, CombatLook.LAMP_RANGE_MAIN)
 		w.visible = false; room_lights.append(w); shadow_lights.append(w)
 		var em := light(p + Vector3(2, -0.5, 2), Color(1.0, 0.15, 0.08), 1.2, 9.0)
 		emergency_lights.append(em)
@@ -640,7 +642,7 @@ func _build_lamps() -> void:
 	for q in EXTRA_LAMPS:
 		var lp := Vector3(q.x, H - 0.3, q.y)
 		_fixture(lp, 1.1, in_roofed(q.x, q.y))
-		var xl := light(lp + Vector3(0, -0.4, 0), Color(1.0, 0.86, 0.66), 1.5, 8.0)
+		var xl := light(lp + Vector3(0, -0.4, 0), CombatLook.LAMP_WARM if not in_roofed(q.x, q.y) else CombatLook.LAMP_WARM_INDOOR, CombatLook.LAMP_ENERGY_EXTRA, CombatLook.LAMP_RANGE_EXTRA)
 		xl.shadow_enabled = false; xl.visible = false; room_lights.append(xl)
 	# alarm beacons (off until round 6): a red lamp housing + a pulsing light, no shadows
 	for p in [Vector3(-9.5, 3.2, 2), Vector3(-2, 3.2, 9.5), Vector3(9.5, 3.2, -4), Vector3(18, 3.2, 9.5)]:
@@ -810,15 +812,17 @@ static func pool_texture() -> GradientTexture2D:
 		_pool_tex.fill = GradientTexture2D.FILL_RADIAL; _pool_tex.fill_from = Vector2(0.5, 0.5); _pool_tex.fill_to = Vector2(1.0, 0.5)
 	return _pool_tex
 static func pool_material(c: Color) -> StandardMaterial3D:
+	return pool_material_for(c, true)
+static func pool_material_for(c: Color, glow_on: bool) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_texture = pool_texture(); m.albedo_color = Color(c.r, c.g, c.b) * POOL_STRENGTH
+	m.albedo_texture = pool_texture(); var tint := CombatLook.pool_tint(c, glow_on); m.albedo_color = Color(tint.r, tint.g, tint.b) * POOL_STRENGTH
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; m.disable_receive_shadows = true; m.render_priority = -2
 	return m
 var light_pools: Array = []
 func light_pool(l: OmniLight3D) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.name = "LightPool"
-	var q := PlaneMesh.new(); var d := l.omni_range * POOL_FRACTION; q.size = Vector2(d, d); mi.mesh = q
+	var q := PlaneMesh.new(); var d := l.omni_range * CombatLook.POOL_FRACTION; q.size = Vector2(d, d); mi.mesh = q
 	mi.material_override = pool_material(l.light_color)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = Vector3(0, -l.position.y + 0.01, 0)   # on the floor under the lamp
@@ -859,6 +863,13 @@ func apply_quality(d: Dictionary) -> void:
 	for z in get_tree().get_nodes_in_group("voz_zombie"):
 		ModelLib.set_shadows(z.model, d.shadows)
 	_dust_on = d.dust
+	# v10.2: unshaded floor pools still read on Low, where post-process glow is off.
+	for mi in light_pools:
+		if is_instance_valid(mi) and mi.get_parent() is OmniLight3D:
+			var lam: OmniLight3D = mi.get_parent()
+			mi.material_override = pool_material_for(lam.light_color, d.glow)
+			if lam.get("_pool_ready") != null:
+				lam._pool_ready = false
 
 # ---------------------------------------------------------------- v10.1 dusk pass
 ## Rain puddles on the open-air paving: one MultiMesh of glossy dark patches (a single draw call on every
@@ -1093,11 +1104,17 @@ func _build_forge(pos: Vector3) -> void:
 	var c := Color(0.7, 0.3, 1.0)
 	var root := _machine(pos, PI, c, OverchargeForge.NAME, "circle")
 	var core := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.22; sm.height = 0.44; core.mesh = sm
-	core.material_override = _emit(Color(0.85, 0.5, 1.0), 2.5); core.position = Vector3(0, 2.9, 0); root.add_child(core)
+	core.material_override = _emit(Color(0.85, 0.5, 1.0), CombatLook.FORGE_CORE_ENERGY); core.position = Vector3(0, 2.9, 0); root.add_child(core)
+	forge_core = core
+	forge_light = OmniLight3D.new(); forge_light.name = "ForgeLight"
+	forge_light.light_color = Color(0.85, 0.55, 1.0); forge_light.light_energy = CombatLook.FORGE_LIGHT_ENERGY
+	forge_light.omni_range = CombatLook.FORGE_LIGHT_RANGE; forge_light.shadow_enabled = false
+	forge_light.position = core.position; root.add_child(forge_light)
+	light_pool(forge_light)
 	for i in 3:
 		var r := MeshInstance3D.new(); var tm := TorusMesh.new()
 		tm.inner_radius = 0.42 + i * 0.13; tm.outer_radius = 0.46 + i * 0.13; tm.rings = 24; tm.ring_segments = 6
-		r.mesh = tm; r.material_override = _emit(c.lightened(0.2 * i), 1.6); r.position = core.position
+		r.mesh = tm; r.material_override = _emit(c.lightened(0.2 * i), CombatLook.FORGE_RING_ENERGY); r.position = core.position
 		root.add_child(r); forge_rings.append(r)
 	var sp := CPUParticles3D.new(); sp.amount = 24; sp.lifetime = 0.8; sp.position = core.position
 	sp.direction = Vector3.UP; sp.spread = 70; sp.initial_velocity_min = 1.0; sp.initial_velocity_max = 2.5
@@ -1146,6 +1163,11 @@ func _process(dt: float) -> void:
 		var spd := (1.4 if on else 0.25) * (1.0 + i * 0.4) * (1 if i % 2 == 0 else -1) * (1.0 + 7.0 * sin(clampf(forge_work / OverchargeForge.FORGE_TIME, 0, 1) * PI))
 		r.scale = Vector3.ONE * (1.0 + (0.25 * sin(_t * 20.0) if forge_work > 0.0 else 0.0))
 		r.rotation.x += dt * spd; r.rotation.y += dt * spd * 0.7
+	var fp := CombatLook.forge_pulse(_t, forge_work > 0.0)
+	if forge_light:
+		forge_light.light_energy = CombatLook.FORGE_LIGHT_ENERGY * fp * (1.0 if on else 0.5)
+	if forge_core and forge_core.material_override is StandardMaterial3D:
+		(forge_core.material_override as StandardMaterial3D).emission_energy_multiplier = CombatLook.FORGE_CORE_ENERGY * fp * (1.0 if on else 0.55)
 	_process_power_fx(dt, on)
 	if power_beacon_light:   # strobe until the generator runs, then a steady glow
 		power_beacon_light.light_energy = 1.2 if on else 2.6 * pow(0.5 + 0.5 * sin(_t * 6.0), 3.0)
