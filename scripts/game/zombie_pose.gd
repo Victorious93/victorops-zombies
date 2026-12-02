@@ -7,6 +7,7 @@ extends SkeletonModifier3D
 var hunch := 0.35          ## radians of forward bend spread over abdomen/torso/neck
 var reach := 0.0           ## 0..1, arms raised toward the target (driven by the zombie while chasing)
 var reach_target := 0.0
+var lift := 0.0           ## v10.5 0..1 extra overhead raise (claw up out of the ground)
 var lurch := 0.12          ## torso roll amplitude
 var gait_hz := 1.6
 var twitch_rate := 0.6     ## twitches per second (Poisson)
@@ -67,6 +68,6 @@ func _process_modification_with_delta(dt: float) -> void:
 	if reach > 0.01:
 		var sway := sin(_t * 3.0) * 0.12
 		for s in [["L", 1.0], ["R", -1.0]]:
-			_add("UpperArm.%s" % s[0], Vector3.RIGHT, -reach * (1.45 + sway * s[1]))
+			_add("UpperArm.%s" % s[0], Vector3.RIGHT, -reach * (1.45 + sway * s[1]) - lift * 1.15)
 			_add("LowerArm.%s" % s[0], Vector3.RIGHT, -reach * 0.25)
-			_add("Arm.%s" % s[0], Vector3.RIGHT, -reach * 1.2)
+			_add("Arm.%s" % s[0], Vector3.RIGHT, -reach * 1.2 - lift * 1.0)

@@ -175,6 +175,7 @@ func apply_settings() -> void:
 	env.fog_enabled = d.fog
 	fx.particle_scale = d.particles
 	if map: map.apply_quality(d)
+	if map and map.atmos: map.atmos.apply(settings.preset)
 	crate.use_extra(settings.extra_guns)
 	if music:
 		if (music_id != "music") != settings.beats: _set_music(_music_for(maxi(round, 1)))
@@ -300,7 +301,7 @@ func _process(dt: float) -> void:
 	if groan_t <= 0.0:
 		groan_t = rng.randf_range(7.0, 16.0)
 		var a := rng.randf() * TAU
-		sfx.play_at("groan%d" % (rng.randi() % 3 + 1), player.global_position + Vector3(cos(a), 0.5, sin(a)) * 22.0, -10, rng.randf_range(0.7, 0.85))
+		sfx.play_at(UndeadEntry.groan_sound(rng.randi() % UndeadEntry.VOICES + 1), player.global_position + Vector3(cos(a), 0.5, sin(a)) * 22.0, -10, rng.randf_range(0.7, 0.85))
 	tint = move_toward(tint, 0.0, dt * 0.35)
 	env.adjustment_saturation = SATURATION - tint * 0.3
 	env.fog_light_color = fog_base().lerp(Color(0.35, 0.03, 0.02), tint) if not Rounds.is_special(round) else Color(0.2, 0.03, 0.02)
@@ -1029,7 +1030,9 @@ func repair_window(p: Player, w: WindowBarricade) -> void:
 			var hit := w.slam_plank(i)
 			get_tree().create_timer(WindowBarricade.SLAM_TIME).timeout.connect(func():
 				if is_instance_valid(w):
-					fx.splinters(hit); fx.dirt_burst(hit); sfx.play_at("plank_place", hit, -8, randf_range(0.8, 0.95)))
+					fx.splinters(hit); fx.dirt_burst(hit); sfx.play_at("plank_place", hit, -8, randf_range(0.8, 0.95))
+					for np: Vector3 in w.nail_points(i): fx.nail_glint(np, w.inside_normal())
+					sfx.play_at("hammer_v105", hit, -6, randf_range(0.92, 1.08)))
 		if p and is_instance_valid(p): p.add_trauma(0.07)
 
 func buy_door(p: Player, id: String) -> void:
