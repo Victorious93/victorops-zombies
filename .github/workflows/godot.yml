@@ -28,6 +28,12 @@ jobs:
           T="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}"
           mkdir -p "$T" && unzip -q tpz.tpz && mv templates/* "$T/"
           echo "$HOME/godot" >> "$GITHUB_PATH"
+      - name: Repo hygiene (no keys or builds tracked, scripts parse)
+        run: |
+          for f in scripts/build.sh tools/sign_apk.sh; do bash -n "$f"; done
+          if git ls-files | grep -iE '\.(jks|keystore|apk|aab)$|keystore\.properties|signing\.properties'; then
+            echo "keystores or builds are tracked"; exit 1
+          fi
       - name: Import project
         run: godot --headless --import
       - name: Unit tests (GUT)
