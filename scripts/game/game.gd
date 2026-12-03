@@ -104,6 +104,7 @@ func _ready() -> void:
 	player.touch = touch
 	sfx.start_ambient()
 	_start_music()
+	crate.use_extra(settings.extra_guns)
 	apply_settings()
 	hud.banner("Hold the line", 3.0)
 	crate_mover = CrateMover.new(map.crate_spots, rng)
@@ -145,7 +146,6 @@ static func load_settings(s: GameSettings) -> void:
 		s.from_dict(cf.get_value("voz", "settings", {}))
 	else:
 		s.set_preset(GameSettings.default_preset(OS.has_feature("mobile")))
-		if OS.has_feature("mobile"): s.frame_limit = "60"   # first run on a phone: no point drawing 90/120 fps and heating up
 
 static func save_settings(s: GameSettings) -> void:
 	var cf := ConfigFile.new(); cf.set_value("voz", "settings", s.to_dict()); cf.save(SETTINGS_PATH)
@@ -169,13 +169,14 @@ static func flashlight_casts_shadows(shadows_setting: bool, power_on: bool, comp
 
 func apply_settings() -> void:
 	var d := settings.data()
-	get_viewport().scaling_3d_scale = GameSettings.render_scale(d.scale, settings.resolution)
-	Engine.max_fps = GameSettings.frame_limit_fps(settings.frame_limit)
+	settings.apply_engine(get_viewport())
 	get_viewport().msaa_3d = Viewport.MSAA_2X if d.msaa >= 2 else Viewport.MSAA_DISABLED
 	env.glow_enabled = d.glow
 	env.fog_enabled = d.fog
 	fx.particle_scale = d.particles
 	if map: map.apply_quality(d)
+	if map and map.atmos: map.atmos.apply(settings.preset)
+	crate.use_extra(settings.extra_guns)
 	if music:
 		if (music_id != "music") != settings.beats: _set_music(_music_for(maxi(round, 1)))
 		music.volume_db = music_base()
@@ -272,7 +273,6 @@ func add_interactable(pos: Vector3, radius: float, prompt: Callable, use: Callab
 
 # ---------------------------------------------------------------- loop
 func _process(dt: float) -> void:
-	Diag.tick()
 	if sfx and is_instance_valid(player): sfx.update_beds(player.global_position, dt)
 	if over or player == null or paused: return
 	_update_prompt()
@@ -301,7 +301,7 @@ func _process(dt: float) -> void:
 	if groan_t <= 0.0:
 		groan_t = rng.randf_range(7.0, 16.0)
 		var a := rng.randf() * TAU
-		sfx.play_at("groan%d" % (rng.randi() % 3 + 1), player.global_position + Vector3(cos(a), 0.5, sin(a)) * 22.0, -10, rng.randf_range(0.7, 0.85))
+		sfx.play_at(UndeadEntry.groan_sound(rng.randi() % UndeadEntry.VOICES + 1), player.global_position + Vector3(cos(a), 0.5, sin(a)) * 22.0, -10, rng.randf_range(0.7, 0.85))
 	tint = move_toward(tint, 0.0, dt * 0.35)
 	env.adjustment_saturation = SATURATION - tint * 0.3
 	env.fog_light_color = fog_base().lerp(Color(0.35, 0.03, 0.02), tint) if not Rounds.is_special(round) else Color(0.2, 0.03, 0.02)
@@ -347,15 +347,15 @@ func _update_rounds(dt: float) -> void:
 			boss_pending = Rounds.is_boss(round)
 			if boss_pending:
 				to_spawn = Rounds.boss_escort(round)
-				hud.banner("Round %d · THE WARDEN" % round, 4.0)
 				announce("ann_boss_v7"); sfx.play("boss_roar_v7", 0)
-			elif Rounds.is_special(round):
-				hud.banner("Round %d · FRENZY" % round, 3.5)
-			else:
-				hud.banner("Round %d" % round, 3.0)
+			hud.banner(WaveSequence.banner(round), 4.0 if boss_pending else (3.5 if Rounds.is_special(round) or ZombieTypes.brute_count(round) > 0 else 3.0))
+			if Rounds.is_special(round):
+				hud.info(WaveSequence.PACK_HINT, 7.0)
+				sfx.play("pack_sting_v104", -2)
 			_set_music(_music_for(round))
 			cue("round_sting_v10", ROUND_MIX.round_sting_v10, CueQueue.Prio.ROUND)
 			sfx.play("round_start_v6", ROUND_MIX.round_start_v6)
+			sfx.play("round_start_v104", -4)
 			if not boss_pending: cue("ann_round_v7", 0, CueQueue.Prio.VOICE, true, ROUND_MIX.ann_round_delay)
 			duck_music(5.0)
 			sfx.play("rumble", -3); player.add_trauma(0.45)
@@ -370,16 +370,16 @@ func _update_rounds(dt: float) -> void:
 				player.equipment.on_round_start()
 	elif to_spawn > 0:
 		spawn_cd -= dt
-		if spawn_cd <= 0.0 and zombies.size() < Rounds.MAX_ALIVE:
-			var ty := "brute" if brutes_pending > 0 and to_spawn <= Rounds.zombie_count(round) / 2 else ZombieTypes.pick(round, rng.randf())
+		if spawn_cd <= 0.0 and zombies.size() < WaveSequence.max_alive(round):
+			var ty := "brute" if brutes_pending > 0 and to_spawn <= Rounds.zombie_count(round) / 2 else WaveSequence.spawn_type(round, ZombieTypes.pick(round, rng.randf()))
 			if ty == "brute": brutes_pending -= 1
 			if boss_pending and to_spawn <= Rounds.boss_escort(round) - 2: ty = "warden"; boss_pending = false
 			var nz := spawn_zombie("", ty)
 			if ty == "warden": boss = nz
 			if ty == "brute" and elite == null: elite = nz
 			to_spawn -= 1
-			spawn_cd = Rounds.spawn_interval(round)
-	elif zombies.size() == 1 and zombies[0].state != Zombie.State.DEAD and not zombies[0].crawler:
+			spawn_cd = WaveSequence.spawn_interval(round)
+	elif zombies.size() == 1 and zombies[0].state != Zombie.State.DEAD and not zombies[0].crawler and zombies[0].ztype != WaveSequence.PACK_TYPE:
 		zombies[0].make_crawler()   ## the last one of the round drags itself along: time to train/rebuy
 	if wants_last_cue(to_spawn, zombies.size(), last_cue_round, round) and intermission <= 0.0 \
 			and is_instance_valid(zombies[0]) and zombies[0].state != Zombie.State.DEAD:
@@ -391,6 +391,7 @@ func _update_rounds(dt: float) -> void:
 		hud.info("Round %d complete — restock and rebuild" % round)
 		sfx.play("round_end", -7)
 		sfx.play("round_end_v6", -1)
+		sfx.play("round_end_v104", -3)
 		if pact.on_round_end(round): _seal_pact()
 		duck_music(4.0)
 		hud.round_transition(false)
@@ -651,7 +652,8 @@ func on_zombie_killed(z: Zombie, p: Player, headshot: bool, knife := false) -> v
 		if pk != "": spawn_gear_drop("pak", pk, z.global_position)
 		elif rng.randf() < Backpack.DROP_CHANCE: spawn_gear_drop("gadget", Backpack.GADGETS.keys()[rng.randi_range(0, 2)], z.global_position)
 	var pu := power.roll(rng)
-	var forced := ZombieTypes.guaranteed_drop(z.ztype)
+	var pack_end := to_spawn == 0 and zombies.is_empty() and WaveSequence.is_special(round)
+	var forced := WaveSequence.PACK_DROP if pack_end else ZombieTypes.guaranteed_drop(z.ztype)
 	if forced != "": _spawn_drop(forced, z.global_position)
 	elif pu != "" and z.window and not _outside_map(z): _spawn_drop(pu, z.global_position)
 	if ZombieTypes.ALL[z.ztype].points > 0 and p:
@@ -1028,7 +1030,9 @@ func repair_window(p: Player, w: WindowBarricade) -> void:
 			var hit := w.slam_plank(i)
 			get_tree().create_timer(WindowBarricade.SLAM_TIME).timeout.connect(func():
 				if is_instance_valid(w):
-					fx.splinters(hit); fx.dirt_burst(hit); sfx.play_at("plank_place", hit, -8, randf_range(0.8, 0.95)))
+					fx.splinters(hit); fx.dirt_burst(hit); sfx.play_at("plank_place", hit, -8, randf_range(0.8, 0.95))
+					for np: Vector3 in w.nail_points(i): fx.nail_glint(np, w.inside_normal())
+					sfx.play_at("hammer_v105", hit, -6, randf_range(0.92, 1.08)))
 		if p and is_instance_valid(p): p.add_trauma(0.07)
 
 func buy_door(p: Player, id: String) -> void:

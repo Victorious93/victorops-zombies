@@ -28,12 +28,14 @@ const BASE_ROLL_ENERGY := 3.0
 const REVEAL_FLASH := 11.0
 var beam: MeshInstance3D
 var beam_mat: StandardMaterial3D
+var pool: MeshInstance3D
+var _idle := 0.0
 
 func build() -> void:
 	var wood := StandardMaterial3D.new(); wood.albedo_color = Color(0.25, 0.16, 0.08); wood.roughness = 0.8
 	var trim := StandardMaterial3D.new(); trim.albedo_color = Color(0.85, 0.65, 0.2); trim.metallic = 0.8
 	var glow := StandardMaterial3D.new(); glow_mat = glow; glow.albedo_color = Color(0.4, 0.9, 1.0)
-	glow.emission_enabled = true; glow.emission = Color(0.3, 0.8, 1.0); glow.emission_energy_multiplier = 3.0
+	glow.emission_enabled = true; glow.emission = Color(0.3, 0.8, 1.0); glow.emission_energy_multiplier = CombatLook.CRATE_EMBLEM_BASE
 	var body := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1.8, 0.8, 0.8)
 	body.mesh = bm; body.material_override = wood; body.position.y = 0.4; add_child(body)
 	for x in [-0.85, 0.85]:
@@ -43,8 +45,17 @@ func build() -> void:
 	q.mesh = qm; q.material_override = glow; q.position = Vector3(0, 0.45, 0.41); add_child(q)
 	lid = MeshInstance3D.new(); var lm := BoxMesh.new(); lm.size = Vector3(1.8, 0.08, 0.8)
 	lid.mesh = lm; lid.material_override = wood; lid.position.y = 0.84; add_child(lid)
-	light = OmniLight3D.new(); light.light_color = Color(0.3, 0.8, 1.0); light.light_energy = 1.5
-	light.omni_range = 5.0; light.position.y = 1.6; add_child(light)
+	light = OmniLight3D.new(); light.light_color = Color(0.3, 0.8, 1.0); light.light_energy = CombatLook.CRATE_IDLE_ENERGY
+	light.omni_range = 5.0; light.position.y = 1.6; light.shadow_enabled = false; add_child(light)
+	pool = MeshInstance3D.new(); pool.name = "CratePool"
+	var pm := PlaneMesh.new(); pm.size = Vector2(3.6, 2.2); pool.mesh = pm
+	var pool_m := StandardMaterial3D.new(); pool_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pool_m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; pool_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pool_m.albedo_texture = FacilityMap.pool_texture()
+	pool_m.albedo_color = Color(0.25, 0.7, 0.95) * CombatLook.CRATE_POOL_STRENGTH
+	pool_m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; pool_m.disable_receive_shadows = true; pool_m.render_priority = -2
+	pool.material_override = pool_m; pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pool.position = Vector3(0, 0.02, 0); add_child(pool)
 	var col := StaticBody3D.new(); var cs := CollisionShape3D.new(); var sh := BoxShape3D.new()
 	sh.size = Vector3(1.8, 0.9, 0.8); cs.shape = sh; cs.position.y = 0.45; col.add_child(cs); add_child(col)
 	timer_lbl = Label3D.new(); timer_lbl.font_size = 48; timer_lbl.pixel_size = 0.004; timer_lbl.outline_size = 10
@@ -97,8 +108,19 @@ func _set_display(id: String) -> void:
 	add_child(display)
 	ModelLib.set_shadows(display, false)
 
+func _idle_glow(dt: float) -> void:
+	_idle += dt
+	light.light_color = ROLL_COLOR
+	light.light_energy = CombatLook.crate_idle_energy(_idle)
+	if glow_mat: glow_mat.emission_energy_multiplier = CombatLook.crate_emblem(_idle)
+	if pool and pool.material_override is StandardMaterial3D:
+		var k := CombatLook.crate_idle_energy(_idle) / CombatLook.CRATE_IDLE_ENERGY
+		(pool.material_override as StandardMaterial3D).albedo_color = Color(0.25, 0.7, 0.95) * CombatLook.CRATE_POOL_STRENGTH * k
+
 func _process(dt: float) -> void:
-	if state == State.IDLE: return
+	if state == State.IDLE:
+		_idle_glow(dt)
+		return
 	t -= dt
 	if state == State.ROLLING:
 		var k := 1.0 - t / ROLL_TIME   # 0 -> 1, the reel slows down toward the end
@@ -162,5 +184,5 @@ func close() -> void:
 	if timer_lbl: timer_lbl.visible = false
 	if display: display.queue_free(); display = null
 	lid.position = Vector3(0, 0.84, 0); lid.rotation.x = 0
-	light.light_energy = 1.5; light.light_color = ROLL_COLOR
+	light.light_energy = CombatLook.CRATE_IDLE_ENERGY; light.light_color = ROLL_COLOR
 	if beam: beam.visible = false

@@ -376,12 +376,17 @@ func power_flash() -> void:
 ## Quick white-out that fades; capped well below opaque so the HUD stays readable.
 static func power_flash_alpha(t: float) -> float: return clampf(t, 0.0, 1.0) * clampf(t, 0.0, 1.0) * 0.55
 
-## v7.10 round slam: the new round number crashes into the centre of the screen (big, blood red),
-## shudders, holds, then rises and fades while red bars wipe across.
+## v10.4 round slam: a big neon numeral crashes into the centre (cyan, or magenta on pack rounds),
+## shudders, holds, then rises and fades while tally/neon bars wipe across.
 func round_slam(r: int) -> void:
 	slam_lbl.text = str(r); slam_age = 0.0
+	var col := UndeadLook.NEON_MAGENTA if WaveSequence.is_special(r) else UndeadLook.NEON_CYAN
+	slam_lbl.add_theme_color_override("font_color", col)
+	slam_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	slam_lbl.add_theme_constant_override("shadow_offset_x", 4)
+	slam_lbl.add_theme_constant_override("shadow_offset_y", 4)
 static func slam_scale(a: float) -> float:
-	if a < 0.18: return lerpf(3.2, 0.92, ease(a / 0.18, 2.4))
+	if a < 0.18: return lerpf(3.8, 0.92, ease(a / 0.18, 2.4))
 	if a < 0.32: return lerpf(0.92, 1.0, (a - 0.18) / 0.14)
 	return 1.0 + maxf(0.0, a - 1.4) * 0.25
 static func slam_alpha(a: float) -> float:

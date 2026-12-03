@@ -28,6 +28,9 @@ func _ready() -> void:
 	elif args.has("v8shots"): _v8shots(args["v8shots"])
 	elif args.has("town"): _town(args["town"])
 	elif args.has("v10shots"): _v10shots(args["v10shots"])
+	elif args.has("v103shots"): _v103shots(args["v103shots"])
+	elif args.has("v104shots"): _v104shots(args["v104shots"])
+	elif args.has("v105shots"): _v105shots(args["v105shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -82,6 +85,8 @@ func show_menu() -> void:
 	get_tree().paused = false; Engine.time_scale = 1.0
 	if game: game.queue_free(); game = null
 	Game.load_settings(settings)
+	settings.apply_audio_startup()
+	settings.apply_engine(get_viewport())
 	_build_diorama()
 	menu = CanvasLayer.new(); add_child(menu)
 	var shade := ColorRect.new(); shade.color = Color(0, 0, 0, 0.35); shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -117,7 +122,7 @@ func show_menu() -> void:
 	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 16); box.add_child(row)
 	var sb := _menu_btn("Settings", 24, 220, 54); row.add_child(sb)
 	sb.pressed.connect(func():
-		var panel := SettingsPanel.make(settings, func(): Game.save_settings(settings), [])
+		var panel := SettingsPanel.make(settings, func(): settings.apply_engine(get_viewport()); Game.save_settings(settings), [])
 		var close := _menu_btn("Back", 28, 320, 64)
 		panel.get_child(0).add_child(close)
 		close.pressed.connect(panel.queue_free)
@@ -152,12 +157,12 @@ func _show_armory() -> void:
 	var v := VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 18); panel.add_child(v)
 	var t := Label.new(); t.text = "ARMORY  ·  choose your spawn-room wall gun"; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_font_size_override("font_size", 34); t.add_theme_color_override("font_color", Color(0.3, 0.95, 1.0)); v.add_child(t)
-	var row := GridContainer.new(); row.columns = 4; row.add_theme_constant_override("h_separation", 14); row.add_theme_constant_override("v_separation", 14)
-	var rowc := CenterContainer.new(); rowc.add_child(row); v.add_child(rowc)
+	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 20); v.add_child(row)
 	var group := ButtonGroup.new()
-	for id in GameSettings.STARTER_GUNS:
+	var armory_guns: Array = WallBuys.guns(settings.wall_loadout)
+	for id in armory_guns:
 		var w := Weapons.make(id)
-		var b := _menu_btn("%s\n%d pts · %d dmg · %d mag" % [w.name, Weapons.WALL_PRICES[id], w.damage, w.mag_size], 20, 280, 96)
+		var b := _menu_btn("%s\n%d pts · %d dmg · %d mag" % [w.name, WallBuys.price(id), w.damage, w.mag_size], 22, 300, 96)
 		b.toggle_mode = true; b.button_group = group; b.button_pressed = settings.starter_gun == id
 		var gid: String = id
 		b.pressed.connect(func(): settings.starter_gun = gid; Game.save_settings(settings))
@@ -180,7 +185,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots"]:
 		if args.has(k): return true
 	return false
 
@@ -246,6 +251,216 @@ func _v10shots(dir: String) -> void:
 	game.on_player_bled_out(pl)
 	await _wait(8); await _snap(dir, "v10_12_results.png")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://v10shots_highscore.cfg"))
+	get_tree().quit()
+
+## --v103shots=<dir>: v10.3 feature review — menu, How to play, Settings (top and the new
+## weapons / performance / audio / log rows), and a Swapped wall-buy with a new gun.
+func _v103shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	Game.load_settings(settings)
+	settings.extra_guns = true
+	settings.wall_loadout = WallBuys.SWAPPED
+	settings.starter_gun = "burst"
+	settings.apply_engine(get_viewport())
+	await _wait(30); await _snap(dir, "v103_01_menu.png")
+	var help := HelpPanel.make(args.has("touch")); menu.add_child(help)
+	await _wait(8); await _snap(dir, "v103_02_how_to_play.png")
+	help.queue_free()
+	var panel := SettingsPanel.make(settings, func(): settings.apply_engine(get_viewport()); Game.save_settings(settings), [])
+	menu.add_child(panel)
+	await _wait(8); await _snap(dir, "v103_03_settings_top.png")
+	var scroll: ScrollContainer = panel.get_child(0)
+	scroll.scroll_vertical = 1000
+	await _wait(8); await _snap(dir, "v103_04_settings_weapons.png")
+	scroll.scroll_vertical = 4000
+	await _wait(8); await _snap(dir, "v103_05_settings_log.png")
+	panel.queue_free()
+	Game.save_settings(settings)
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	game.settings.extra_guns = true
+	game.settings.wall_loadout = WallBuys.SWAPPED
+	game.crate.use_extra(true)
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(40)
+	# Diner west wall, Swapped loadout: Staccato Carbine hangs here.
+	pl.global_position = Vector3(-8.2, 0.1, -3.0); pl.yaw = PI / 2.0; pl.pitch = 0.08; pl.velocity = Vector3.ZERO
+	await _wait(40); await _snap(dir, "v103_06_wall_staccato.png")
+	pl.loadout.give(Weapons.make(Weapons.EXTRA_WONDER)); pl.apply_reload_perk()
+	await _wait(20); await _snap(dir, "v103_07_prism_veil.png")
+	get_tree().quit()
+
+
+## --v104shots=<dir>: v10.4 undead + wave-sequence review. VOZ_PRESET=high|low sets quality.
+## Crowds and close-ups on Main Street, a crawler, a Nightcourser pack, and the neon round slam.
+func _v104shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	for d in Facility.DOORS: game.map.open_door(d); game.facility.open_doors[d] = true; game.facility.open_areas[Facility.DOORS[d].opens] = true
+	game.throw_power(Node3D.new())
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	# Crowd on Main Street looking west
+	game.round = 6
+	pl.global_position = Vector3(29.0, 0.1, -1.0); pl.yaw = -PI / 2.0; pl.pitch = 0.04; pl.velocity = Vector3.ZERO
+	var zs: Array = []
+	for i in 8:
+		var ty := "sprinter" if i >= 6 else "walker"
+		var z: Zombie = game.spawn_zombie("", ty)
+		z.drop_in = false; z.state = Zombie.State.CHASE; z.model.position.y = 0.0; z.model.rotation.x = z.lean
+		z.set_physics_process(false)
+		var side := (i % 4) - 1.5
+		z.global_position = Vector3(22.5 + (i / 4) * 2.2, 0.05, side * 1.35)
+		var dv: Vector3 = pl.global_position - z.global_position; z.rotation.y = atan2(-dv.x, -dv.z)
+		z.model.rotation.y = PI; z._locomotion(); zs.append(z)
+	await _wait(20); await _snap(dir, "v104_%s_01_crowd.png" % tag)
+	# Close-up walker
+	pl.global_position = Vector3(24.2, 0.1, -1.35); pl.yaw = -PI / 2.0; pl.pitch = 0.12
+	await _wait(8); await _snap(dir, "v104_%s_02_walker_close.png" % tag)
+	# Crawler close-up
+	if zs.size() > 1 and zs[1].can_crawl():
+		zs[1].make_crawler(); zs[1]._locomotion()
+	pl.global_position = Vector3(24.0, 0.1, 0.0); pl.pitch = -0.28
+	await _wait(8); await _snap(dir, "v104_%s_03_crawler_close.png" % tag)
+	for z in zs:
+		if is_instance_valid(z): z.queue_free()
+	game.zombies.clear()
+	# Nightcourser pack
+	pl.global_position = Vector3(29.0, 0.1, -1.0); pl.yaw = -PI / 2.0; pl.pitch = 0.06
+	for i in 6:
+		var z: Zombie = game.spawn_zombie("", "courser")
+		z.drop_in = false; z.state = Zombie.State.CHASE; z.model.position.y = 0.0
+		z.set_physics_process(false)
+		z.global_position = Vector3(23.0 + (i % 3) * 1.6, 0.05, ((i / 3) - 0.5) * 1.8)
+		var dv2: Vector3 = pl.global_position - z.global_position; z.rotation.y = atan2(-dv2.x, -dv2.z)
+		zs.append(z)
+	await _wait(12); await _snap(dir, "v104_%s_04_pack.png" % tag)
+	pl.global_position = Vector3(24.6, 0.1, -0.9); pl.pitch = -0.15
+	await _wait(8); await _snap(dir, "v104_%s_05_courser_close.png" % tag)
+	# Neon round slam
+	game.hud.tally_flip(6); game.hud.round_slam(6); game.hud.round_transition(true)
+	await _wait(12); await _snap(dir, "v104_%s_06_round_slam.png" % tag)
+	get_tree().quit()
+
+## --v105shots=<dir>: v10.5 review captures from free capture cameras (CaptureFrame), with the viewmodel
+## and HUD hidden so nothing covers the undead. VOZ_PRESET=high|low sets quality. Written so the same
+## function also runs on the v10.4 tree (new nodes are looked up with get()), which gives honest
+## before / after pairs from identical cameras.
+var cap_cam: Camera3D
+func _cap(pos: Vector3, look: Vector3, fov := 55.0) -> void:
+	if cap_cam == null:
+		cap_cam = Camera3D.new(); cap_cam.near = 0.05; cap_cam.far = 200.0; game.add_child(cap_cam)
+		cap_cam.cull_mask &= ~ViewmodelOverlay.LAYER   # the first-person gun/arms layer stays out of the shot
+	cap_cam.fov = fov; cap_cam.global_position = pos; cap_cam.look_at(look, Vector3.UP); cap_cam.current = true
+
+func _cap_frame(targets: Array, from_dir: Vector3, fov := 55.0, margin := 1.25, height := 1.6, aim_y := 1.0) -> void:
+	var f := CaptureFrame.frame(targets, fov, from_dir, margin, height, aim_y)
+	_cap(f.pos, f.look, fov)
+
+func _stand(z: Zombie, at: Vector3, face: Vector3) -> void:
+	z.drop_in = false; z.state = Zombie.State.CHASE; z.model.position.y = 0.0; z.model.rotation.x = z.lean
+	z.set_physics_process(false); z.global_position = at
+	var dv: Vector3 = face - at; z.rotation.y = atan2(-dv.x, -dv.z); z.model.rotation.y = PI; z._locomotion()
+
+func _clear_zombies() -> void:
+	for z in game.zombies:
+		if is_instance_valid(z): z.queue_free()
+	game.zombies.clear()
+
+func _riser(win: String) -> Zombie:
+	for attempt in 12:
+		var z: Zombie = game.spawn_zombie(win, "walker")
+		if not z.drop_in: return z
+		z.queue_free(); game.zombies.erase(z)
+	return game.spawn_zombie(win, "walker")
+
+func _v105shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	for d in Facility.DOORS: game.map.open_door(d); game.facility.open_doors[d] = true; game.facility.open_areas[Facility.DOORS[d].opens] = true
+	game.throw_power(Node3D.new())
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	# evidence view: no gun, arms or HUD in front of the subject
+	if pl.vm_overlay: pl.vm_overlay.visible = false
+	game.hud.visible = false
+	if game.touch: game.touch.visible = false
+	game.round = 6
+	pl.global_position = Vector3(0.0, 0.1, 0.0); pl.velocity = Vector3.ZERO
+	# 01 crowd: eight undead in the open middle of Main Street, framed from the south at eye height
+	# (the v10.4 crowd capture stood them behind the player camera, so it showed none of them)
+	var zs: Array = []
+	var pts: Array = []
+	for i in 8:
+		var z: Zombie = game.spawn_zombie("", "sprinter" if i < 2 else "walker")
+		var at := Vector3(37.6 + (i % 4) * 1.4 + (0.6 if i >= 4 else 0.0), 0.05, 0.8 - (i / 4) * 2.0)
+		_stand(z, at, at + Vector3(0, 0, 6)); zs.append(z); pts.append(at)
+	_cap_frame(pts, Vector3(-0.2, 0, 1.0), 55.0, 0.95, 1.65, 1.0)
+	await _wait(20); await _snap(dir, "v105_%s_01_crowd.png" % tag)
+	# 02 one walker from the near row, three-quarter close-up
+	_cap_frame([zs[2].global_position], Vector3(0.35, 0, 1.0), 40.0, 1.5, 1.55, 1.25)
+	await _wait(8); await _snap(dir, "v105_%s_02_walker_close.png" % tag)
+	_clear_zombies(); await _wait(4)
+	# 03 classic ground rise: three undead at 25 / 50 / 80 % of the climb, side by side
+	var rp: Array = []
+	var ks := [0.25, 0.5, 0.8]
+	for i in 3:
+		var z := _riser("w_yard_s")
+		var at := Vector3(39.0 + i * 1.5, 0.05, 0.0)
+		z.global_position = at; z.rotation.y = PI; z.model.rotation.y = PI
+		z.t = Zombie.RISE_TIME * (1.0 - ks[i]); rp.append(at)
+		if game.fx.has_method("grave_scar"): game.fx.call("grave_scar", at)   # v10.5 only; v10.4 has no scar
+		else: game.fx.dirt_burst(at)
+	await _wait(3)
+	for z in game.zombies:
+		if is_instance_valid(z): z.set_physics_process(false)
+	_cap_frame(rp, Vector3(0.12, 0, 1.0), 50.0, 1.0, 1.25, 0.45)
+	await _wait(14); await _snap(dir, "v105_%s_03_ground_rise.png" % tag)
+	_clear_zombies(); await _wait(4)
+	# 04 window tear-down from the street side: three boards gone, an undead reaching through
+	var w: WindowBarricade = game.map.windows["w_yard_s"]
+	w.bar.repair_all(); w.bar.damage(w.bar.plank_hp * 3); w.refresh()
+	var tz: Zombie = game.spawn_zombie("w_yard_s", "walker")
+	tz.drop_in = false; tz.model.position.y = 0.0; tz.model.rotation.x = 0.0
+	tz.global_position = w.to_global(Vector3(0, 0, 0.6)); tz.state = Zombie.State.TEAR; tz.t = 9.0
+	var inn: Vector3 = (w.inside_point - w.outside_point); inn.y = 0.0; inn = inn.normalized()
+	_cap(w.center() + inn * 2.3 + Vector3(0.0, 0.35, 0.0), w.center() + Vector3(0, 0.05, 0), 55.0)
+	await _wait(40); tz.set_physics_process(false)
+	await _wait(4); await _snap(dir, "v105_%s_04_window_tear.png" % tag)
+	_clear_zombies()
+	# 05 rebuild: boards slam back in (nail glints + dust); the player stands off to the side
+	w.bar.repair_all(); w.bar.damage(w.bar.plank_hp * 4); w.refresh()
+	pl.global_position = w.inside_point + inn * 0.4 + Vector3(0, 0, 1.2); pl.velocity = Vector3.ZERO
+	game.repair_window(pl, w); await _wait(int(WindowBarricade.SLAM_TIME * 60.0) + 2)
+	game.repair_window(pl, w); await _wait(int(WindowBarricade.SLAM_TIME * 60.0) + 3)
+	await _snap(dir, "v105_%s_05_window_rebuild.png" % tag)
+	pl.global_position = Vector3(0.0, 0.1, 0.0)
+	# 06 burning-barrel corner under the west neon strip, with a pair of walkers
+	var bp := Vector3(27.4, 0.0, -6.0)
+	var near: Array = [bp]
+	for i in 2:
+		var z: Zombie = game.spawn_zombie("", "walker")
+		var at := bp + Vector3(1.4 + i * 1.2, 0.05, 0.4 - i * 0.7)
+		_stand(z, at, at + Vector3(0.25, 0, 1.0) * 5.0); near.append(at)
+	_cap_frame(near, Vector3(0.25, 0, 1.0), 55.0, 1.0, 1.5, 0.9)
+	await _wait(30); await _snap(dir, "v105_%s_06_barrel_embers.png" % tag)
+	_clear_zombies()
+	# 07 wide dusk street: neon accents on the shop fronts, ground fog, a shambling line
+	for i in 5:
+		var z: Zombie = game.spawn_zombie("", "walker")
+		var at := Vector3(38.0 + (i % 3) * 1.5, 0.05, -4.0 + i * 1.7)
+		_stand(z, at, Vector3(28, 0, 6))
+	_cap(Vector3(28.5, 2.4, 9.0), Vector3(43.0, 1.4, -5.0), 62.0)
+	await _wait(30); await _snap(dir, "v105_%s_07_neon_street.png" % tag)
 	get_tree().quit()
 
 ## --v8shots=<dir>: menu, the Service Passage door prompt, the between-round countdown and the results screen.

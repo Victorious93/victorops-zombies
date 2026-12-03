@@ -44,18 +44,22 @@ var fps_arms: FpsArms   ## set by Player before set_weapon(); null in tests -> l
 
 func setup(sleeve: Color) -> void:
 	sleeve_mat = StandardMaterial3D.new(); sleeve_mat.albedo_color = sleeve.darkened(0.55); sleeve_mat.roughness = 0.8; sleeve_mat.rim_enabled = true; sleeve_mat.rim = 0.4
-	flash = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.21, 0.21); flash.mesh = q
+	flash = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = CombatLook.FLASH_SIZE; flash.mesh = q
 	var fm := StandardMaterial3D.new(); fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fm.albedo_color = Color(1.0, 0.8, 0.45); fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; fm.albedo_texture = _star_tex()
 	flash.material_override = fm; flash.visible = false; flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# v7.13: white-hot core inside the star so the flash reads as a burst, not a flat decal
-	var core := MeshInstance3D.new(); var cq := QuadMesh.new(); cq.size = Vector2(0.08, 0.08); core.mesh = cq
+	# v7.13: white-hot core; v10.2: a crossed streak so the burst reads as a muzzle flash, not a coin
+	var core := MeshInstance3D.new(); var cq := QuadMesh.new(); cq.size = CombatLook.FLASH_CORE; core.mesh = cq
 	var hcm := StandardMaterial3D.new(); hcm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; hcm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	hcm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; hcm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; hcm.albedo_texture = _star_tex()
 	hcm.albedo_color = Color(1, 1, 0.92, 0.9); core.material_override = hcm; core.rotation.z = 0.4; flash.add_child(core)
-	flash_light = OmniLight3D.new(); flash_light.light_color = Color(1, 0.75, 0.4); flash_light.omni_range = 7
+	var streak := MeshInstance3D.new(); var sq := QuadMesh.new(); sq.size = CombatLook.FLASH_STREAK; streak.mesh = sq
+	var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; sm.albedo_texture = _star_tex()
+	sm.albedo_color = Color(1.0, 0.85, 0.5, 0.85); streak.material_override = sm; streak.rotation.z = PI / 2; flash.add_child(streak)
+	flash_light = OmniLight3D.new(); flash_light.light_color = Color(1, 0.75, 0.4); flash_light.omni_range = CombatLook.FLASH_RANGE
 	flash_light.light_energy = 0.0; flash_light.shadow_enabled = false
 	knife = ModelLib.prop("knife", 0.26, true, false)
 	knife.visible = false  # parented to the camera by Player
@@ -307,8 +311,8 @@ func _tint_upgraded(n: Node, c: Color, camo: Texture2D = null) -> void:
 func fire(strength: float) -> void:
 	kick = minf(kick + strength, 2.2)
 	flash.visible = true; flash.rotation.z = randf() * TAU
-	flash.scale = Vector3.ONE * randf_range(0.8, 1.3) * clampf(0.8 + strength * 0.35, 0.9, 1.8)
-	flash_light.light_energy = clampf(2.5 + strength * 2.0, 3.0, 7.0); flash_t = 0.06
+	flash.scale = Vector3.ONE * randf_range(0.85, 1.25) * clampf(0.85 + strength * 0.4, 0.95, 1.85)
+	flash_light.light_energy = CombatLook.flash_energy(strength); flash_t = CombatLook.FLASH_TIME
 	if alien_mat: flash_light.light_energy = minf(flash_light.light_energy, ALIEN_FLASH_MAX)   # 18 shots/s keeps the light on; cap it
 
 func add_sway(look_delta: Vector2) -> void:
@@ -366,8 +370,8 @@ func tick(dt: float, ads: bool, move01: float, sprint: bool, reload01: float) ->
 	if flash_t > 0.0:
 		var was := flash_t
 		flash_t -= dt
-		if was > 0.025 and flash_t <= 0.025:  # second frame: smaller, twisted, dimmer flicker
-			flash.scale *= 0.6; flash.rotation.z += 0.8; flash_light.light_energy *= 0.45
+		if was > CombatLook.FLASH_FLICKER and flash_t <= CombatLook.FLASH_FLICKER:
+			flash.scale *= 0.55; flash.rotation.z += 0.8; flash_light.light_energy *= CombatLook.FLASH_FLICKER_KEEP
 		if flash_t <= 0.0: flash.visible = false; flash_light.light_energy = 0.0
 
 static func _smooth(a: float, b: float, t: float) -> float: return smoothstep(a, b, t)
