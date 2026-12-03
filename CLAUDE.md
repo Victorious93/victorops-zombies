@@ -22,10 +22,10 @@ compatibility build. Ideas that worked there are ported here as original content
 | Item | State |
 | --- | --- |
 | Unit tests (GUT) | 316 pass headless here, including 21 new ones in `tests/test_v11.gd` |
-| Scene self-check (`--check`) | 141 pass, 1 fails: "three fingers at once: move + aim + fire". It fails identically on the unmodified v10.1 code in this sandbox, so it is not from v11; cause not investigated |
+| Scene self-check (`--check`) | Passes in CI. In the original sandbox run, "three fingers at once: move + aim + fire" failed (141 pass, 1 fail), identically on unmodified v10.1 code, so it is environment-specific; cause not investigated |
 | Extra guns | Five new guns in the crate and as wall buys (Armory). Built and unit-tested; not played, not balanced on a device |
 | Frame limit / resolution / Save log file | Built and unit-tested (rules, report text, file write). Not yet seen on a phone; the settings screen layout was not screenshotted (headless has no renderer) |
-| Android APK | `scripts/build.sh` written to mirror CI. Its test stages ran here; the export stage did NOT (no Android SDK or export templates in the sandbox) |
+| Android APK | CI exports, signs and verifies a release APK (`victor-zombies-apk` artifact); never installed on a device. `scripts/build.sh` mirrors those steps; its test stages ran locally, its own export stage has not been run anywhere |
 | Device, audio, touch feel, thermals | Never run on hardware |
 
 Version strings (`project.godot`, `export_presets.cfg`, README) are still 10.1.0; bump them when a release is cut.
