@@ -466,6 +466,9 @@ func _t_touch() -> void:
 		if not t.buttons.has(n): ok(false, "touch button '%s' exists" % n)
 	ok(TouchLayout.overlaps(t.buttons).is_empty(), "touch buttons do not overlap")
 	pl.global_position = Vector3(0, 0.1, 3); pl.yaw = 0.0; pl.pitch = 0.0; pl.velocity = Vector3.ZERO
+	# Hold a known automatic gun: earlier checks roll the Mystery Crate at random, and a semi-auto or pump
+	# gun fires once while FIRE is held, which made this check flaky (and more so once v11 added guns).
+	pl.loadout.give(Weapons.make("smg"))
 	pl.ammo().refill(); pl.fire_cd = 0.0
 	await frames(5)
 	var s := t.size

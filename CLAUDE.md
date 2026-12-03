@@ -22,7 +22,7 @@ compatibility build. Ideas that worked there are ported here as original content
 | Item | State |
 | --- | --- |
 | Unit tests (GUT) | 316 pass headless here, including 21 new ones in `tests/test_v11.gd` |
-| Scene self-check (`--check`) | Passes in CI. In the original sandbox run, "three fingers at once: move + aim + fire" failed (141 pass, 1 fail), identically on unmodified v10.1 code, so it is environment-specific; cause not investigated |
+| Scene self-check (`--check`) | 142 pass (6 consecutive local runs). "three fingers at once" was flaky: an earlier check rolls the Mystery Crate at random and a semi-auto/pump gun fires once while FIRE is held. The check now pins the Buzzsaw SMG first. Flaky before v11 too; the new guns made it likelier |
 | Extra guns | Five new guns in the crate and as wall buys (Armory). Built and unit-tested; not played, not balanced on a device |
 | Frame limit / resolution / Save log file | Built and unit-tested (rules, report text, file write). Not yet seen on a phone; the settings screen layout was not screenshotted (headless has no renderer) |
 | Android APK | CI exports, signs and verifies a release APK (`victor-zombies-apk` artifact); never installed on a device. `scripts/build.sh` mirrors those steps; its test stages ran locally, its own export stage has not been run anywhere |
