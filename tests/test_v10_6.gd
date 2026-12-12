@@ -67,3 +67,23 @@ func test_manual_covers_the_climb_and_rebuild():
 	assert_string_contains(loop, "flies back up")
 	for line in HelpPanel.loop_lines():
 		assert_false(String(line).to_lower().contains("call of duty"))
+
+func test_gate_one_window_one_at_a_time():
+	assert_true(WindowClimb.can_start(false, 0, 0, 0.0, 0.0))
+	assert_false(WindowClimb.can_start(false, 0, 0, 0.5, 0.0), "gap between two climbs at one window")
+	assert_false(WindowClimb.can_start(false, 0, WindowClimb.WINDOW_MAX_CLIMBERS, 0.0, 0.0), "too many on one sill")
+	assert_true(WindowClimb.can_start(false, 0, WindowClimb.WINDOW_MAX_CLIMBERS - 1, 0.0, 0.0))
+
+func test_gate_meters_the_pack_in_but_not_normal_rounds():
+	assert_true(WindowClimb.can_start(false, 20, 0, 0.0, 0.0), "normal rounds: no room cap")
+	assert_true(WindowClimb.can_start(true, WindowClimb.INSIDE_CAP_PACK - 1, 0, 0.0, 0.0))
+	assert_false(WindowClimb.can_start(true, WindowClimb.INSIDE_CAP_PACK, 0, 0.0, 0.0), "pack round: the room is full")
+
+func test_gate_never_stalls_a_waiting_undead():
+	assert_true(WindowClimb.can_start(true, 99, 9, 5.0, WindowClimb.MAX_WAIT), "released after MAX_WAIT")
+	assert_false(WindowClimb.can_start(true, 99, 9, 5.0, WindowClimb.MAX_WAIT - 0.1))
+	assert_gt(WindowClimb.INSIDE_CAP_PACK, 2, "a pack still threatens the player")
+	assert_lt(WindowClimb.INSIDE_CAP_PACK, WaveSequence.PACK_MAX_ALIVE, "and is tighter than the old 12-alive free-for-all")
+
+func test_pack_rounds_exist_where_the_sim_died():
+	assert_true(WaveSequence.is_special(5)); assert_true(WaveSequence.is_special(10))

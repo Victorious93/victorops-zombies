@@ -16,6 +16,18 @@ var stubs: Array = []  ## v10.5: per plank slot, the two splintered stubs left n
 const SLAM_TIME := 0.26      ## v10.6: a board flies up from the ground outside (or the player's hands) into place
 var debris: Array = []        ## v10.6: torn boards lying on the ground outside, oldest first (one per torn slot)
 const MAX_DEBRIS := 6
+var climbers: Array = []      ## v10.6.1 undead currently climbing through this window
+var gate_cd := 0.0            ## v10.6.1 seconds until another climb may start here
+
+func _physics_process(dt: float) -> void:
+	gate_cd = maxf(0.0, gate_cd - dt)
+
+func climbing_count() -> int:
+	climbers = climbers.filter(func(z): return is_instance_valid(z) and z.state == Zombie.State.VAULT)
+	return climbers.size()
+
+func begin_climb(z: Node) -> void:
+	climbers.append(z); gate_cd = WindowClimb.ENTRY_GAP
 const SLAM_FROM := Vector3(0.0, -0.55, -0.9)   ## start offset (local; -Z is inside, toward the player)
 
 func build(p_width: float) -> void:

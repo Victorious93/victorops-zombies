@@ -407,6 +407,13 @@ func respawn_window_for(z: Zombie) -> WindowBarricade:
 		if d < bd: bd = d; best = w
 	return best
 
+## v10.6.1: undead already inside the building (chasing, or mid-climb) for the entry gate.
+func inside_count() -> int:
+	var n := 0
+	for z in zombies:
+		if is_instance_valid(z) and (z.state == Zombie.State.CHASE or z.state == Zombie.State.VAULT): n += 1
+	return n
+
 func spawn_zombie(win_id := "", ztype := "walker") -> Zombie:
 	var ids := facility.active_windows()
 	if win_id == "": win_id = ids[rng.randi() % ids.size()]

@@ -13,6 +13,12 @@ var hits_taken := 0
 var prev_health := 100.0
 var t := 0.0
 var gadget_cd := 0.0
+## v10.6.1 per-round instrumentation (prints "[inst]" lines; no effect on play)
+var inst := {}
+var was_downed := false
+var inst_round_hits := 0
+var prev_states := {}      ## zombie instance id -> last seen state (to spot VAULT -> CHASE landings)
+var landings: Array = []   ## [time, window id] this round
 ## v7.14 gear rules (pure, tested in test_v7_14): which gadget to use right now, "" for none.
 const AEGIS_HEALTH := 60.0
 const SENTRY_CROWD := 2       ## chasers within SENTRY_NEAR
@@ -42,9 +48,11 @@ func _ready() -> void:
 func _physics_process(dt: float) -> void:
 	var p := game.player
 	t += dt
-	if p.health < prev_health - 1.0: hits_taken += 1
+	if p.health < prev_health - 1.0: hits_taken += 1; inst_round_hits += 1
 	prev_health = p.health
+	_instrument(p, dt)
 	if game.round != last_round:
+		if last_round > 0: _inst_flush(last_round)
 		if last_round > 0: print("[sim] round %d done in %.1fs · downs %d · kills %d" % [last_round, game.round_times.get(last_round, -1.0), game.downs, game.kills])
 		_shop(); last_round = game.round
 	if game.over or game.round > max_rounds or t > 60.0 * 40:
@@ -100,6 +108,62 @@ func _physics_process(dt: float) -> void:
 		bi.sprint = crowd >= 3
 	elif bi.mv == Vector2.ZERO:
 		_go_pickup(p, bd)
+
+func _instrument(p: Player, dt: float) -> void:
+	if game.intermission > 0.0: return
+	for z in game.zombies:
+		if not is_instance_valid(z): continue
+		var id: int = z.get_instance_id()
+		if prev_states.get(id, -1) == Zombie.State.VAULT and z.state == Zombie.State.CHASE:
+			landings.append([float(inst.get("t", 0.0)), z.window.id if z.window else ""])
+		prev_states[id] = z.state
+	var alive := 0; var vault := 0; var chase4 := 0; var chase8 := 0; var tear := 0; var cour := 0
+	for z in game.zombies:
+		if not is_instance_valid(z) or z.state == Zombie.State.DEAD: continue
+		alive += 1
+		var d: float = z.global_position.distance_to(p.global_position)
+		match z.state:
+			Zombie.State.VAULT: vault += 1
+			Zombie.State.TEAR, Zombie.State.TO_WINDOW, Zombie.State.RISE: tear += 1
+			Zombie.State.CHASE:
+				if d < 4.0: chase4 += 1
+				if d < 8.0: chase8 += 1
+		if z.ztype == "courser" and z.state == Zombie.State.CHASE and d < 8.0: cour += 1
+	inst.alive_peak = maxi(int(inst.get("alive_peak", 0)), alive)
+	inst.vault_peak = maxi(int(inst.get("vault_peak", 0)), vault)
+	inst.vault_s = float(inst.get("vault_s", 0.0)) + vault * dt
+	inst.entry_s = float(inst.get("entry_s", 0.0)) + tear * dt
+	inst.chase4_peak = maxi(int(inst.get("chase4_peak", 0)), chase4)
+	inst.chase8_peak = maxi(int(inst.get("chase8_peak", 0)), chase8)
+	inst.cour8_peak = maxi(int(inst.get("cour8_peak", 0)), cour)
+	inst.chase4_s = float(inst.get("chase4_s", 0.0)) + chase4 * dt
+	inst.alive_s = float(inst.get("alive_s", 0.0)) + alive * dt
+	inst.t = float(inst.get("t", 0.0)) + dt
+	if p.is_downed and not was_downed:
+		var desc: Array = []
+		for z in game.zombies:
+			if is_instance_valid(z) and z.state != Zombie.State.DEAD and z.global_position.distance_to(p.global_position) < 9.0:
+				desc.append("%s/%s@%.1f" % [z.ztype, Zombie.State.keys()[z.state], z.global_position.distance_to(p.global_position)])
+		print("[inst] r%d DOWN #%d at t=%.0fs round_t=%.0fs to_spawn=%d alive=%d near9=%s" % [game.round, game.downs, t, float(inst.t), game.to_spawn, alive, str(desc)])
+	was_downed = p.is_downed
+
+func _inst_flush(r: int) -> void:
+	# landing clumps: most zombies that dropped inside within any 3 s, and most through one window within 6 s
+	var best3 := 0; var best6w := 0
+	for a in landings:
+		var n3 := 0; var nw := 0
+		for b in landings:
+			var dt: float = float(b[0]) - float(a[0])
+			if dt >= 0.0 and dt <= 3.0: n3 += 1
+			if dt >= 0.0 and dt <= 6.0 and b[1] == a[1]: nw += 1
+		best3 = maxi(best3, n3); best6w = maxi(best6w, nw)
+	print("[inst] r%d landings %d clump3s %d same_window_6s %d" % [r, landings.size(), best3, best6w])
+	landings = []
+	print("[inst] r%d alive_peak %d vault_peak %d vault_s %.1f entry_s %.1f chase4_peak %d chase4_s %.1f chase8_peak %d cour8_peak %d avg_alive %.1f hits %d round_s %.0f" % [
+		r, int(inst.get("alive_peak", 0)), int(inst.get("vault_peak", 0)), float(inst.get("vault_s", 0.0)), float(inst.get("entry_s", 0.0)),
+		int(inst.get("chase4_peak", 0)), float(inst.get("chase4_s", 0.0)), int(inst.get("chase8_peak", 0)), int(inst.get("cour8_peak", 0)),
+		float(inst.get("alive_s", 0.0)) / maxf(0.1, float(inst.get("t", 0.1))), inst_round_hits, float(inst.get("t", 0.0))])
+	inst = {}; inst_round_hits = 0
 
 ## v7.14: use a gadget when the rules say so.
 func _gear(p: Player, nearest: float) -> void:
@@ -165,6 +229,7 @@ func _bag_full(p: Player) -> bool:
 
 func _finish() -> void:
 	set_physics_process(false)
+	_inst_flush(game.round)
 	var lines: Array[String] = ["VICTOR ZOMBIES bot sim · %d rounds requested" % max_rounds]
 	lines.append("round | seconds | zombies | zombie HP")
 	var total := 0.0

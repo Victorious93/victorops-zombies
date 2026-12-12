@@ -45,3 +45,18 @@ static func pose(k: float) -> Dictionary:
 ## Highest point of the crouched body at pose p (feet + leaned height).
 static func top(p: Dictionary) -> float:
 	return float(p.y) + BODY_H * cos(float(p.pitch))
+
+## ---- v10.6.1 entry gate (fairness): undead come through a window one at a time, and on Nightcourser
+## pack rounds nobody new starts climbing while the room already holds INSIDE_CAP_PACK of them. Found with
+## the bot sim: both main and v10.6 died to 10-12 coursers standing on the player at once (the pack is
+## fast: 6.7 m/s beats the 6.3 m/s sprint), so the pack is metered in instead of arriving as a ring.
+const ENTRY_GAP := 0.8          ## s between two climbs starting at one window
+const WINDOW_MAX_CLIMBERS := 2  ## at most this many on one sill/wall at a time
+const INSIDE_CAP_PACK := 5      ## pack rounds: undead inside (chasing or mid-climb) before the gate holds
+const MAX_WAIT := 14.0          ## a gated undead is let in after this long anyway (no stalls)
+
+static func can_start(pack_round: bool, inside: int, climbers_here: int, gate_cd: float, waited: float) -> bool:
+	if waited >= MAX_WAIT: return true
+	if climbers_here >= WINDOW_MAX_CLIMBERS or gate_cd > 0.0: return false
+	if pack_round and inside >= INSIDE_CAP_PACK: return false
+	return true

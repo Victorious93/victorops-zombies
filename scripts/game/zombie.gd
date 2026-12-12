@@ -39,6 +39,7 @@ var knock := Vector3.ZERO
 var flash_t := 0.0
 var meshes: Array = []
 var eye_light: OmniLight3D
+var gate_wait := 0.0       ## v10.6.1 seconds spent waiting at an open window for its turn to climb
 var climb_phase := ""   ## v10.6 current WindowClimb phase (for one-shot cues)
 var voice := 1           ## which groan this zombie uses (each has its own voice)
 var voice_pitch := 1.0
@@ -471,6 +472,16 @@ func _climb_cue(ph: String) -> void:
 			game.sfx.play_at("land_thud", global_position, -5, randf_range(0.8, 1.0))
 			game.fx.dirt_burst(global_position)
 
+## v10.6.1: an undead waiting its turn at an open window still claws at anyone standing in reach of it.
+func _window_swipe(dt: float) -> void:
+	swipe_cd -= dt
+	var pl = game.player
+	if pl and swipe_cd <= 0.0 and not pl.is_downed and _flat_dist(pl.global_position) < SWIPE_REACH + 0.6 \
+			and pl.global_position.distance_to(window.inside_point) < SWIPE_REACH:
+		swipe_cd = 1.3
+		pl.take_damage(SWIPE_DAMAGE * dmg_mult, global_position)
+		game.sfx.play_at(UndeadEntry.attack_sound(randi()), window.center(), -2, voice_pitch)
+
 func _play(key: String, blend := 0.2, spd := 1.0) -> void:
 	if ap == null or not anims.has(key): return
 	if cur_anim == key and ap.is_playing(): return
@@ -883,8 +894,16 @@ func _physics_process(dt: float) -> void:
 		State.TEAR:
 			_face(window.center()); velocity = Vector3.ZERO
 			if window.bar.is_broken():
-				state = State.VAULT; t = 0.0; vault_from = global_position
-				_play("Run" if anims.has("Run") else "Walk", 0.1)
+				# v10.6.1 entry gate: one at a time per window, and on pack rounds only while the room is not full
+				gate_wait += dt
+				if WindowClimb.can_start(WaveSequence.is_special(game.round), game.inside_count(), window.climbing_count(), window.gate_cd, gate_wait):
+					window.begin_climb(self); gate_wait = 0.0
+					state = State.VAULT; t = 0.0; vault_from = global_position
+					_play("Run" if anims.has("Run") else "Walk", 0.1)
+				else:
+					_play("Punch", 0.2, 0.5)
+					if zpose: zpose.reach_target = 1.0
+					_window_swipe(dt)
 			else:
 				_play("Punch", 0.2, 0.8)
 				if zpose: zpose.reach_target = UndeadEntry.tear_reach(window.bar.planks(), window.bar.max_planks)   # v10.5 arms through the gap
