@@ -26,7 +26,18 @@ compatibility build. Its ideas are ported here as original content.
 | Save log file | `scripts/rules/log_dumper.gd` and the Settings button |
 | CLAUDE.md / AGENTS.md / CI hygiene / `build.sh` | This file, `AGENTS.md`, the "Repo hygiene" CI step, `scripts/build.sh` |
 
-## Verification (last run on the merge of v10.5.0 with these repo files)
+## v10.6 notes
+- Window climb lives in `WindowClimb` (pure, tested): phases grab / haul / perch / drop, path h 0 -> 1 (sill) -> 2 (inside). The perch keeps the crouched body under the 2.3 m window head (a test checks it). `Zombie._climb_cue` plays one-shot cues per phase.
+- `WindowBarricade.debris` holds one fallen board per torn slot; `slam_plank` takes the newest and flies it back. `Game.repair_window` now calls `refresh()` after the slams so the pile is still there for the fly-back.
+- Voices: `groan_v106_*`, `attack_v106_*`, `sill_grab_v106` from `tools/gen_audio_v106.py`; the v10.5 groan/attack files were removed.
+- `--v106shots=<dir>` adds climb, barricade-state and close-barrel captures; the `--v105shots` cameras are kept for before/after pairs.
+
+## Verification (last run on v10.6.0, branch feat/v10.6-polish)
+- Unit tests (GUT): 348 pass headless.
+- Scene self-check (`--check`): 166 pass, 0 fail.
+- Never installed or run on a device.
+
+## Verification (previous: the merge of v10.5.0 with these repo files)
 - Unit tests (GUT): 339 pass headless.
 - Scene self-check (`--check`): 159 pass, 0 fail (3 consecutive runs).
 - `scripts/build.sh`: syntax-checked; its test stages mirror CI. Its own export stage has not been run anywhere (CI runs the equivalent steps inline and uploads the `victor-zombies-apk` artifact).

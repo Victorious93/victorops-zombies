@@ -1024,7 +1024,7 @@ func repair_window(p: Player, w: WindowBarricade) -> void:
 	if n > 0:
 		if p.economy.on_repair(n, p.cdef.repair_points_mult) == 0 and p.economy.repair_earned >= Economy.REPAIR_CAP_PER_ROUND:
 			hud.info("Repair points maxed this round")
-		w.refresh(); sfx.play_at("plank_place", w.center(), -2)
+		sfx.play_at("plank_place", w.center(), -2)
 		# v7.7 repair feel: each new plank slams in, kicks dust + splinters, and jolts the camera a touch
 		for i in range(before, before + n):
 			var hit := w.slam_plank(i)
@@ -1033,6 +1033,7 @@ func repair_window(p: Player, w: WindowBarricade) -> void:
 					fx.splinters(hit); fx.dirt_burst(hit); sfx.play_at("plank_place", hit, -8, randf_range(0.8, 0.95))
 					for np: Vector3 in w.nail_points(i): fx.nail_glint(np, w.inside_normal())
 					sfx.play_at("hammer_v105", hit, -6, randf_range(0.92, 1.08)))
+		w.refresh()   # v10.6: after the slams, so boards fly back from the debris pile first
 		if p and is_instance_valid(p): p.add_trauma(0.07)
 
 func buy_door(p: Player, id: String) -> void:

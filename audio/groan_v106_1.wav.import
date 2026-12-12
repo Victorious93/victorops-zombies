@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://db1qpjar23p8u"
-path="res://.godot/imported/groan_v105_2.wav-06ac59f52794b82ffe6079b9d5aa7081.sample"
+uid="uid://cjcegi4jk6ltm"
+path="res://.godot/imported/groan_v106_1.wav-38fec963fa316d002c5ca7b1b2c3b5fe.sample"
 
 [deps]
 
-source_file="res://audio/groan_v105_2.wav"
-dest_files=["res://.godot/imported/groan_v105_2.wav-06ac59f52794b82ffe6079b9d5aa7081.sample"]
+source_file="res://audio/groan_v106_1.wav"
+dest_files=["res://.godot/imported/groan_v106_1.wav-38fec963fa316d002c5ca7b1b2c3b5fe.sample"]
 
 [params]
 

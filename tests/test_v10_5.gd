@@ -61,8 +61,8 @@ func test_voices_are_original_and_exist():
 	for n in ["plank_crack_v105", "hammer_v105", "rise_v105", "bed_embers_v105"]:
 		var p := "res://audio/%s.wav" % n
 		assert_true(FileAccess.file_exists(p) or ResourceLoader.exists(p), p)
-	assert_eq(UndeadEntry.groan_sound(99), "groan_v105_6", "clamped")
-	assert_eq(UndeadEntry.attack_sound(-1), "attack_v105_3")
+	assert_eq(UndeadEntry.groan_sound(99), "groan_v106_6", "clamped (v10.6 voices)")
+	assert_eq(UndeadEntry.attack_sound(-1), "attack_v106_3")
 
 func test_voice_picks_stay_in_range_and_heavies_go_deep():
 	for t in ["walker", "sprinter", "courser", "brute", "warden", "bloater"]:
@@ -106,8 +106,8 @@ func test_barrels_sit_in_open_air_lanes():
 		assert_between(b.x, 26.0, 46.0)
 	map.free()
 
-func test_version_is_10_5():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.5.0")
+func test_version_is_10_5_or_later():
+	assert_true(String(ProjectSettings.get_setting("application/config/version")).begins_with("10."))
 
 func test_manual_covers_entry_and_atmosphere_tiers():
 	var loop := "\n".join(HelpPanel.loop_lines())

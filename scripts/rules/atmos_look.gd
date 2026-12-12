@@ -8,6 +8,7 @@ const CYAN := Color(0.0, 0.898, 1.0)          ## #00E5FF
 const MAGENTA := Color(1.0, 0.169, 0.839)     ## #FF2BD6
 const EMBER := Color(1.0, 0.45, 0.1)
 const FIRE := Color(1.0, 0.55, 0.2)
+const EMBER_HOT := Color(1.0, 0.85, 0.45)     ## v10.6: ember birth colour (HDR-boosted in the material)
 
 ## Burning barrels on Main Street and in the courtyard (open-air, out of the zombie lanes).
 const BARRELS := [Vector3(27.4, 0, -6.0), Vector3(44.6, 0, -13.2), Vector3(27.4, 0, 28.4), Vector3(44.6, 0, 16.5)]
@@ -29,9 +30,9 @@ static func neon_color(i: int) -> Color: return CYAN if i == 0 else MAGENTA
 ## Per-tier knobs. Unknown presets fall back to Medium.
 static func tier(preset: String) -> Dictionary:
 	match preset:
-		"low": return {"embers": 10, "accent_lights": false, "fire_lights": false, "fog_sheets": false, "neon_energy": 2.6}
-		"high": return {"embers": 36, "accent_lights": true, "fire_lights": true, "fog_sheets": true, "neon_energy": 3.2}
-		_: return {"embers": 20, "accent_lights": true, "fire_lights": true, "fog_sheets": false, "neon_energy": 3.0}
+		"low": return {"embers": 14, "ember_size": 0.075, "accent_lights": false, "fire_lights": false, "fog_sheets": false, "neon_energy": 2.6}
+		"high": return {"embers": 48, "ember_size": 0.095, "accent_lights": true, "fire_lights": true, "fog_sheets": true, "neon_energy": 3.2}
+		_: return {"embers": 28, "ember_size": 0.09, "accent_lights": true, "fire_lights": true, "fog_sheets": false, "neon_energy": 3.0}
 
 ## Extra OmniLights this pass adds on a tier (kept small so Low stays inside its light budget).
 static func light_count(preset: String) -> int:

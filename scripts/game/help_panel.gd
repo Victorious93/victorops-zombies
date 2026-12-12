@@ -25,7 +25,7 @@ static func loop_lines() -> Array:
 	return [
 		"Kill zombies for points: +%d per hit, +%d per kill, +%d for a headshot kill, +%d with the knife." % [Economy.HIT, Economy.KILL, Economy.KILL_CRIT, Economy.KILL_KNIFE],
 		"Spend points on doors, wall weapons and ammo. Rebuild boarded windows between rounds (hold USE).",
-		"The undead claw up out of the ground (watch for churned dirt) or climb the walls, then rip the window boards off one at a time and reach through. Splintered stubs show how many boards are gone; hold USE at the window to nail them back for points.",
+		"The undead claw up out of the ground (watch for churned dirt) or climb the walls, then rip the window boards off one at a time and reach through. Splintered stubs show how many boards are gone and the torn boards pile up on the ground outside. With the last board gone they grab the sill, climb up onto it and drop inside — shoot them while they are perched. Hold USE at the window: each board flies back up off the pile, slams in and flashes cyan; you earn points per board.",
 		"OBJECTIVE: open the Back Alley (%d) and crank the generator. Power switches on the %s and the tonic machines." % [Facility.DOORS.north.cost, OverchargeForge.NAME],
 		"Three districts — Diner Block, Workshop Row, Main Street — joined in two loops, so there is always a way round.",
 		"Every %d rounds a BRUTE arrives: armoured, weak in its glowing head. When a red ring appears, leave it; after the slam it is winded and unarmoured." % ZombieTypes.BRUTE_EVERY,

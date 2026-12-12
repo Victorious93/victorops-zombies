@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://pm5gjpk03eja"
-path="res://.godot/imported/attack_v105_2.wav-56116c460d084dee21be831da9b23340.sample"
+uid="uid://wkqq72g6evnw"
+path="res://.godot/imported/attack_v106_1.wav-9f4ac459d62be949c806a4f30852a264.sample"
 
 [deps]
 
-source_file="res://audio/attack_v105_2.wav"
-dest_files=["res://.godot/imported/attack_v105_2.wav-56116c460d084dee21be831da9b23340.sample"]
+source_file="res://audio/attack_v106_1.wav"
+dest_files=["res://.godot/imported/attack_v106_1.wav-9f4ac459d62be949c806a4f30852a264.sample"]
 
 [params]
 
