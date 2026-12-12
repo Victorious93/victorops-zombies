@@ -26,7 +26,25 @@ compatibility build. Its ideas are ported here as original content.
 | Save log file | `scripts/rules/log_dumper.gd` and the Settings button |
 | CLAUDE.md / AGENTS.md / CI hygiene / `build.sh` | This file, `AGENTS.md`, the "Repo hygiene" CI step, `scripts/build.sh` |
 
-## Verification (last run on the merge of v10.5.0 with these repo files)
+## v10.6 notes
+- Window climb lives in `WindowClimb` (pure, tested): phases grab / haul / perch / drop, path h 0 -> 1 (sill) -> 2 (inside). The perch keeps the crouched body under the 2.3 m window head (a test checks it). `Zombie._climb_cue` plays one-shot cues per phase.
+- `WindowBarricade.debris` holds one fallen board per torn slot; `slam_plank` takes the newest and flies it back. `Game.repair_window` now calls `refresh()` after the slams so the pile is still there for the fly-back.
+- Voices: `groan_v106_*`, `attack_v106_*`, `sill_grab_v106` from `tools/gen_audio_v106.py`; the v10.5 groan/attack files were removed.
+- `--v106shots=<dir>` adds climb, barricade-state and close-barrel captures; the `--v105shots` cameras are kept for before/after pairs.
+
+## v10.6.1 sim finding: Nightcourser pack rounds killed the bot (both main and v10.6)
+- Evidence (bot sim `--sim=10`, instrumented `[inst]` lines in `bot_driver.gd`): main da67a00 reached round 11 in only 2 of 9 runs (deaths: 2 on round 5, 7 on round 10, every death with 6-12 Nightcourser coursers within 1.5 m of the player); v10.6.0 as first pushed reached round 11 in 5 of 11 (all but one death on round 10). So the round-10 deaths were NOT caused by the window climb: landing clumps (most undead dropping inside within 3 s: 3-5) and same-window clumps (3-5 in 6 s) are the same on both trees, and the pack round simply overwhelms a stationary bot (coursers run 6.7 m/s, faster than the 6.3 m/s sprint; 12 alive at once, 1.25 s apart).
+- Fix: an entry gate (`WindowClimb.can_start`, `WindowBarricade.climbers/gate_cd`, `Game.inside_count`): at most 2 climbers per window with 0.8 s between starts; on pack rounds nobody new starts while 5 undead are already inside (chasing or mid-climb); anyone gated waits at the open window clawing at it and is let in after 14 s regardless. Normal rounds are unchanged apart from the one-at-a-time spacing.
+- Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
+- The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
+
+## Verification (last run on v10.6.1, branch feat/v10.6-polish)
+- Unit tests (GUT): 352 pass headless.
+- Scene self-check (`--check`): 168 pass, 0 fail.
+- Bot sim `--sim=10`: 8 of 10 runs reach round 11 (245 kills, 0 downs); 2 die on round 10.
+- Never installed or run on a device.
+
+## Verification (previous: the merge of v10.5.0 with these repo files)
 - Unit tests (GUT): 339 pass headless.
 - Scene self-check (`--check`): 159 pass, 0 fail (3 consecutive runs).
 - `scripts/build.sh`: syntax-checked; its test stages mirror CI. Its own export stage has not been run anywhere (CI runs the equivalent steps inline and uploads the `victor-zombies-apk` artifact).

@@ -13,7 +13,21 @@ var spawn_point: Vector3
 
 var rest: Array = []   ## each plank's nailed-in transform (slam_plank animates back to it)
 var stubs: Array = []  ## v10.5: per plank slot, the two splintered stubs left nailed to the frame once it is torn off
-const SLAM_TIME := 0.16      ## v7.7 repair feel: plank flies from the player's hands into place
+const SLAM_TIME := 0.26      ## v10.6: a board flies up from the ground outside (or the player's hands) into place
+var debris: Array = []        ## v10.6: torn boards lying on the ground outside, oldest first (one per torn slot)
+const MAX_DEBRIS := 6
+var climbers: Array = []      ## v10.6.1 undead currently climbing through this window
+var gate_cd := 0.0            ## v10.6.1 seconds until another climb may start here
+
+func _physics_process(dt: float) -> void:
+	gate_cd = maxf(0.0, gate_cd - dt)
+
+func climbing_count() -> int:
+	climbers = climbers.filter(func(z): return is_instance_valid(z) and z.state == Zombie.State.VAULT)
+	return climbers.size()
+
+func begin_climb(z: Node) -> void:
+	climbers.append(z); gate_cd = WindowClimb.ENTRY_GAP
 const SLAM_FROM := Vector3(0.0, -0.55, -0.9)   ## start offset (local; -Z is inside, toward the player)
 
 func build(p_width: float) -> void:
@@ -39,6 +53,10 @@ func build(p_width: float) -> void:
 			sm.size = Vector3(UndeadEntry.STUB_LEN, 0.13, 0.05); st.mesh = sm; st.material_override = _stub_mat()
 			st.position = Vector3(sx * (width * 0.5 + 0.175 - UndeadEntry.STUB_LEN * 0.5), mi.position.y, mi.position.z)
 			st.rotation.z = mi.rotation.z + randf_range(-0.25, 0.25); st.visible = false
+			# v10.6 jagged pale splinter at the torn end so a ripped slot reads from across the room
+			var tip := MeshInstance3D.new(); var tm := BoxMesh.new(); tm.size = Vector3(0.16, 0.05, 0.04); tip.mesh = tm
+			tip.material_override = _stub_mat(); tip.position = Vector3(-sx * UndeadEntry.STUB_LEN * 0.5, 0.03, 0.0); tip.rotation.z = sx * 0.55
+			st.add_child(tip)
 			add_child(st); pair.append(st)
 		stubs.append(pair)
 	inside_point = to_global(Vector3(0, 0, -1.0))
@@ -48,6 +66,7 @@ func build(p_width: float) -> void:
 
 func refresh() -> void:
 	var n := bar.planks()
+	trim_debris()
 	for i in planks.size():
 		planks[i].visible = i < n
 		if i < stubs.size():
@@ -61,7 +80,8 @@ static func _nail_mat() -> StandardMaterial3D:
 static var _stub: StandardMaterial3D
 static func _stub_mat() -> StandardMaterial3D:
 	if _stub == null:   # paler, freshly split wood so torn slots read against the dark frame
-		_stub = StandardMaterial3D.new(); _stub.albedo_color = Color(0.62, 0.46, 0.3); _stub.roughness = 0.95
+		_stub = StandardMaterial3D.new(); _stub.albedo_color = Color(0.82, 0.64, 0.42); _stub.roughness = 0.95
+		_stub.emission_enabled = true; _stub.emission = Color(0.25, 0.18, 0.1)   # v10.6: still reads in a dark alley
 	return _stub
 
 ## World points of plank i's two nails (for the rebuild glint).
@@ -83,11 +103,47 @@ func slam_plank(i: int) -> Vector3:
 	if i < 0 or i >= planks.size(): return center()
 	var mi: MeshInstance3D = planks[i]; var r: Transform3D = rest[i]
 	mi.visible = true
-	mi.position = r.origin + SLAM_FROM; mi.rotation = Vector3(0.9, randf_range(-0.5, 0.5), r.basis.get_euler().z + randf_range(-0.6, 0.6))
+	var from := Transform3D(Basis.from_euler(Vector3(0.9, randf_range(-0.5, 0.5), r.basis.get_euler().z + randf_range(-0.6, 0.6))), r.origin + SLAM_FROM)
+	var d := take_debris()   # classic rebuild: the torn board flies back up off the ground outside
+	if d != null:
+		from = d.transform; d.queue_free()
+	mi.transform = from
 	var tw := create_tween()
-	tw.tween_property(mi, "transform", r.translated_local(Vector3(0, 0, 0.05)), SLAM_TIME).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_method(func(a: float): mi.transform = _fly(from, r.translated_local(Vector3(0, 0, 0.05)), a), 0.0, 1.0, SLAM_TIME).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw.tween_property(mi, "transform", r, 0.09).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tw.tween_callback(func(): flash_plank(mi))
 	return to_global(r.origin)
+
+## Arc between two transforms (lifts over the sill instead of cutting through the wall).
+static func _fly(a: Transform3D, b: Transform3D, k: float) -> Transform3D:
+	var o := a.origin.lerp(b.origin, k) + Vector3(0, 0.6 * sin(k * PI), 0)
+	return Transform3D(a.basis.slerp(b.basis, k), o)
+
+## v10.6 rebuild read: the freshly nailed board pulses fleet cyan for a moment.
+func flash_plank(mi: MeshInstance3D) -> void:
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(0.0, 0.898, 1.0, 0.55); mi.material_overlay = m
+	var tw := create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.45)
+	tw.tween_callback(func(): if mi.material_overlay == m: mi.material_overlay = null)
+
+## Removes and returns the newest board lying outside (null when none).
+func take_debris() -> MeshInstance3D:
+	while not debris.is_empty():
+		var d = debris.pop_back()
+		if is_instance_valid(d):
+			var tw = d.get_meta("tw", null)
+			if tw is Tween and (tw as Tween).is_valid(): (tw as Tween).kill()
+			return d
+	return null
+
+## Keeps exactly one board on the ground per torn slot (a full refill, e.g. a power-up, clears them).
+func trim_debris() -> void:
+	var keep := clampi(bar.max_planks - bar.planks(), 0, MAX_DEBRIS)
+	debris = debris.filter(func(d): return is_instance_valid(d))
+	while debris.size() > keep:
+		var d = debris.pop_front(); d.queue_free()
 
 ## Zombie rips the top plank: a loose copy is yanked outward, spins, drops and fades.
 func rip_plank() -> void:
@@ -100,6 +156,11 @@ func rip_plank() -> void:
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(loose, "position", out, 0.18).set_ease(Tween.EASE_OUT)
 	tw.tween_property(loose, "rotation", Vector3(randf_range(-1, 1), randf_range(-1.5, 1.5), randf_range(-2, 2)), 0.7)
-	tw.chain().tween_property(loose, "position", Vector3(out.x, 0.05, out.z + 0.6), 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.chain().tween_interval(2.5)
-	tw.chain().tween_callback(loose.queue_free)
+	# v10.6: it lands flat on the ground outside and stays there until the window is rebuilt
+	var rest_rot := Vector3(0.0, randf_range(-0.6, 0.6), randf_range(-0.15, 0.15))
+	var land := Vector3(out.x + randf_range(-0.3, 0.3), 0.04 + 0.05 * debris.size(), out.z + 0.5 + randf_range(0.0, 0.5))
+	tw.chain().tween_property(loose, "position", land, 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.parallel().tween_property(loose, "rotation", rest_rot, 0.45)
+	loose.set_meta("tw", tw)
+	debris.append(loose)
+	if debris.size() > MAX_DEBRIS: (debris.pop_front() as Node).queue_free()

@@ -31,6 +31,7 @@ func _ready() -> void:
 	elif args.has("v103shots"): _v103shots(args["v103shots"])
 	elif args.has("v104shots"): _v104shots(args["v104shots"])
 	elif args.has("v105shots"): _v105shots(args["v105shots"])
+	elif args.has("v106shots"): _v106shots(args["v106shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -185,7 +186,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots"]:
 		if args.has(k): return true
 	return false
 
@@ -461,6 +462,71 @@ func _v105shots(dir: String) -> void:
 		_stand(z, at, Vector3(28, 0, 6))
 	_cap(Vector3(28.5, 2.4, 9.0), Vector3(43.0, 1.4, -5.0), 62.0)
 	await _wait(30); await _snap(dir, "v105_%s_07_neon_street.png" % tag)
+	get_tree().quit()
+
+## --v106shots=<dir>: v10.6-only captures (same free capture cameras as v10.5): the window climb in three
+## beats from inside, the barricade states from the street side (debris pile, board flying back), and a
+## close burning barrel. VOZ_PRESET=high|low.
+func _climb_at(z: Zombie, w: WindowBarricade, k: float) -> void:
+	z.drop_in = false; z.model.position.y = 0.0; z.set_physics_process(true)
+	z.state = Zombie.State.VAULT; z.vault_from = w.outside_point; z.climb_phase = "x"
+	z.t = maxf(0.0, k - 0.02)
+	await _wait(1)
+	z.set_physics_process(false)
+	if z.zpose: z.zpose.reach = z.zpose.reach_target
+
+func _v106shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	for d in Facility.DOORS: game.map.open_door(d); game.facility.open_doors[d] = true; game.facility.open_areas[Facility.DOORS[d].opens] = true
+	game.throw_power(Node3D.new())
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	if pl.vm_overlay: pl.vm_overlay.visible = false
+	game.hud.visible = false
+	if game.touch: game.touch.visible = false
+	game.round = 6
+	pl.global_position = Vector3(0.0, 0.1, 0.0); pl.velocity = Vector3.ZERO
+	var w: WindowBarricade = game.map.windows["w_yard_s"]
+	var inn: Vector3 = (w.inside_point - w.outside_point); inn.y = 0.0; inn = inn.normalized()
+	var side := inn.cross(Vector3.UP).normalized()
+	# 08-10 the climb, seen from inside at an angle: grab the sill, perched on it, dropping in
+	w.bar.repair_all(); w.refresh()
+	for i in w.bar.max_planks:
+		w.rip_plank(); w.bar.damage(w.bar.plank_hp); w.refresh()
+	await _wait(50)
+	var z: Zombie = game.spawn_zombie("w_yard_s", "walker")
+	var beats := [[0.2, "08_climb_grab"], [0.64, "09_climb_perch"], [0.86, "10_climb_drop"]]
+	_cap(w.center() + inn * 3.0 + side * 1.5 + Vector3(0, 0.4, 0), w.center() + Vector3(0, 0.1, 0) - inn * 0.3, 60.0)
+	for b in beats:
+		await _climb_at(z, w, b[0]); await _wait(6)
+		await _snap(dir, "v106_%s_%s.png" % [tag, b[1]])
+	_clear_zombies()
+	# 11-14 barricade states from the street side, looking at the window and the ground below it
+	var outc: Vector3 = w.center() - inn * 3.2 + side * 1.2 + Vector3(0, 0.6, 0)
+	_cap(outc, w.center() - inn * 0.6 + Vector3(0, -0.45, 0), 58.0)
+	w.bar.repair_all(); w.refresh(); await _wait(6)
+	await _snap(dir, "v106_%s_11_boards_full.png" % tag)
+	for i in 3:
+		w.rip_plank(); w.bar.damage(w.bar.plank_hp); w.refresh(); await _wait(12)
+	await _wait(40); await _snap(dir, "v106_%s_12_boards_half_torn.png" % tag)
+	for i in 3:
+		w.rip_plank(); w.bar.damage(w.bar.plank_hp); w.refresh(); await _wait(12)
+	await _wait(40); await _snap(dir, "v106_%s_13_boards_gone_pile.png" % tag)
+	pl.global_position = w.inside_point + inn * 0.4 + side * 1.2; pl.velocity = Vector3.ZERO
+	game.repair_window(pl, w); await _wait(int(WindowBarricade.SLAM_TIME * 60.0 * 0.5))
+	await _snap(dir, "v106_%s_14_board_flying_back.png" % tag)
+	await _wait(int(WindowBarricade.SLAM_TIME * 60.0) + 4)
+	await _snap(dir, "v106_%s_15_board_nailed_flash.png" % tag)
+	pl.global_position = Vector3(0.0, 0.1, 0.0)
+	# 16 close burning barrel
+	var bp: Vector3 = AtmosLook.BARRELS[0]
+	_cap(bp + Vector3(2.2, 1.4, 2.6), bp + Vector3(0, 1.3, 0), 55.0)
+	await _wait(40); await _snap(dir, "v106_%s_16_barrel_close.png" % tag)
 	get_tree().quit()
 
 ## --v8shots=<dir>: menu, the Service Passage door prompt, the between-round countdown and the results screen.

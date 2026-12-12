@@ -39,6 +39,8 @@ var knock := Vector3.ZERO
 var flash_t := 0.0
 var meshes: Array = []
 var eye_light: OmniLight3D
+var gate_wait := 0.0       ## v10.6.1 seconds spent waiting at an open window for its turn to climb
+var climb_phase := ""   ## v10.6 current WindowClimb phase (for one-shot cues)
 var voice := 1           ## which groan this zombie uses (each has its own voice)
 var voice_pitch := 1.0
 var stagger_t := 0.0
@@ -450,6 +452,35 @@ func _limb_gore(part: String) -> void:
 func _collect_meshes(n: Node) -> void:
 	if n is MeshInstance3D: meshes.append(n)
 	for c in n.get_children(): _collect_meshes(c)
+
+## v10.6 one-shot sound / dust / animation cues as the window climb moves through its phases.
+func _climb_cue(ph: String) -> void:
+	if game == null or window == null: return
+	match ph:
+		"grab":
+			_play("Punch" if anims.has("Punch") else "Idle", 0.15, 0.6)
+			game.sfx.play_at("sill_grab_v106", window.center(), -3, randf_range(0.9, 1.1))
+			game.fx.splinters(window.global_position + Vector3(0, WindowClimb.SILL_Y, 0))
+		"haul":
+			_play("Walk" if anims.has("Walk") else "Idle", 0.2, 0.55)
+			game.sfx.play_at("climb_v6", window.center(), -4, randf_range(0.9, 1.1))
+		"perch":
+			_play("Idle" if anims.has("Idle") else "Walk", 0.2)
+			game.sfx.play_at(UndeadEntry.attack_sound(randi()), window.center(), -6, voice_pitch)
+		"land":
+			_play("Run" if (runner and anims.has("Run")) else ("Walk" if anims.has("Walk") else "Idle"), 0.15)
+			game.sfx.play_at("land_thud", global_position, -5, randf_range(0.8, 1.0))
+			game.fx.dirt_burst(global_position)
+
+## v10.6.1: an undead waiting its turn at an open window still claws at anyone standing in reach of it.
+func _window_swipe(dt: float) -> void:
+	swipe_cd -= dt
+	var pl = game.player
+	if pl and swipe_cd <= 0.0 and not pl.is_downed and _flat_dist(pl.global_position) < SWIPE_REACH + 0.6 \
+			and pl.global_position.distance_to(window.inside_point) < SWIPE_REACH:
+		swipe_cd = 1.3
+		pl.take_damage(SWIPE_DAMAGE * dmg_mult, global_position)
+		game.sfx.play_at(UndeadEntry.attack_sound(randi()), window.center(), -2, voice_pitch)
 
 func _play(key: String, blend := 0.2, spd := 1.0) -> void:
 	if ap == null or not anims.has(key): return
@@ -863,8 +894,16 @@ func _physics_process(dt: float) -> void:
 		State.TEAR:
 			_face(window.center()); velocity = Vector3.ZERO
 			if window.bar.is_broken():
-				state = State.VAULT; t = 0.0; vault_from = global_position
-				_play("Run" if anims.has("Run") else "Walk", 0.1)
+				# v10.6.1 entry gate: one at a time per window, and on pack rounds only while the room is not full
+				gate_wait += dt
+				if WindowClimb.can_start(WaveSequence.is_special(game.round), game.inside_count(), window.climbing_count(), window.gate_cd, gate_wait):
+					window.begin_climb(self); gate_wait = 0.0
+					state = State.VAULT; t = 0.0; vault_from = global_position
+					_play("Run" if anims.has("Run") else "Walk", 0.1)
+				else:
+					_play("Punch", 0.2, 0.5)
+					if zpose: zpose.reach_target = 1.0
+					_window_swipe(dt)
 			else:
 				_play("Punch", 0.2, 0.8)
 				if zpose: zpose.reach_target = UndeadEntry.tear_reach(window.bar.planks(), window.bar.max_planks)   # v10.5 arms through the gap
@@ -887,17 +926,26 @@ func _physics_process(dt: float) -> void:
 					game.sfx.play_at("plank_pull_v6", window.center(), -3, randf_range(0.9, 1.1))
 					game.fx.splinters(window.center())
 		State.VAULT:
+			# v10.6 classic climb: grab the sill, haul up onto it, crouch there, tip over and drop inside
 			var t0 := t
-			t += dt / (1.1 if gait == Gait.Tier.WALK else 0.75)
-			if t0 <= 0.0: game.sfx.play_at("climb_v6", window.center(), -4, randf_range(0.9, 1.1))
-			# climb-in: haul up onto the sill (slow), tip over (fast), drop inside
+			t += dt / WindowClimb.duration(gait != Gait.Tier.WALK)
 			var k := clampf(t, 0, 1)
-			var horiz := smoothstep(0.35, 1.0, k)
-			var p := vault_from.lerp(window.inside_point, horiz)
-			p.y += (smoothstep(0.0, 0.4, k) - smoothstep(0.6, 1.0, k)) * 1.0
-			model.rotation.x = -0.5 * sin(k * PI) if k < 0.5 else 0.6 * sin(k * PI)
+			if t0 <= 0.0: climb_phase = ""
+			var ph := WindowClimb.phase(k)
+			if ph != climb_phase:
+				climb_phase = ph; _climb_cue(ph)
+			var ps := WindowClimb.pose(k)
+			var ins: Vector3 = window.inside_point
+			var sill := Vector3(window.global_position.x, (vault_from.y + ins.y) * 0.5, window.global_position.z)
+			var h: float = ps.h
+			var p := vault_from.lerp(sill, h) if h <= 1.0 else sill.lerp(ins, h - 1.0)
+			p.y += float(ps.y)
 			global_position = p
+			model.rotation.x = lean + float(ps.pitch)
+			if zpose: zpose.reach_target = ps.reach; zpose.lift = ps.lift
 			if t >= 1.0:
+				model.rotation.x = lean; global_position = ins
+				_climb_cue("land")
 				state = State.CHASE; repath = 0.0; watch.reset()
 		State.CHASE:
 			var pl = game.player

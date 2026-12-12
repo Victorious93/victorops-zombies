@@ -38,6 +38,7 @@ func _ready() -> void:
 	await _t_forge_and_pickups()
 	await _t_v10_2_look()
 	await _t_v10_5_entry_atmos()
+	await _t_v10_6_climb()
 	await _t_choices()
 	await _t_elite()
 	await _t_damage_and_pause()
@@ -450,6 +451,57 @@ func _t_v10_5_entry_atmos() -> void:
 		z.queue_free(); game.zombies.erase(z)
 	else:
 		ok(false, "could spawn a ground riser")
+	await frames(2)
+
+# ---------------------------------------------------------------- v10.6: classic window climb + debris
+func _t_v10_6_climb() -> void:
+	var w: WindowBarricade = game.map.windows["w_yard_n"]
+	w.bar.repair_all(); w.refresh()
+	for i in 3:
+		w.rip_plank(); w.bar.damage(w.bar.plank_hp); w.refresh()
+	ok(w.debris.size() == 3, "torn boards lie outside the window", "%d" % w.debris.size())
+	w.bar.damage(w.bar.max_hp()); w.refresh()
+	var z: Zombie = game.spawn_zombie("w_yard_n", "walker")
+	z.drop_in = false; z.model.position.y = 0.0; z.model.rotation.x = 0.0
+	z.global_position = w.outside_point; z.state = Zombie.State.TEAR; z.t = 0.1
+	var peak := 0.0; var phases := {}; var n := 0
+	while n < 260 and z.state != Zombie.State.CHASE and is_instance_valid(z):
+		await frames(1); n += 1
+		if z.state == Zombie.State.VAULT:
+			peak = maxf(peak, z.global_position.y - w.inside_point.y); phases[z.climb_phase] = true
+	ok(peak >= WindowClimb.SILL_Y - 0.05, "the climber gets up onto the sill", "peak %.2f m" % peak)
+	ok(phases.has("grab") and phases.has("haul") and phases.has("perch") and phases.has("drop"), "grab, haul, perch and drop all play", str(phases.keys()))
+	ok(is_instance_valid(z) and z.state == Zombie.State.CHASE and z.global_position.distance_to(w.inside_point) < 1.5, "the climber lands inside and gives chase", "%d frames" % n)
+	if is_instance_valid(z): z.queue_free(); game.zombies.erase(z)
+	game.repair_window(pl, w); await frames(30)
+	ok(w.debris.size() < w.bar.max_planks - w.bar.planks() + 1, "rebuilt boards come off the pile", "%d left" % w.debris.size())
+	w.bar.repair_all(); w.refresh()
+	ok(w.debris.is_empty(), "a full window clears the pile")
+	# v10.6.1 entry gate: a pack round meters coursers in; the room never holds more than the cap (+ the climbers of one window)
+	var gw: WindowBarricade = game.map.windows["w_yard_n"]
+	gw.bar.damage(gw.bar.max_hp()); gw.refresh()
+	var keep_round: int = game.round; game.round = 10; var keep_god: bool = game.god_mode; game.god_mode = true
+	var pack: Array = []
+	for i in 9:
+		var c: Zombie = game.spawn_zombie("w_yard_n", "courser")
+		c.drop_in = false; c.model.position.y = 0.0; c.global_position = gw.outside_point; c.state = Zombie.State.TEAR; c.t = 1.0
+		pack.append(c)
+	var peak_in := 0; var waiting_seen := 0
+	for f in 420:
+		await frames(1)
+		peak_in = maxi(peak_in, game.inside_count())
+		var wt := 0
+		for c in pack: wt += 1 if is_instance_valid(c) and c.state == Zombie.State.TEAR else 0
+		waiting_seen = maxi(waiting_seen, wt)
+	ok(peak_in <= WindowClimb.INSIDE_CAP_PACK + WindowClimb.WINDOW_MAX_CLIMBERS, "pack entry is metered by the gate", "peak %d inside (cap %d)" % [peak_in, WindowClimb.INSIDE_CAP_PACK])
+	ok(peak_in >= 3 and waiting_seen >= 1, "coursers do come in, and some wait their turn", "inside %d, waited %d" % [peak_in, waiting_seen])
+	for c in pack:
+		if is_instance_valid(c): c.queue_free()
+		game.zombies.erase(c)
+	game.round = keep_round; game.god_mode = keep_god
+	gw.bar.repair_all(); gw.refresh()
+	var at: AtmosFx = game.map.atmos
+	ok(at.glow_pools.size() == AtmosLook.BARRELS.size() + AtmosLook.NEON_STRIPS.size(), "barrel and neon ground glow built", "%d" % at.glow_pools.size())
 	await frames(2)
 
 # ---------------------------------------------------------------- v10: the Brute

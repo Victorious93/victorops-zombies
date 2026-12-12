@@ -3,8 +3,8 @@ class_name UndeadEntry
 ## through boarded windows while they tear planks off. Barricade frames keep splintered stubs where a
 ## plank was ripped away, so a half-torn window reads at a glance. Pure rules, no scene access.
 
-const VOICES := 6               ## groan_v105_1..6 (tools/gen_audio_v105.py)
-const ATTACKS := 3              ## attack_v105_1..3
+const VOICES := 6               ## groan_v106_1..6 (tools/gen_audio_v106.py; smoother rebuild of the v10.5 throats)
+const ATTACKS := 3              ## attack_v106_1..3
 const SCAR_LIFE := 9.0          ## seconds the churned-dirt grave scar stays after a rise
 const STUB_LEN := 0.42          ## splintered plank stub length left on each side (about 0.25 m shows inside the opening)
 
@@ -34,10 +34,10 @@ static func voice_for(type: String, roll: int) -> int:
 	return posmod(roll, VOICES) + 1
 
 static func groan_sound(voice: int) -> String:
-	return "groan_v105_%d" % clampi(voice, 1, VOICES)
+	return "groan_v106_%d" % clampi(voice, 1, VOICES)
 
 static func attack_sound(roll: int) -> String:
-	return "attack_v105_%d" % (posmod(roll, ATTACKS) + 1)
+	return "attack_v106_%d" % (posmod(roll, ATTACKS) + 1)
 
 ## Grave scar fade: solid for most of its life, then fades out over the last 30%.
 static func scar_alpha(age: float) -> float:
