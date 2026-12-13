@@ -125,7 +125,7 @@ func _ready() -> void:
 	var c: Array = CourserModel.build() if ztype == "courser" else ModelLib.character(variant, ch)
 	model = c[0]; ap = c[1]
 	if ztype == "courser":
-		cap.radius = 0.28; cap.height = 0.7; shape.position.y = 0.35
+		cap.radius = 0.28; cap.height = ZombieTypes.COURSER_BODY_H; shape.position.y = ZombieTypes.COURSER_BODY_H * 0.5
 		agent.radius = 0.28; agent.height = 0.7
 	var td: Dictionary = ZombieTypes.ALL[ztype]
 	var sc: float = td.scale
@@ -697,7 +697,7 @@ func _exit_tree() -> void:
 	if ragdoll: live_ragdolls = maxi(0, live_ragdolls - 1); ragdoll = null
 
 func head_y() -> float:
-	return HEAD_Y * (model.scale.y if model else 1.0)
+	return ZombieTypes.head_height(ztype, model.scale.y if model else 1.0)   # v10.8 courser fix
 
 func die(player, headshot: bool, force := Vector3.ZERO, dmg := 0) -> void:
 	if zpose: zpose.active = false
