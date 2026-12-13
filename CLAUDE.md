@@ -38,7 +38,17 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
-## Verification (last run on v10.6.1, branch feat/v10.6-polish)
+## v10.7 notes
+- Pack rounds: the v10.6.1 deaths (2 of 10 sims, both round 10) showed 6-7 coursers within 1.1 m with the room over the cap of 5; those were MAX_WAIT releases late in an 80 s pack round. `WindowClimb.INSIDE_HARD_CAP_PACK` (6) now blocks even the MAX_WAIT release on pack rounds. Bot sim after: incomplete because the shared box was overloaded (load average 85-121 from other jobs): 3 of 3 completed runs before the death reached round 11 with 0 downs, 1 run died on round 5 (first pack round), 2 runs hit the 400 s timeout in rounds 9 and 8 (non-pack rounds) and 4 were not run; the 9-of-10 target is not yet shown.
+- Rebuild pulse: `WindowBarricade.FLASH_ALPHA/HOLD/FADE` + `Fx.rebuild_burst`. Kill sparks: `Fx.kill_burst` (counter `kills_burst` for the self-check).
+
+## Verification (last run on v10.7.0, branch feat/v10.7-polish)
+- Unit tests (GUT): 357 pass headless.
+- Scene self-check (`--check`): 169 pass, 0 fail.
+- Bot sim `--sim=10`: incomplete because the shared box was overloaded (load average 85-121 from other jobs): 3 of 3 completed runs before the death reached round 11 with 0 downs, 1 run died on round 5 (first pack round), 2 runs hit the 400 s timeout in rounds 9 and 8 (non-pack rounds) and 4 were not run; the 9-of-10 target is not yet shown.
+- Never installed or run on a device.
+
+## Verification (previous: v10.6.1, branch feat/v10.6-polish)
 - Unit tests (GUT): 352 pass headless.
 - Scene self-check (`--check`): 168 pass, 0 fail.
 - Bot sim `--sim=10`: 8 of 10 runs reach round 11 (245 kills, 0 downs); 2 die on round 10.

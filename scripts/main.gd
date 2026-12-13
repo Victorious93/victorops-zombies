@@ -527,6 +527,17 @@ func _v106shots(dir: String) -> void:
 	var bp: Vector3 = AtmosLook.BARRELS[0]
 	_cap(bp + Vector3(2.2, 1.4, 2.6), bp + Vector3(0, 1.3, 0), 55.0)
 	await _wait(40); await _snap(dir, "v106_%s_16_barrel_close.png" % tag)
+	# 17 (v10.7 tree only) neon kill bursts: a body kill and a headshot side by side on Main Street
+	if game.fx.has_method("kill_burst"):
+		var ka: Array = []
+		for i in 2:
+			var kz: Zombie = game.spawn_zombie("", "walker")
+			var at := Vector3(38.0 + i * 1.6, 0.05, 0.0)
+			_stand(kz, at, at + Vector3(0, 0, 6)); ka.append(at)
+		_cap_frame(ka, Vector3(0.1, 0, 1.0), 50.0, 1.4, 1.5, 1.0)
+		await _wait(6)
+		game.zombies[0].take_damage(99999, false, pl, "body"); game.zombies[1].take_damage(99999, true, pl, "head")
+		await _wait(5); await _snap(dir, "v106_%s_17_kill_bursts.png" % tag)
 	get_tree().quit()
 
 ## --v8shots=<dir>: menu, the Service Passage door prompt, the between-round countdown and the results screen.

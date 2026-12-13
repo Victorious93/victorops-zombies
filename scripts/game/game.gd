@@ -1039,6 +1039,7 @@ func repair_window(p: Player, w: WindowBarricade) -> void:
 				if is_instance_valid(w):
 					fx.splinters(hit); fx.dirt_burst(hit); sfx.play_at("plank_place", hit, -8, randf_range(0.8, 0.95))
 					for np: Vector3 in w.nail_points(i): fx.nail_glint(np, w.inside_normal())
+					fx.rebuild_burst(hit, w.inside_normal())   # v10.7 cyan spark line along the new board
 					sfx.play_at("hammer_v105", hit, -6, randf_range(0.92, 1.08)))
 		w.refresh()   # v10.6: after the slams, so boards fly back from the debris pile first
 		if p and is_instance_valid(p): p.add_trauma(0.07)

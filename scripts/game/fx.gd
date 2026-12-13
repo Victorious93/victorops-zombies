@@ -14,6 +14,7 @@ var game
 var decals: Array = []
 var gibs_alive: Array = []
 var particle_scale := 1.0
+var kills_burst := 0   ## v10.7 count of kill bursts (self-check)
 var _blood_tex: Texture2D
 var _hole_tex: Texture2D
 var _soft_tex: Texture2D
@@ -350,5 +351,15 @@ func grave_scar(at: Vector3) -> MeshInstance3D:
 	return m
 
 ## v10.5 rebuild: a quick hot glint where each nail goes in.
+## v10.7 rebuild read: a short burst of fleet-cyan sparks off a freshly nailed board (cheap one-shot particles).
+func rebuild_burst(at: Vector3, normal: Vector3) -> void:
+	sparks(at, normal + Vector3.UP * 0.4, Color(0.3, 1.0, 1.0), 14, 0.35, 2.6, 0.05)
+
+## v10.7 kill read: original neon "soul spark" burst where an undead drops, magenta on a body kill, cyan on a
+## headshot, so a kill reads at a glance in a crowd. Uses the shared spark pool (capped emitters).
+func kill_burst(at: Vector3, headshot: bool) -> void:
+	sparks(at, Vector3.UP, Color(0.4, 1.0, 1.0) if headshot else Color(1.0, 0.35, 0.9), 16 if headshot else 10, 0.5, 3.2, 0.06)
+	kills_burst += 1
+
 func nail_glint(at: Vector3, normal: Vector3) -> void:
 	sparks(at, normal, Color(1.0, 0.85, 0.55), 5, 0.12, 2.0, 0.025)

@@ -16,6 +16,9 @@ var stubs: Array = []  ## v10.5: per plank slot, the two splintered stubs left n
 const SLAM_TIME := 0.26      ## v10.6: a board flies up from the ground outside (or the player's hands) into place
 var debris: Array = []        ## v10.6: torn boards lying on the ground outside, oldest first (one per torn slot)
 const MAX_DEBRIS := 6
+const FLASH_ALPHA := 0.85     ## v10.7 rebuild pulse strength (was 0.55)
+const FLASH_HOLD := 0.12      ## full-strength hold before the fade
+const FLASH_FADE := 0.7       ## fade time (was 0.45)
 var climbers: Array = []      ## v10.6.1 undead currently climbing through this window
 var gate_cd := 0.0            ## v10.6.1 seconds until another climb may start here
 
@@ -123,9 +126,11 @@ static func _fly(a: Transform3D, b: Transform3D, k: float) -> Transform3D:
 func flash_plank(mi: MeshInstance3D) -> void:
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.albedo_color = Color(0.0, 0.898, 1.0, 0.55); mi.material_overlay = m
+	# v10.7: brighter, longer pulse (HDR cyan so Medium/High glow picks it up; unshaded so Low still reads it)
+	m.albedo_color = Color(0.25, 1.4, 1.8, FLASH_ALPHA); mi.material_overlay = m
 	var tw := create_tween()
-	tw.tween_property(m, "albedo_color:a", 0.0, 0.45)
+	tw.tween_interval(FLASH_HOLD)
+	tw.tween_property(m, "albedo_color:a", 0.0, FLASH_FADE).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_callback(func(): if mi.material_overlay == m: mi.material_overlay = null)
 
 ## Removes and returns the newest board lying outside (null when none).

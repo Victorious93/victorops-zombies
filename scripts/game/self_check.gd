@@ -500,6 +500,13 @@ func _t_v10_6_climb() -> void:
 		game.zombies.erase(c)
 	game.round = keep_round; game.god_mode = keep_god
 	gw.bar.repair_all(); gw.refresh()
+	# v10.7 a kill throws a neon spark burst
+	var kb: int = game.fx.kills_burst
+	var kz: Zombie = game.spawn_zombie("w_yard_n", "walker")
+	await frames(2)
+	kz.take_damage(kz.hp + 10, true, pl, "head")
+	ok(game.fx.kills_burst > kb, "a kill throws a neon spark burst", "%d" % game.fx.kills_burst)
+	await frames(2)
 	var at: AtmosFx = game.map.atmos
 	ok(at.glow_pools.size() == AtmosLook.BARRELS.size() + AtmosLook.NEON_STRIPS.size(), "barrel and neon ground glow built", "%d" % at.glow_pools.size())
 	await frames(2)
