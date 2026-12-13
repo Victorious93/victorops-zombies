@@ -23,6 +23,7 @@ const FLASH_LIGHT := 2.6      ## v10.9: a short cyan light pop on the wall aroun
 const FLASH_RANGE := 2.4
 signal plank_flashed(mi: MeshInstance3D)
 var flash_count := 0           ## v10.9: capture hook (shots wait for this to tick, then grab the peak)
+static var light_pop_on := true     ## v10.10 capture toggle (before/after shots)
 static var capture_hold := 0.0 ## v10.9: captures stretch the full-strength hold so the shot lands on the peak
 var climbers: Array = []      ## v10.6.1 undead currently climbing through this window
 var gate_cd := 0.0            ## v10.6.1 seconds until another climb may start here
@@ -133,7 +134,7 @@ func flash_plank(mi: MeshInstance3D) -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	# v10.7: brighter, longer pulse (HDR cyan so Medium/High glow picks it up; unshaded so Low still reads it)
 	m.albedo_color = Color(0.25, 1.4, 1.8, FLASH_ALPHA); mi.material_overlay = m
-	var lt := OmniLight3D.new(); lt.light_color = Color(0.2, 0.9, 1.0); lt.light_energy = FLASH_LIGHT; lt.omni_range = FLASH_RANGE
+	var lt := OmniLight3D.new(); lt.light_energy = 0.0 if not light_pop_on else FLASH_LIGHT; lt.light_color = Color(0.2, 0.9, 1.0); lt.omni_range = FLASH_RANGE
 	lt.shadow_enabled = false; lt.name = "FlashLight"; mi.add_child(lt); lt.position = Vector3(0, 0, 0.25)
 	flash_count += 1; plank_flashed.emit(mi)
 	var tw := create_tween()
