@@ -38,6 +38,14 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.10 notes
+
+- Power-up pillar: `DropLook` (scripts/rules/drop_look.gd) numbers; `Game._spawn_drop` adds a "DropBeam" additive cylinder, `_update_drops` grows and fades it in. Collect calls `Fx.pickup_burst`.
+- `Fx.pop(at, color, end_scale)` is the generic neon bloom (group "fx_pop"); `kill_pop` uses it. `Fx.clear_transients()` frees pops, spark emitters and gibs; captures call it between shots so effects never carry over.
+- Capture toggles (static, default on, never changed by gameplay): `Fx.kill_flash_on`, `WindowBarricade.light_pop_on`, `DropLook.enabled`.
+- Captures: `--v1010shots=<dir>` (run with `--fixed-fps 30`, VOZ_PRESET=high|low). Outputs /workspace/voz-shots/v10_10/after/<preset>; pair images in compare/.
+- Verification on feat/v10.10-polish: GUT 376/376, --check 170 passed 0 failed. Sims: /workspace/voz-shots/v10_10/inst/status.txt (alternating main/branch via alt.sh, progress watchdog simrun.sh).
+
 ## v10.9 notes
 
 - Sim is game-time based: `bot_driver.gd` advances on the physics dt under `--fixed-fps 60`. `ROUND_STALL` = 600 s of game time per round (exit 3, "[sim] STALL"). `[hb]` heartbeat every 30 game-seconds. Run with a progress watchdog (kill only when the log stops growing), not a fixed timeout. Example: /workspace/voz-shots/v10_9/simrun.sh. Under load, SIGSTOP/SIGCONT a running sim to free the CPU for GUT; game-time results are unaffected.

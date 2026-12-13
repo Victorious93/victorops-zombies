@@ -33,6 +33,7 @@ func _ready() -> void:
 	elif args.has("v105shots"): _v105shots(args["v105shots"])
 	elif args.has("v106shots"): _v106shots(args["v106shots"])
 	elif args.has("v109shots"): _v109shots(args["v109shots"])
+	elif args.has("v1010shots"): _v1010shots(args["v1010shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -187,7 +188,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots"]:
 		if args.has(k): return true
 	return false
 
@@ -600,6 +601,90 @@ func _v109shots(dir: String) -> void:
 	_stand(cz, cat, cat + Vector3(0, 0, 6))
 	_cap(cat + Vector3(0.6, 0.55, 2.4), cat + Vector3(0, 0.35, 0), 45.0)
 	await _wait(10); await _snap(dir, "v109_%s_22_courser_eye_halo.png" % tag)
+	get_tree().quit()
+
+## --v1010shots=<dir>: isolated before/after captures (effect off vs on, same frame, same camera) for the rebuild
+## light pop, the kill flash (body, headshot; every shot starts from a cleared Fx), the power-up pillar and pickup
+## burst, plus a front-facing Nightcourser eye halo. Run with --fixed-fps 30. VOZ_PRESET=high|low.
+func _fx_reset() -> void:
+	game.fx.clear_transients(); _clear_zombies()
+	await _wait(12)
+
+func _v1010shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	WindowBarricade.capture_hold = 1.0
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	game.throw_power(Node3D.new())
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	if pl.vm_overlay: pl.vm_overlay.visible = false
+	game.hud.visible = false
+	if game.touch: game.touch.visible = false
+	game.round = 6
+	var w: WindowBarricade = game.map.windows["w_yard_s"]
+	var inn: Vector3 = (w.inside_point - w.outside_point); inn.y = 0.0; inn = inn.normalized()
+	var side := inn.cross(Vector3.UP).normalized()
+	# 23/24 rebuild light pop: the same nailed-board moment with the wall light off, then on
+	for on in [false, true]:
+		WindowBarricade.light_pop_on = on
+		w.bar.repair_all(); w.refresh()
+		for i in w.bar.max_planks:
+			w.rip_plank(); w.bar.damage(w.bar.plank_hp); w.refresh()
+		await _wait(30)
+		_cap(w.center() + inn * 2.6 - side * 1.4 + Vector3(0, 0.3, 0), w.center(), 58.0)
+		pl.global_position = w.inside_point + inn * 0.4 + side * 1.2; pl.velocity = Vector3.ZERO
+		game.repair_window(pl, w)
+		await _flash_peak(w)
+		await _snap(dir, "v1010_%s_%s_rebuild_light.png" % [tag, "on" if on else "off"])
+	WindowBarricade.light_pop_on = true
+	pl.global_position = Vector3(0.0, 0.1, 0.0)
+	# 25-28 kill flash, one fresh stage per shot: body off/on, headshot off/on
+	for k in [["body", false], ["head", true]]:
+		for on in [false, true]:
+			Fx.kill_flash_on = on
+			await _fx_reset()
+			var at := Vector3(38.0, 0.05, 0.0)
+			var kz: Zombie = game.spawn_zombie("", "walker")
+			_stand(kz, at, at + Vector3(0, 0, 6))
+			_cap_frame([at], Vector3(0.1, 0, 1.0), 45.0, 1.6, 1.4, 1.0)
+			await _wait(6)
+			kz.take_damage(99999, k[1], pl, "head" if k[1] else "body")
+			await _wait(3); await _snap(dir, "v1010_%s_kill_%s_%s.png" % [tag, k[0], "on" if on else "off"])
+	Fx.kill_flash_on = true
+	# 29 courser eye halo, front-facing: the camera sits where the halo node points
+	await _fx_reset()
+	var cat := Vector3(40.0, 0.05, -3.0)
+	var cz: Zombie = game.spawn_zombie("", "courser")
+	_stand(cz, cat, cat + Vector3(0, 0, 6))
+	await _wait(8)
+	var halo: Node3D = cz.model.find_child("EyeHalo", true, false) as Node3D
+	var hp0: Vector3 = halo.global_position if halo != null else cat + Vector3(0, 0.44, 0)
+	var fwd: Vector3 = -cz.model.global_transform.basis.z; fwd.y = 0.0; fwd = fwd.normalized()
+	_cap(hp0 + fwd * 1.7 + Vector3(0, 0.15, 0), hp0 + Vector3(0, -0.08, 0), 45.0)
+	await _wait(10); await _snap(dir, "v1010_%s_courser_front_halo.png" % tag)
+	# 30/31 power-up pillar off/on, and 32 the pickup burst
+	await _fx_reset()
+	for on in [false, true]:
+		DropLook.enabled = on
+		var dat := Vector3(38.0, 0.05, 0.0)
+		game._spawn_drop("onetouch", dat)
+		_cap(dat + Vector3(1.0, 1.7, 8.0), dat + Vector3(0, 2.2, 0), 55.0)
+		await _wait(30); await _snap(dir, "v1010_%s_drop_pillar_%s.png" % [tag, "on" if on else "off"])
+		for d in game.drops:
+			if is_instance_valid(d.node): d.node.queue_free()
+		game.drops.clear()
+		await _wait(4)
+	DropLook.enabled = true
+	await _fx_reset()
+	var bat := Vector3(38.0, 1.0, 0.0)
+	_cap(bat + Vector3(0.8, 0.5, 4.0), bat, 50.0)
+	await _wait(4)
+	game.fx.pickup_burst(bat, Color(0.2, 0.8, 1.0))
+	await _wait(4); await _snap(dir, "v1010_%s_pickup_burst.png" % tag)
 	get_tree().quit()
 
 ## --v8shots=<dir>: menu, the Service Passage door prompt, the between-round countdown and the results screen.

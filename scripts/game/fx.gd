@@ -365,20 +365,41 @@ func kill_burst(at: Vector3, headshot: bool) -> void:
 
 ## v10.9 kill flash: a quick neon bloom that swells and vanishes where the undead falls
 ## (cyan, bigger for a headshot; magenta for a body kill). One additive quad, cheap on every tier.
+static var kill_flash_on := true   ## v10.10 capture toggle (before/after shots)
+
 func kill_pop(at: Vector3, headshot: bool) -> void:
-	var mi := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.6, 0.6); mi.mesh = q
+	if not kill_flash_on: return
+	var c := Color(0.3, 1.5, 1.8, 0.9) if headshot else Color(1.6, 0.35, 1.3, 0.8)
+	pop(at, c, 2.4 if headshot else 1.7)
+	kills_pop += 1
+
+## v10.10 generic neon bloom: an additive billboard that swells from 0.4 to end_scale and fades in about 0.3 s.
+func pop(at: Vector3, color: Color, end_scale: float) -> void:
+	var mi := MeshInstance3D.new(); mi.add_to_group("fx_pop")
+	var q := QuadMesh.new(); q.size = Vector2(0.6, 0.6); mi.mesh = q
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.albedo_texture = _soft_tex; m.no_depth_test = false
-	m.albedo_color = Color(0.3, 1.5, 1.8, 0.9) if headshot else Color(1.6, 0.35, 1.3, 0.8)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.albedo_texture = _soft_tex; m.albedo_color = color
 	mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi); mi.global_position = at; mi.scale = Vector3.ONE * 0.4
-	kills_pop += 1
-	var big := 2.4 if headshot else 1.7
 	var tw := mi.create_tween(); tw.set_parallel(true)
-	tw.tween_property(mi, "scale", Vector3.ONE * big, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(mi, "scale", Vector3.ONE * end_scale, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.28).set_delay(0.06)
 	tw.chain().tween_callback(mi.queue_free)
+
+## v10.10 collecting a power-up: a ring of colour sparks and a bloom where it hung.
+func pickup_burst(at: Vector3, color: Color) -> void:
+	sparks(at, Vector3.UP, Color(maxf(color.r, 0.85), color.g, color.b), DropLook.PICKUP_BURST, 0.6, 3.5, 0.06)
+	pop(at, Color(color.r * 1.4, color.g * 1.4, color.b * 1.4, 0.8), 3.0)
+
+## v10.10 capture helper: frees every live pop, spark emitter and gib so one shot never carries into the next.
+func clear_transients() -> int:
+	var n := 0
+	for c in get_children():
+		if c.is_in_group("fx_pop") or c is CPUParticles3D or c is RigidBody3D:
+			c.queue_free(); n += 1
+	sparks_alive.clear()
+	return n
 
 func nail_glint(at: Vector3, normal: Vector3) -> void:
 	sparks(at, normal, Color(1.0, 0.85, 0.55), 5, 0.12, 2.0, 0.025)
