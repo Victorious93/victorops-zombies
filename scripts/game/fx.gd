@@ -14,6 +14,7 @@ var game
 var decals: Array = []
 var gibs_alive: Array = []
 var particle_scale := 1.0
+var kills_pop := 0     ## v10.9 count of kill flash pops
 var kills_burst := 0   ## v10.7 count of kill bursts (self-check)
 var _blood_tex: Texture2D
 var _hole_tex: Texture2D
@@ -360,6 +361,24 @@ func rebuild_burst(at: Vector3, normal: Vector3) -> void:
 func kill_burst(at: Vector3, headshot: bool) -> void:
 	sparks(at, Vector3.UP, Color(0.4, 1.0, 1.0) if headshot else Color(1.0, 0.35, 0.9), 16 if headshot else 10, 0.5, 3.2, 0.06)
 	kills_burst += 1
+	kill_pop(at, headshot)
+
+## v10.9 kill flash: a quick neon bloom that swells and vanishes where the undead falls
+## (cyan, bigger for a headshot; magenta for a body kill). One additive quad, cheap on every tier.
+func kill_pop(at: Vector3, headshot: bool) -> void:
+	var mi := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.6, 0.6); mi.mesh = q
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.albedo_texture = _soft_tex; m.no_depth_test = false
+	m.albedo_color = Color(0.3, 1.5, 1.8, 0.9) if headshot else Color(1.6, 0.35, 1.3, 0.8)
+	mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi); mi.global_position = at; mi.scale = Vector3.ONE * 0.4
+	kills_pop += 1
+	var big := 2.4 if headshot else 1.7
+	var tw := mi.create_tween(); tw.set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3.ONE * big, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.28).set_delay(0.06)
+	tw.chain().tween_callback(mi.queue_free)
 
 func nail_glint(at: Vector3, normal: Vector3) -> void:
 	sparks(at, normal, Color(1.0, 0.85, 0.55), 5, 0.12, 2.0, 0.025)
