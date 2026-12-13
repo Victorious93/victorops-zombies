@@ -13,6 +13,15 @@ var hits_taken := 0
 var prev_health := 100.0
 var t := 0.0
 var gadget_cd := 0.0
+const ROUND_STALL := 600.0   ## v10.9: a round longer than this in GAME time is a stall (exit 3), independent of box load
+const HEARTBEAT := 30.0      ## v10.9: progress line every 30 s of game time, for the progress-based watchdog
+var round_t := 0.0
+var hb_t := 0.0
+var stalled := false
+
+## v10.9: the sim runs on the fixed physics step (--fixed-fps 60), so rounds cost game time, not wall time.
+static func stalled_round(game_secs: float) -> bool:
+	return game_secs > ROUND_STALL
 ## v10.6.1 per-round instrumentation (prints "[inst]" lines; no effect on play)
 var inst := {}
 var was_downed := false
@@ -48,13 +57,20 @@ func _ready() -> void:
 func _physics_process(dt: float) -> void:
 	var p := game.player
 	t += dt
+	round_t += dt; hb_t += dt
+	if hb_t >= HEARTBEAT:
+		hb_t = 0.0
+		print("[hb] r%d game %.0fs wall %.0fs" % [game.round, t, (Time.get_ticks_msec() - started_ms) / 1000.0])
 	if p.health < prev_health - 1.0: hits_taken += 1; inst_round_hits += 1
 	prev_health = p.health
 	_instrument(p, dt)
 	if game.round != last_round:
 		if last_round > 0: _inst_flush(last_round)
 		if last_round > 0: print("[sim] round %d done in %.1fs · downs %d · kills %d" % [last_round, game.round_times.get(last_round, -1.0), game.downs, game.kills])
-		_shop(); last_round = game.round
+		_shop(); last_round = game.round; round_t = 0.0
+	if stalled_round(round_t):
+		stalled = true; print("[sim] STALL: round %d passed %.0f s of game time" % [game.round, ROUND_STALL])
+		_finish(); return
 	if game.over or game.round > max_rounds or t > 60.0 * 40:
 		_finish(); return
 	var bi: Dictionary = p.bot_input
@@ -243,4 +259,4 @@ func _finish() -> void:
 	for l in lines: print(l)
 	var f := FileAccess.open("user://sim_report.txt", FileAccess.WRITE)
 	if f: f.store_string("\n".join(lines))
-	get_tree().quit(0 if game.round_times.size() >= max_rounds else 2)
+	get_tree().quit(3 if stalled else (0 if game.round_times.size() >= max_rounds else 2))

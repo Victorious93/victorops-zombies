@@ -38,6 +38,14 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.9 notes
+
+- Sim is game-time based: `bot_driver.gd` advances on the physics dt under `--fixed-fps 60`. `ROUND_STALL` = 600 s of game time per round (exit 3, "[sim] STALL"). `[hb]` heartbeat every 30 game-seconds. Run with a progress watchdog (kill only when the log stops growing), not a fixed timeout. Example: /workspace/voz-shots/v10_9/simrun.sh. Under load, SIGSTOP/SIGCONT a running sim to free the CPU for GUT; game-time results are unaffected.
+- Rebuild flash: `flash_plank` adds an OmniLight pop (`FLASH_LIGHT` 2.6, range 2.4) that fades with the overlay. It increments `flash_count` and emits `plank_flashed`. Captures set `WindowBarricade.capture_hold` and wait on `flash_count` (main.gd `_flash_peak`). Gameplay keeps hold 0.
+- Kill flash: `Fx.kill_pop`, an additive billboard bloom, called from `kill_burst`.
+- Captures: `--v109shots=<dir>`, run with `--fixed-fps 30` so tweens advance per frame.
+- Verification on feat/v10.9-polish: GUT 368/368, --check 170 passed 0 failed. Sim: see the PR body; the box load average was 95-170.
+
 ## v10.8 notes
 
 - Nightcourser head height: `ZombieTypes.COURSER_HEAD_Y` = 0.32 m, inside its 0.7 m capsule (`COURSER_BODY_H`). Before this, `head_y()` returned 1.45 x scale_y (1.04 m) for coursers, so the bot's aimed shots and player headshots went over them. This was the likely cause of round-5 deaths with only 3 coursers nearby. Hit zones: courser head above 0.22 m, body below.

@@ -32,6 +32,7 @@ func _ready() -> void:
 	elif args.has("v104shots"): _v104shots(args["v104shots"])
 	elif args.has("v105shots"): _v105shots(args["v105shots"])
 	elif args.has("v106shots"): _v106shots(args["v106shots"])
+	elif args.has("v109shots"): _v109shots(args["v109shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -186,7 +187,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots"]:
 		if args.has(k): return true
 	return false
 
@@ -301,6 +302,7 @@ func _v104shots(dir: String) -> void:
 	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
 	var pl := game.player
 	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	WindowBarricade.capture_hold = 1.0
 	await _wait(24)
 	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
 	for d in Facility.DOORS: game.map.open_door(d); game.facility.open_doors[d] = true; game.facility.open_areas[Facility.DOORS[d].opens] = true
@@ -520,7 +522,7 @@ func _v106shots(dir: String) -> void:
 	pl.global_position = w.inside_point + inn * 0.4 + side * 1.2; pl.velocity = Vector3.ZERO
 	game.repair_window(pl, w); await _wait(int(WindowBarricade.SLAM_TIME * 60.0 * 0.5))
 	await _snap(dir, "v106_%s_14_board_flying_back.png" % tag)
-	await _wait(int(WindowBarricade.SLAM_TIME * 60.0) + 4)
+	await _flash_peak(w)
 	await _snap(dir, "v106_%s_15_board_nailed_flash.png" % tag)
 	pl.global_position = Vector3(0.0, 0.1, 0.0)
 	# 16 close burning barrel
@@ -538,6 +540,66 @@ func _v106shots(dir: String) -> void:
 		await _wait(6)
 		game.zombies[0].take_damage(99999, false, pl, "body"); game.zombies[1].take_damage(99999, true, pl, "head")
 		await _wait(5); await _snap(dir, "v106_%s_17_kill_bursts.png" % tag)
+	get_tree().quit()
+
+## v10.9 capture hook: wait until the barricade reports a nailed-board flash (frame-counted, not wall-clock),
+## then return on the pulse's full-strength hold.
+func _flash_peak(w: WindowBarricade) -> void:
+	var n0 := w.flash_count
+	for i in 300:
+		if w.flash_count > n0: break
+		await get_tree().process_frame
+	await _wait(2)
+
+## --v109shots=<dir>: rebuild flash at its peak (inside + street), kill sparks body vs headshot, and the
+## Nightcourser eye halo. Run with --fixed-fps 30 so tweens/particles advance per frame, not per wall second.
+func _v109shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	WindowBarricade.capture_hold = 1.0
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	game.throw_power(Node3D.new())
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	if pl.vm_overlay: pl.vm_overlay.visible = false
+	game.hud.visible = false
+	if game.touch: game.touch.visible = false
+	game.round = 6
+	var w: WindowBarricade = game.map.windows["w_yard_s"]
+	var inn: Vector3 = (w.inside_point - w.outside_point); inn.y = 0.0; inn = inn.normalized()
+	var side := inn.cross(Vector3.UP).normalized()
+	# 18-19 rebuild flash at its peak: from inside the room, then from the street
+	for view in [["18_rebuild_flash_inside", w.center() + inn * 2.6 - side * 1.4 + Vector3(0, 0.3, 0), w.center()], ["19_rebuild_flash_street", w.center() - inn * 3.2 + side * 1.2 + Vector3(0, 0.6, 0), w.center() - inn * 0.6 + Vector3(0, -0.2, 0)]]:
+		w.bar.repair_all(); w.refresh()
+		for i in w.bar.max_planks:
+			w.rip_plank(); w.bar.damage(w.bar.plank_hp); w.refresh()
+		await _wait(30)
+		_cap(view[1], view[2], 58.0)
+		pl.global_position = w.inside_point + inn * 0.4 + side * 1.2; pl.velocity = Vector3.ZERO
+		game.repair_window(pl, w)
+		await _flash_peak(w)
+		await _snap(dir, "v109_%s_%s.png" % [tag, view[0]])
+	pl.global_position = Vector3(0.0, 0.1, 0.0)
+	# 20-21 kill sparks + kill flash: a body kill, then a headshot, on Main Street
+	for k in [["20_kill_body", false], ["21_kill_headshot", true]]:
+		_clear_zombies()
+		var at := Vector3(38.0, 0.05, 0.0)
+		var kz: Zombie = game.spawn_zombie("", "walker")
+		_stand(kz, at, at + Vector3(0, 0, 6))
+		_cap_frame([at], Vector3(0.1, 0, 1.0), 45.0, 1.6, 1.4, 1.0)
+		await _wait(6)
+		kz.take_damage(99999, k[1], pl, "head" if k[1] else "body")
+		await _wait(3); await _snap(dir, "v109_%s_%s.png" % [tag, k[0]])
+	# 22 Nightcourser eye halo, low and close in a dark corner of Main Street
+	_clear_zombies()
+	var cat := Vector3(40.0, 0.05, -3.0)
+	var cz: Zombie = game.spawn_zombie("", "courser")
+	_stand(cz, cat, cat + Vector3(0, 0, 6))
+	_cap(cat + Vector3(0.6, 0.55, 2.4), cat + Vector3(0, 0.35, 0), 45.0)
+	await _wait(10); await _snap(dir, "v109_%s_22_courser_eye_halo.png" % tag)
 	get_tree().quit()
 
 ## --v8shots=<dir>: menu, the Service Passage door prompt, the between-round countdown and the results screen.
