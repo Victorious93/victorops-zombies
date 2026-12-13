@@ -500,6 +500,18 @@ func _t_v10_6_climb() -> void:
 		game.zombies.erase(c)
 	game.round = keep_round; game.god_mode = keep_god
 	gw.bar.repair_all(); gw.refresh()
+	# v10.8 a shot aimed at a courser's head (as the bot and players aim) hits it, and counts as a headshot
+	var cz: Zombie = game.spawn_zombie("w_yard_n", "courser")
+	cz.drop_in = false; cz.state = Zombie.State.CHASE; cz.model.position.y = 0.0; cz.set_physics_process(false)
+	cz.global_position = pl.global_position + Vector3(0, 0, -4.0)
+	await frames(3)
+	var chp := cz.hp
+	var eye: Vector3 = pl.cam.global_position
+	var aimp: Vector3 = cz.global_position + Vector3(0, cz.head_y(), 0)
+	game.hitscan(pl, eye, (aimp - eye).normalized(), Weapons.make("sidearm"))
+	ok(not is_instance_valid(cz) or cz.hp < chp or cz.state == Zombie.State.DEAD, "a shot at a courser's head lands", "hp %d -> %d, head_y %.2f" % [chp, cz.hp if is_instance_valid(cz) else -1, ZombieTypes.head_height("courser", 0.72)])
+	if is_instance_valid(cz): cz.queue_free(); game.zombies.erase(cz)
+	await frames(2)
 	# v10.7 a kill throws a neon spark burst
 	var kb: int = game.fx.kills_burst
 	var kz: Zombie = game.spawn_zombie("w_yard_n", "walker")

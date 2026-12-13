@@ -38,6 +38,13 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.8 notes
+
+- Nightcourser head height: `ZombieTypes.COURSER_HEAD_Y` = 0.32 m, inside its 0.7 m capsule (`COURSER_BODY_H`). Before this, `head_y()` returned 1.45 x scale_y (1.04 m) for coursers, so the bot's aimed shots and player headshots went over them. This was the likely cause of round-5 deaths with only 3 coursers nearby. Hit zones: courser head above 0.22 m, body below.
+- `CourserModel` adds an additive billboard "EyeHalo" (magenta) for readability.
+- Self-check: "a shot at a courser's head lands". GUT tests: tests/test_v10_8.gd.
+- Verification on feat/v10.8-polish: GUT 363/363, --check 170 passed 0 failed. Bot sim batch NOT run: the shared box load average stayed 39-55 (other agents), so runs would only time out. Run `--sim=10` x10 on main and on the branch when the load is under ~10.
+
 ## v10.7 notes
 - Pack rounds: the v10.6.1 deaths (2 of 10 sims, both round 10) showed 6-7 coursers within 1.1 m with the room over the cap of 5; those were MAX_WAIT releases late in an 80 s pack round. `WindowClimb.INSIDE_HARD_CAP_PACK` (6) now blocks even the MAX_WAIT release on pack rounds. Bot sim after: incomplete because the shared box was overloaded (load average 85-121 from other jobs): 3 of 3 completed runs before the death reached round 11 with 0 downs, 1 run died on round 5 (first pack round), 2 runs hit the 400 s timeout in rounds 9 and 8 (non-pack rounds) and 4 were not run; the 9-of-10 target is not yet shown.
 - Rebuild pulse: `WindowBarricade.FLASH_ALPHA/HOLD/FADE` + `Fx.rebuild_burst`. Kill sparks: `Fx.kill_burst` (counter `kills_burst` for the self-check).

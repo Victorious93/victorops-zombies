@@ -57,6 +57,23 @@ static func pick(round: int, roll: float) -> String:
 	if roll < b + sprinter_chance(round): return "sprinter"
 	return "walker"
 
+## v10.8: the Nightcourser is a low four-legged runner. Its collision capsule is COURSER_BODY_H tall and its
+## head sits low and forward, so aiming and headshots use COURSER_HEAD_Y, not the standing undead's
+## 1.45 m x scale (1.04 m for a courser: above the whole capsule, so aimed shots sailed over its back).
+const COURSER_BODY_H := 0.7
+const COURSER_HEAD_Y := 0.32
+const STANDING_HEAD_Y := 1.45
+
+static func head_height(type: String, scale_y: float) -> float:
+	return COURSER_HEAD_Y if type == "courser" else STANDING_HEAD_Y * scale_y
+
+## Which body part a hit at height [rel] above the feet lands on (crawlers handled by the caller).
+static func hit_part(type: String, rel: float, head_y: float, leg_y: float) -> String:
+	if type == "courser": return "head" if rel > COURSER_HEAD_Y - 0.1 else "body"
+	if rel > head_y: return "head"
+	if rel < leg_y: return "legs"
+	return "body"
+
 static func health(type: String, base_hp: int) -> int:
 	return maxi(1, int(round(base_hp * float(ALL[type].hp))))
 

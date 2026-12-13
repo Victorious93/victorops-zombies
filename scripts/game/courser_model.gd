@@ -18,6 +18,15 @@ static func _mats() -> void:
 	_claw_mat = _body_mat.duplicate()
 	_claw_mat.albedo_color = Color(0.18, 0.16, 0.14)
 
+static var _halo: StandardMaterial3D
+static func _halo_mat() -> StandardMaterial3D:
+	if _halo == null:
+		_halo = StandardMaterial3D.new(); _halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _halo.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_halo.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; _halo.albedo_color = Color(1.0, 0.17, 0.84, 0.55)
+		_halo.albedo_texture = AtmosFx.soft_tex(); _halo.no_depth_test = false
+	return _halo
+
 ## Returns [root, AnimationPlayer] in the same shape as ModelLib.character.
 static func build() -> Array:
 	_mats()
@@ -43,6 +52,12 @@ static func build() -> Array:
 		e.position = Vector3(sx * 0.08, 0.44, -0.52)
 		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(e)
+	# v10.8 pack telegraph: a soft neon-magenta glow round the eyes so a pack reads as pairs of eyes in the
+	# dark from across the street (one unshaded billboard per courser; no light, cheap on every tier)
+	var halo := MeshInstance3D.new(); var hq := QuadMesh.new(); hq.size = Vector2(0.42, 0.24); halo.mesh = hq
+	halo.material_override = _halo_mat(); halo.position = Vector3(0, 0.44, -0.56)
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; halo.name = "EyeHalo"
+	root.add_child(halo)
 	var legs: Array = []
 	for i in 4:
 		var side := -1.0 if i < 2 else 1.0

@@ -432,9 +432,7 @@ func spawn_zombie(win_id := "", ztype := "walker") -> Zombie:
 func _part_of(z: Zombie, y: float) -> String:
 	var rel := y - z.global_position.y
 	if z.crawler: return "head" if rel > 0.55 else "body"
-	if rel > z.head_y(): return "head"
-	if rel < Zombie.LEG_Y: return "legs"
-	return "body"
+	return ZombieTypes.hit_part(z.ztype, rel, z.head_y(), Zombie.LEG_Y)   # v10.8: coursers have a low head
 
 func _pay(p: Player, at: Vector3, before: int) -> void:
 	var gain := p.economy.points - before
