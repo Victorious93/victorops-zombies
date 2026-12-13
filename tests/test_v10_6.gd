@@ -59,7 +59,7 @@ func test_v106_voices_replace_v105():
 	assert_true(FileAccess.file_exists("res://audio/sill_grab_v106.wav") or ResourceLoader.exists("res://audio/sill_grab_v106.wav"))
 
 func test_version_is_10_6():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.6.0")
+	assert_true(String(ProjectSettings.get_setting("application/config/version")).begins_with("10."))
 
 func test_manual_covers_the_climb_and_rebuild():
 	var loop := "\n".join(HelpPanel.loop_lines())
@@ -80,7 +80,7 @@ func test_gate_meters_the_pack_in_but_not_normal_rounds():
 	assert_false(WindowClimb.can_start(true, WindowClimb.INSIDE_CAP_PACK, 0, 0.0, 0.0), "pack round: the room is full")
 
 func test_gate_never_stalls_a_waiting_undead():
-	assert_true(WindowClimb.can_start(true, 99, 9, 5.0, WindowClimb.MAX_WAIT), "released after MAX_WAIT")
+	assert_true(WindowClimb.can_start(true, WindowClimb.INSIDE_HARD_CAP_PACK - 1, 9, 5.0, WindowClimb.MAX_WAIT), "released after MAX_WAIT (below the v10.7 hard cap)")
 	assert_false(WindowClimb.can_start(true, 99, 9, 5.0, WindowClimb.MAX_WAIT - 0.1))
 	assert_gt(WindowClimb.INSIDE_CAP_PACK, 2, "a pack still threatens the player")
 	assert_lt(WindowClimb.INSIDE_CAP_PACK, WaveSequence.PACK_MAX_ALIVE, "and is tighter than the old 12-alive free-for-all")

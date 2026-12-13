@@ -53,9 +53,12 @@ static func top(p: Dictionary) -> float:
 const ENTRY_GAP := 0.8          ## s between two climbs starting at one window
 const WINDOW_MAX_CLIMBERS := 2  ## at most this many on one sill/wall at a time
 const INSIDE_CAP_PACK := 5      ## pack rounds: undead inside (chasing or mid-climb) before the gate holds
-const MAX_WAIT := 14.0          ## a gated undead is let in after this long anyway (no stalls)
+const MAX_WAIT := 14.0          ## a gated undead is let in after this long anyway (no stalls)...
+const INSIDE_HARD_CAP_PACK := 6 ## ...v10.7: but never past this many inside on a pack round (the v10.6.1 sim deaths
+                                ## were MAX_WAIT releases stacking 7+ coursers on the player late in round 10)
 
 static func can_start(pack_round: bool, inside: int, climbers_here: int, gate_cd: float, waited: float) -> bool:
+	if pack_round and inside >= INSIDE_HARD_CAP_PACK: return false
 	if waited >= MAX_WAIT: return true
 	if climbers_here >= WINDOW_MAX_CLIMBERS or gate_cd > 0.0: return false
 	if pack_round and inside >= INSIDE_CAP_PACK: return false

@@ -712,6 +712,7 @@ func die(player, headshot: bool, force := Vector3.ZERO, dmg := 0) -> void:
 		game.fx.sparks(global_position + Vector3.UP, Vector3.UP, AltAmmo.COLORS[AltAmmo.FREEZE], 18, 0.6, 5.0)
 		game.sfx.play_at("shatter_v7", global_position + Vector3.UP, -2)
 	velocity = Vector3.ZERO
+	if game and game.fx: game.fx.kill_burst(global_position + Vector3.UP * (head_y() if headshot else 1.1), headshot)   # v10.7
 	if ztype == "bloater":
 		_burst()
 		queue_free()
