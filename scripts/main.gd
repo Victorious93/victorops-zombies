@@ -38,6 +38,7 @@ func _ready() -> void:
 	elif args.has("v1012shots"): _v1012shots(args["v1012shots"])
 	elif args.has("v1013shots"): _v1013shots(args["v1013shots"])
 	elif args.has("v1014shots"): _v1014shots(args["v1014shots"])
+	elif args.has("v1015shots"): _v1015shots(args["v1015shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -192,7 +193,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots"]:
 		if args.has(k): return true
 	return false
 
@@ -866,6 +867,60 @@ func _v1014shots(dir: String) -> void:
 	for i in 90:
 		if i == 45: pl.economy.points = 5000
 		if i % 8 == 0 and a.rounds > 0: a.rounds -= 1
+		await _wait(1)
+		await _snap(dir.path_join("clip"), "f_%03d.png" % i)
+		await _wait(1)
+	get_tree().quit()
+
+## --v1015shots=<dir>: the whole HUD at once (full perks, timer chips, wall-gun prompt with the info line) - run it
+## with VOZ_TOUCH=1 for the touch layout - plus world points popups old vs new and a clip (clip/f_###.png) of popups
+## of every tier. Run with --fixed-fps 30. VOZ_PRESET=high|low.
+func _v1015shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir.path_join("clip"))
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	game.throw_power(Node3D.new())
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	if OS.get_environment("VOZ_TOUCH") != "": tag += "_touch"
+	game.round = 6
+	for pk in Perks.ALL: pl.perks[pk] = true
+	game.power.activate("doublepay"); game.power.activate("onetouch"); game.power.timers["onetouch"] = 2.4; game.power.timers["doublepay"] = 21.0
+	await _wait(6); await _snap(dir, "v1015_%s_hud_idle.png" % tag)
+	var frames: Array = game.map.find_children("*WallFrame*", "MeshInstance3D", true, false)
+	var f0: MeshInstance3D = frames[0]
+	var zface := (f0.mesh as BoxMesh).size.z <= 0.021
+	var n := Vector3(0, 0, 1) if zface else Vector3(1, 0, 0)
+	var c := f0.global_position
+	if n.dot(-c) < 0.0: n = -n
+	var feet := Vector3(c.x, 0.1, c.z) + n * 1.2
+	pl.global_position = feet; pl.velocity = Vector3.ZERO
+	var look := Vector3(c.x, 1.2, c.z)
+	pl.yaw = atan2(-(look.x - feet.x), -(look.z - feet.z)); pl.pitch = 0.0
+	pl.economy.points = 0
+	await _wait(12); await _snap(dir, "v1015_%s_prompt_broke.png" % tag)
+	pl.economy.points = 5000
+	await _wait(12); await _snap(dir, "v1015_%s_prompt_rich.png" % tag)
+	if tag.ends_with("_touch") or OS.get_environment("VOZ_TOUCH") != "":
+		get_tree().quit(); return
+	# world points popups: old yellow vs tiered, three gains side by side
+	game.hud.visible = false
+	var base := feet + Vector3(0, 1.3, 0) - n * 0.2
+	_cap(base + n * 3.2 + Vector3(0, 0.1, 0), base, 50.0)
+	var lat := Vector3.UP.cross(n).normalized()
+	for on in [false, true]:
+		PopupLook.enabled = on
+		for k in 3:
+			game.fx.points_popup(base + lat * (k - 1) * 0.9, [10, 60, 130][k])
+		await _wait(10); await _snap(dir, "v1015_%s_popups_%s.png" % [tag, "new" if on else "old"])
+		await _wait(40)
+	PopupLook.enabled = true
+	# clip: 90 frames (15 fps), a popup of a rotating tier every 10 frames
+	for i in 90:
+		if i % 10 == 0: game.fx.points_popup(base + lat * ((i / 10) % 3 - 1) * 0.9, [10, 60, 130][(i / 10) % 3])
 		await _wait(1)
 		await _snap(dir.path_join("clip"), "f_%03d.png" % i)
 		await _wait(1)

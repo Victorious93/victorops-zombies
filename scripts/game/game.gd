@@ -436,7 +436,7 @@ func _part_of(z: Zombie, y: float) -> String:
 
 func _pay(p: Player, at: Vector3, before: int) -> void:
 	var gain := p.economy.points - before
-	if gain > 0: fx.popup(at, "+%d" % gain); stats.points_earned += gain; hud.points_pop(gain)
+	if gain > 0: fx.points_popup(at, gain); stats.points_earned += gain; hud.points_pop(gain)
 
 ## Can a zombie at `from` reach a player at `to` with a swing? Walls and closed doors (world layer)
 ## stop melee; furniture boxes do not (a zombie leans over a table).

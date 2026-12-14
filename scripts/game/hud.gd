@@ -40,6 +40,7 @@ func points_pop(n: int) -> void:
 static func pop_rise(age: float) -> float: return -60.0 * ease(clampf(age / POP_LIFE, 0.0, 1.0), 0.5)
 static func pop_alpha(age: float) -> float: return clampf((POP_LIFE - age) / 0.35, 0.0, 1.0)
 static func pop_color(n: int) -> Color:
+	if PopupLook.enabled: return PopupLook.color(n)
 	if n >= 100: return Color(1.0, 0.78, 0.2)
 	if n >= 50: return Color(1.0, 0.95, 0.5)
 	return Color(1.0, 1.0, 0.9)
@@ -136,7 +137,7 @@ func _ready() -> void:
 	weapon_lbl = _lbl(22, Color(0.85, 0.85, 0.85), HORIZONTAL_ALIGNMENT_RIGHT); _place(weapon_lbl, Control.PRESET_BOTTOM_RIGHT, Vector2(-40, -110))
 	prompt_plate = Control.new(); prompt_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); prompt_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prompt_plate.draw.connect(_draw_prompt_plate); add_child(prompt_plate)
-	prompt_lbl = _lbl(28, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER); _place(prompt_lbl, Control.PRESET_CENTER, Vector2(0, 120), Vector2(900, 50))
+	prompt_lbl = _lbl(28, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER); _place(prompt_lbl, Control.PRESET_CENTER, Vector2(0, PromptLook.PROMPT_Y), Vector2(900, 50))
 	banner_lbl = _lbl(64, Color(0.85, 0.08, 0.05), HORIZONTAL_ALIGNMENT_CENTER); _place(banner_lbl, Control.PRESET_CENTER, Vector2(0, -150), Vector2(1000, 90))
 	bark_lbl = _lbl(30, Color(1, 0.85, 0.3), HORIZONTAL_ALIGNMENT_CENTER); _place(bark_lbl, Control.PRESET_CENTER, Vector2(0, -60), Vector2(900, 50))
 	info_lbl = _lbl(24, Color(0.7, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER); _place(info_lbl, Control.PRESET_CENTER, Vector2(0, 170), Vector2(900, 40))
