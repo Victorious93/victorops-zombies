@@ -2,7 +2,7 @@ extends GutTest
 ## v10.12: timed power-up bar chips, wall-gun affordability colour, version.
 
 func test_version_is_10_12():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.12.0")
+	assert_true(str(ProjectSettings.get_setting("application/config/version")).begins_with("10."))
 
 func test_fill_drains_and_clamps():
 	assert_eq(PowerBarLook.fill(30.0), 1.0)

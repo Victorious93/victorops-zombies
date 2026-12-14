@@ -56,6 +56,7 @@ var pause_panel: Control
 var touch_layout := false
 var grenade_lbl: Label
 var pu_lbl: Label
+var perk_chips: Control         ## v10.13 coloured perk chips (replaces the grey text list)
 var pu_bars: Control          ## v10.12 neon timer chips for timed power-ups
 var stand_lbl: Label
 var stamina_bar: ProgressBar
@@ -145,8 +146,10 @@ func _ready() -> void:
 	feed_lbl = _lbl(26, Color(1, 0.3, 0.2), HORIZONTAL_ALIGNMENT_CENTER); _place(feed_lbl, Control.PRESET_CENTER, Vector2(0, 60), Vector2(600, 40))
 	grenade_lbl = _lbl(22, Color(0.85, 0.85, 0.85), HORIZONTAL_ALIGNMENT_RIGHT); _place(grenade_lbl, Control.PRESET_BOTTOM_RIGHT, Vector2(-40, -140))
 	pu_lbl = _lbl(26, Color(1, 0.9, 0.4), HORIZONTAL_ALIGNMENT_CENTER); _place(pu_lbl, Control.PRESET_CENTER_BOTTOM, Vector2(0, -60), Vector2(700, 40))
-	pu_bars = Control.new(); pu_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE; _place(pu_bars, Control.PRESET_CENTER_BOTTOM, Vector2(0, -250), Vector2(700, 40))
+	pu_bars = Control.new(); pu_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE; _place(pu_bars, Control.PRESET_CENTER_BOTTOM, Vector2(0, -250), Vector2(PowerBarLook.CHIP_W, PowerBarLook.CHIP_H))
 	pu_bars.draw.connect(_draw_pu_bars)
+	perk_chips = Control.new(); perk_chips.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); perk_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	perk_chips.draw.connect(_draw_perk_chips); add_child(perk_chips)
 	stand_lbl = _lbl(40, Color(1, 0.25, 0.2), HORIZONTAL_ALIGNMENT_CENTER); _place(stand_lbl, Control.PRESET_CENTER, Vector2(0, 220), Vector2(900, 60))
 	stamina_bar = _bar(Color(0.9, 0.85, 0.5)); _place(stamina_bar, Control.PRESET_BOTTOM_LEFT, Vector2(28, -50), Vector2(160, 6))
 	gear = GearHud.new(); gear.game = game; add_child(gear)
@@ -286,11 +289,34 @@ func _draw_pu_bars() -> void:
 		var x := PowerBarLook.slot_x(i, ids.size(), pu_bars.size.x)
 		var col := DropLook.pillar_color(id, Color(0.0, 0.9, 1.0)); var a := PowerBarLook.warn_alpha(left, tnow)
 		var txt := "%s  %d" % [PowerUps.ALL[id].name, ceili(left)]
-		var pos := Vector2(x, 20.0)
-		pu_bars.draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_CENTER, PowerBarLook.SLOT_W, PowerBarLook.TEXT_SIZE, 6, Color(0, 0, 0, 0.9 * a))
+		var pos := Vector2(x, PowerBarLook.TEXT_BASE)
+		pu_bars.draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_CENTER, PowerBarLook.SLOT_W, PowerBarLook.TEXT_SIZE, 8, Color(0, 0, 0, 0.9 * a))
 		pu_bars.draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_CENTER, PowerBarLook.SLOT_W, PowerBarLook.TEXT_SIZE, Color(col.r, col.g, col.b, a).lerp(Color(1, 1, 1, a), 0.35))
-		pu_bars.draw_rect(Rect2(x, 26.0, PowerBarLook.SLOT_W, PowerBarLook.BAR_H), Color(0, 0, 0, 0.6))
-		pu_bars.draw_rect(Rect2(x, 26.0, PowerBarLook.SLOT_W * PowerBarLook.fill(left, PowerUps.DURATION), PowerBarLook.BAR_H), Color(col.r, col.g, col.b, a))
+		var br := Rect2(x, PowerBarLook.BAR_Y, PowerBarLook.SLOT_W, PowerBarLook.BAR_H)
+		pu_bars.draw_rect(br, Color(0.04, 0.06, 0.1, 0.8))
+		pu_bars.draw_rect(Rect2(x, PowerBarLook.BAR_Y, PowerBarLook.SLOT_W * PowerBarLook.fill(left, PowerUps.DURATION), PowerBarLook.BAR_H), Color(col.r, col.g, col.b, a))
+		pu_bars.draw_rect(br.grow(2.0), Color(col.r, col.g, col.b, 0.8 * a), false, 2.0)
+
+## v10.13 held perks: a colour swatch and the perk name in its own colour, one row each (right- or left-aligned like the label).
+func _draw_perk_chips() -> void:
+	if not PerkChipLook.enabled or game == null or game.player == null: return
+	var held: Array = Perks.held(game.player.perks)
+	if held.is_empty(): return
+	var font := perks_lbl.get_theme_font("font")
+	var right := perks_lbl.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT
+	for i in held.size():
+		var c: Color = Perks.ALL[held[i]].color
+		var y := PerkChipLook.row_y(perks_lbl.position.y, i)
+		var sw_x := perks_lbl.position.x + perks_lbl.size.x - PerkChipLook.SWATCH_W if right else perks_lbl.position.x
+		perk_chips.draw_rect(Rect2(sw_x, y + 4.0, PerkChipLook.SWATCH_W, PerkChipLook.SWATCH_H), Color(c.r, c.g, c.b, 0.95))
+		perk_chips.draw_rect(Rect2(sw_x - 2.0, y + 2.0, PerkChipLook.SWATCH_W + 4.0, PerkChipLook.SWATCH_H + 4.0), Color(c.r, c.g, c.b, 0.55), false, 2.0)
+		var tw := perks_lbl.size.x - PerkChipLook.SWATCH_W - 12.0
+		var tx := perks_lbl.position.x if right else perks_lbl.position.x + PerkChipLook.SWATCH_W + 12.0
+		var al := HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
+		var pos := Vector2(tx, y + PerkChipLook.ROW_H - 10.0)
+		var nm: String = Perks.ALL[held[i]].name
+		perk_chips.draw_string_outline(font, pos, nm, al, tw, PerkChipLook.TEXT_SIZE, 7, Color(0, 0, 0, 0.9))
+		perk_chips.draw_string(font, pos, nm, al, tw, PerkChipLook.TEXT_SIZE, PerkChipLook.text_color(c))
 
 func _draw_deco() -> void:
 	var p = game.player if game else null
@@ -495,7 +521,8 @@ func _process(dt: float) -> void:
 	weapon_lbl.text = p.weapon().display_name()
 	var pk: Array = []
 	for id in Perks.held(p.perks): pk.append(Perks.ALL[id].name)
-	perks_lbl.text = "\n".join(pk)
+	perks_lbl.text = "\n".join(pk) if not PerkChipLook.enabled else ""
+	perk_chips.queue_redraw()
 	fps_lbl.visible = game.settings.show_fps or game.force_fps_label
 	if fps_lbl.visible: fps_lbl.text = perf_text(Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	health_bar.max_value = p.max_health; health_bar.value = p.health

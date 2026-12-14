@@ -2,11 +2,15 @@ class_name PowerBarLook
 ## v10.12: timed power-ups get a neon bar chip each on the HUD: name and seconds left over a bar that drains in the
 ## power-up's own pillar colour, and it blinks in the last few seconds so you know to use it. Numbers only here.
 
-const SLOT_W := 200.0
-const GAP := 14.0
-const BAR_H := 7.0
+const SLOT_W := 300.0          ## v10.13: wider chips (was 200)
+const GAP := 20.0
+const BAR_H := 16.0            ## v10.13: thick bar (was 7)
+const TEXT_BASE := 32.0        ## text baseline y inside the chip control
+const BAR_Y := 42.0
+const CHIP_H := 64.0
+const CHIP_W := 760.0
 const WARN_AT := 6.0          ## seconds left when the chip starts blinking
-const TEXT_SIZE := 22
+const TEXT_SIZE := 30
 static var enabled := true    ## capture toggle (off = the old yellow text line)
 
 static func fill(left: float, total := 30.0) -> float:
