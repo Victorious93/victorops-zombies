@@ -1178,8 +1178,15 @@ func _process(dt: float) -> void:
 	if power_beacon_light:   # strobe until the generator runs, then a steady glow
 		power_beacon_light.light_energy = 1.2 if on else 2.6 * pow(0.5 + 0.5 * sin(_t * 6.0), 3.0)
 		if power_cue_mat: power_cue_mat.emission_energy_multiplier = 1.6 if on else 0.6 + 2.6 * pow(0.5 + 0.5 * sin(_t * 6.0), 3.0)
+	var wpl: Player = game.player if game != null else null
 	for wf in wall_frames:
-		(wf[0] as StandardMaterial3D).albedo_color.a = WallBuyLook.alpha(_t, wf[1])
+		var wc := WallBuyLook.COLOR; var ws := 1.0
+		if wpl != null:   # v10.12: frame colour follows affordability (ammo price when the gun is already owned)
+			var price: int = Weapons.WALL_PRICES[wf[2]]
+			var oi := wpl.loadout.has(wf[2])
+			if oi >= 0: price = Weapons.ammo_price(wf[2]) * (5 if wpl.loadout.slots[oi].weapon.tier > 0 else 1)
+			wc = WallBuyLook.tint(wpl.economy.points, price); ws = WallBuyLook.alpha_scale(wpl.economy.points, price)
+		(wf[0] as StandardMaterial3D).albedo_color = Color(wc.r, wc.g, wc.b, WallBuyLook.alpha(_t, wf[1]) * ws)
 	var alarm: bool = game != null and game.round >= ALARM_ROUND and not game.over
 	var pulse := 0.5 + 0.5 * sin(_t * 5.0)
 	for i in alarm_lights.size():
@@ -1216,7 +1223,7 @@ func _wall_buy(id: String, pos: Vector3, rot_y: float) -> void:
 				sz = Vector3(WallBuyLook.BAR, bar[3], 0.02) if zface else Vector3(0.02, bar[3], WallBuyLook.BAR)
 			var fb := box(sz, pos - fwd0 * 0.03 + lat * bar[0] + Vector3.UP * bar[1], fm, false)
 			fb.name = "WallFrame"
-		wall_frames.append([fm, float(wall_frames.size()) * 1.7])
+		wall_frames.append([fm, float(wall_frames.size()) * 1.7, id])
 	var fwd := Vector3(sin(rot_y), 0, cos(rot_y))
 	label("%s\n%d" % [w.name, Weapons.WALL_PRICES[id]], pos + Vector3(0, 0.55, 0) + fwd * 0.05, rot_y, 36, Color(0.95, 0.95, 0.9))
 	game.add_interactable(pos + fwd * 1.0 - Vector3(0, 0.6, 0), 2.0,
