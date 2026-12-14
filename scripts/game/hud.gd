@@ -56,6 +56,7 @@ var pause_panel: Control
 var touch_layout := false
 var grenade_lbl: Label
 var pu_lbl: Label
+var pu_bars: Control          ## v10.12 neon timer chips for timed power-ups
 var stand_lbl: Label
 var stamina_bar: ProgressBar
 var shown_round := 0
@@ -144,6 +145,8 @@ func _ready() -> void:
 	feed_lbl = _lbl(26, Color(1, 0.3, 0.2), HORIZONTAL_ALIGNMENT_CENTER); _place(feed_lbl, Control.PRESET_CENTER, Vector2(0, 60), Vector2(600, 40))
 	grenade_lbl = _lbl(22, Color(0.85, 0.85, 0.85), HORIZONTAL_ALIGNMENT_RIGHT); _place(grenade_lbl, Control.PRESET_BOTTOM_RIGHT, Vector2(-40, -140))
 	pu_lbl = _lbl(26, Color(1, 0.9, 0.4), HORIZONTAL_ALIGNMENT_CENTER); _place(pu_lbl, Control.PRESET_CENTER_BOTTOM, Vector2(0, -60), Vector2(700, 40))
+	pu_bars = Control.new(); pu_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE; _place(pu_bars, Control.PRESET_CENTER_BOTTOM, Vector2(0, -250), Vector2(700, 40))
+	pu_bars.draw.connect(_draw_pu_bars)
 	stand_lbl = _lbl(40, Color(1, 0.25, 0.2), HORIZONTAL_ALIGNMENT_CENTER); _place(stand_lbl, Control.PRESET_CENTER, Vector2(0, 220), Vector2(900, 60))
 	stamina_bar = _bar(Color(0.9, 0.85, 0.5)); _place(stamina_bar, Control.PRESET_BOTTOM_LEFT, Vector2(28, -50), Vector2(160, 6))
 	gear = GearHud.new(); gear.game = game; add_child(gear)
@@ -272,6 +275,23 @@ static func painted_strokes(r: int) -> int:
 	return r if r <= 10 else 0
 
 ## Hand-painted look: each stroke is a tapered quad with per-round jitter, coloured cyan -> magenta.
+## v10.12 timed power-up chips: name + seconds over a draining neon bar in the pillar colour; blinks near the end.
+func _draw_pu_bars() -> void:
+	if not PowerBarLook.enabled or game == null: return
+	var ids: Array = game.power.timers.keys()
+	var font := pu_lbl.get_theme_font("font")
+	var tnow := Time.get_ticks_msec() / 1000.0
+	for i in ids.size():
+		var id: String = ids[i]; var left: float = game.power.timers[id]
+		var x := PowerBarLook.slot_x(i, ids.size(), pu_bars.size.x)
+		var col := DropLook.pillar_color(id, Color(0.0, 0.9, 1.0)); var a := PowerBarLook.warn_alpha(left, tnow)
+		var txt := "%s  %d" % [PowerUps.ALL[id].name, ceili(left)]
+		var pos := Vector2(x, 20.0)
+		pu_bars.draw_string_outline(font, pos, txt, HORIZONTAL_ALIGNMENT_CENTER, PowerBarLook.SLOT_W, PowerBarLook.TEXT_SIZE, 6, Color(0, 0, 0, 0.9 * a))
+		pu_bars.draw_string(font, pos, txt, HORIZONTAL_ALIGNMENT_CENTER, PowerBarLook.SLOT_W, PowerBarLook.TEXT_SIZE, Color(col.r, col.g, col.b, a).lerp(Color(1, 1, 1, a), 0.35))
+		pu_bars.draw_rect(Rect2(x, 26.0, PowerBarLook.SLOT_W, PowerBarLook.BAR_H), Color(0, 0, 0, 0.6))
+		pu_bars.draw_rect(Rect2(x, 26.0, PowerBarLook.SLOT_W * PowerBarLook.fill(left, PowerUps.DURATION), PowerBarLook.BAR_H), Color(col.r, col.g, col.b, a))
+
 func _draw_deco() -> void:
 	var p = game.player if game else null
 	if p == null or game.over: return
@@ -465,7 +485,8 @@ func _process(dt: float) -> void:
 	ammo_lbl.add_theme_color_override("font_color", Color(1, 0.3, 0.25) if a.rounds == 0 and a.reserve == 0 else (Color(1, 0.85, 0.3) if a.reserve < a.weapon.mag_size else Color.WHITE))
 	var pus: Array = []
 	for id in game.power.timers: pus.append("%s %s %ds" % [PowerUps.ICONS[id], PowerUps.ALL[id].name, ceili(game.power.timers[id])])
-	pu_lbl.text = "    ".join(pus)
+	pu_lbl.text = "    ".join(pus) if not PowerBarLook.enabled else ""
+	pu_bars.queue_redraw()
 	stand_lbl.visible = p.is_downed
 	if p.is_downed:
 		stand_lbl.text = ("GETTING UP  %.1f" if p.last_stand.will_revive else "BLEEDING OUT  %.1f") % maxf(p.last_stand.left, 0.0)

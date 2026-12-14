@@ -38,6 +38,13 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.12 notes
+
+- Timer chips: `PowerBarLook` (scripts/rules/power_bar_look.gd) numbers; `Hud._draw_pu_bars` draws them in the `pu_bars` Control (the old `pu_lbl` text stays as the fallback when `PowerBarLook.enabled` is false). Bar colour comes from `DropLook.pillar_color`.
+- Wall-frame colour: `WallBuyLook.tint(points, price)`; `FacilityMap.wall_frames` entries are now [material, phase, weapon id] and the per-frame loop prices the gun (ammo price when owned).
+- Capture toggles: `PowerBarLook.enabled`, `WallBuyLook.affordance`. Captures: `--v1012shots=<dir>` also writes clip frames to <dir>/clip (ffmpeg them into a GIF/MP4).
+- Verification on feat/v10.12-polish: GUT 394/394, --check 170 passed 0 failed. Sims: /workspace/voz-shots/v10_12/inst/status.txt.
+
 ## v10.11 notes
 
 - Pillar colour: `DropLook.pillar_color(id)` (per-id saturated hues, <= 0.95 per channel). Never multiply a colour above 1.0 for an additive material or it clips to white; One Touch's own drop colour is near-white, so pillars do not use it. Core (`DropBeam`) plus soft glow (`DropGlow`) plus floor ring (`DropRing`); `_update_drops` animates them.

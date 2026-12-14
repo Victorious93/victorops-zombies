@@ -35,6 +35,7 @@ func _ready() -> void:
 	elif args.has("v109shots"): _v109shots(args["v109shots"])
 	elif args.has("v1010shots"): _v1010shots(args["v1010shots"])
 	elif args.has("v1011shots"): _v1011shots(args["v1011shots"])
+	elif args.has("v1012shots"): _v1012shots(args["v1012shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -189,7 +190,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots"]:
 		if args.has(k): return true
 	return false
 
@@ -733,6 +734,56 @@ func _v1011shots(dir: String) -> void:
 				_cap(centre + n * k[1] + Vector3(0, 0.3, 0), centre, k[2])
 				await _wait(8); await _snap(dir, "v1011_%s_wallframe_%s_%s.png" % [tag, k[0], "on" if on else "off"])
 		for fr in frames: fr.visible = true
+	get_tree().quit()
+
+## --v1012shots=<dir>: power-up timer chips (old text line vs neon bars, with one chip in its blink window), the wall-gun
+## frame colour (old always-cyan vs affordability tint), and clip frames (clip/f_###.png) of the frame pulse that flip
+## from affordable to unaffordable halfway. Run with --fixed-fps 30. VOZ_PRESET=high|low.
+func _v1012shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir.path_join("clip"))
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	game.throw_power(Node3D.new())
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	game.round = 6
+	# 37/38 timer chips: two timed power-ups, one nearly out
+	game.power.activate("doublepay"); game.power.activate("onetouch"); game.power.timers["onetouch"] = 2.4; game.power.timers["doublepay"] = 21.0
+	for on in [false, true]:
+		PowerBarLook.enabled = on
+		await _wait(6); await _snap(dir, "v1012_%s_timers_%s.png" % [tag, "on" if on else "off"])
+	PowerBarLook.enabled = true
+	game.power.timers.clear()
+	if pl.vm_overlay: pl.vm_overlay.visible = false
+	game.hud.visible = false
+	if game.touch: game.touch.visible = false
+	# 39/40 wall-gun frame: broke (old always-cyan vs magenta-red tint)
+	var frames: Array = game.map.find_children("*WallFrame*", "MeshInstance3D", true, false)
+	if frames.size() > 0:
+		var f0: MeshInstance3D = frames[0]
+		var sz: Vector3 = (f0.mesh as BoxMesh).size
+		var zface := sz.z <= 0.021
+		var n := Vector3(0, 0, 1) if zface else Vector3(1, 0, 0)
+		var c := f0.global_position
+		if n.dot(-c) < 0.0: n = -n
+		var centre := c + Vector3.DOWN * 0.3
+		_cap(centre + n * 3.0 + Vector3(0, 0.3, 0), centre, 55.0)
+		pl.economy.points = 0
+		for on in [false, true]:
+			WallBuyLook.affordance = on
+			await _wait(10); await _snap(dir, "v1012_%s_wallframe_broke_%s.png" % [tag, "tint" if on else "old"])
+		WallBuyLook.affordance = true
+		pl.economy.points = 5000
+		await _wait(10); await _snap(dir, "v1012_%s_wallframe_rich.png" % tag)
+		# clip: 90 frames at every 2nd game frame (15 fps, about 6 s); flips to unaffordable at frame 45
+		for i in 90:
+			if i == 45: pl.economy.points = 0
+			await _wait(1)
+			await _snap(dir.path_join("clip"), "f_%03d.png" % i)
+			await _wait(1)
 	get_tree().quit()
 
 ## --v8shots=<dir>: menu, the Service Passage door prompt, the between-round countdown and the results screen.

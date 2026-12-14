@@ -8,6 +8,16 @@ const BAR := 0.035
 const BASE_ALPHA := 0.55
 const COLOR := Color(0.0, 0.9, 1.0)
 static var enabled := true     ## capture toggle
+static var affordance := true  ## v10.12 capture toggle: frame colour follows whether you can pay
+const COLD := Color(0.95, 0.2, 0.55)   ## v10.12: cannot afford yet (fleet magenta-red)
+const COLD_ALPHA := 0.8
+
+## v10.12: cyan when the player can pay, magenta-red when not, so buy spots read their state from across a room.
+static func tint(points: int, price: int) -> Color:
+	return COLOR if (points >= price or not affordance) else COLD
+
+static func alpha_scale(points: int, price: int) -> float:
+	return 1.0 if (points >= price or not affordance) else COLD_ALPHA
 
 ## Breathing opacity (0.35..0.75 of the base), offset per frame so a row does not blink in lockstep.
 static func alpha(t: float, phase: float) -> float:
