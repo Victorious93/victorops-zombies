@@ -38,6 +38,14 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.14 notes
+
+- Prompt plate: `PromptLook` (scripts/rules/prompt_look.gd) colours by the text from `Game.price_text` ("(need N more)" = unaffordable, " points" = affordable); `Hud._draw_prompt_plate` draws the dark plate in the `prompt_plate` Control added before `prompt_lbl`. If you change price_text wording, update PromptLook (a GUT test pins it).
+- Ammo warning: `AmmoLook` states OK / LOW / EMPTY_MAG / DRY; Hud applies colour and a modulate pulse. The sidearm auto-reloads at 0 rounds, so EMPTY_MAG ("RELOAD") is only briefly visible in practice.
+- The game has five perks (Perks.ALL); a GUT test keeps the full chip list inside the top-right quarter.
+- Capture toggles: `PromptLook.enabled`, `AmmoLook.enabled`. Captures: `--v1014shots=<dir>` (stands the player at the first wall gun; clip frames in <dir>/clip).
+- Verification on feat/v10.14-polish: GUT 413/413, --check 170 passed 0 failed. Sims: /workspace/voz-shots/v10_14/inst/status.txt.
+
 ## v10.13 notes
 
 - Timer chips are bigger: `PowerBarLook` SLOT_W 300, BAR_H 16, TEXT_SIZE 30, CHIP_W/H 760x64 (the `pu_bars` Control). Keep two chips inside CHIP_W (a GUT test checks it).
