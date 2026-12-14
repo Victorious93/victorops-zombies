@@ -36,6 +36,7 @@ func _ready() -> void:
 	elif args.has("v1010shots"): _v1010shots(args["v1010shots"])
 	elif args.has("v1011shots"): _v1011shots(args["v1011shots"])
 	elif args.has("v1012shots"): _v1012shots(args["v1012shots"])
+	elif args.has("v1013shots"): _v1013shots(args["v1013shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -190,7 +191,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots"]:
 		if args.has(k): return true
 	return false
 
@@ -784,6 +785,35 @@ func _v1012shots(dir: String) -> void:
 			await _wait(1)
 			await _snap(dir.path_join("clip"), "f_%03d.png" % i)
 			await _wait(1)
+	get_tree().quit()
+
+## --v1013shots=<dir>: HUD chips. Same setup as the v10.12 timers shot (Double Pay 21 s, One Touch 2.4 s) so it pairs with
+## the main-tree capture, plus the perk list old vs new, and a clip (clip/f_###.png) of the chips draining and blinking.
+## Run with --fixed-fps 30. VOZ_PRESET=high|low.
+func _v1013shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir.path_join("clip"))
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	game.throw_power(Node3D.new())
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	game.round = 6
+	game.power.activate("doublepay"); game.power.activate("onetouch"); game.power.timers["onetouch"] = 2.4; game.power.timers["doublepay"] = 21.0
+	for pk in ["ironhide", "quickhand", "marksman"]: pl.perks[pk] = true
+	await _wait(6); await _snap(dir, "v1013_%s_timers_new.png" % tag)
+	for on in [false, true]:
+		PerkChipLook.enabled = on
+		await _wait(6); await _snap(dir, "v1013_%s_perks_%s.png" % [tag, "new" if on else "old"])
+	PerkChipLook.enabled = true
+	# clip: 90 frames at every 2nd game frame (15 fps, 6 s): both chips drain, One Touch blinks in its last seconds
+	game.power.timers["onetouch"] = 7.0; game.power.timers["doublepay"] = 16.0
+	for i in 90:
+		await _wait(1)
+		await _snap(dir.path_join("clip"), "f_%03d.png" % i)
+		await _wait(1)
 	get_tree().quit()
 
 ## --v8shots=<dir>: menu, the Service Passage door prompt, the between-round countdown and the results screen.
