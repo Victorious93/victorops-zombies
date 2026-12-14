@@ -390,7 +390,7 @@ func pop(at: Vector3, color: Color, end_scale: float) -> void:
 ## v10.10 collecting a power-up: a ring of colour sparks and a bloom where it hung.
 func pickup_burst(at: Vector3, color: Color) -> void:
 	sparks(at, Vector3.UP, Color(maxf(color.r, 0.85), color.g, color.b), DropLook.PICKUP_BURST, 0.6, 3.5, 0.06)
-	pop(at, Color(color.r * 1.4, color.g * 1.4, color.b * 1.4, 0.8), 3.0)
+	pop(at, Color(color.r, color.g, color.b, 0.8), 3.0)
 
 ## v10.10 capture helper: frees every live pop, spark emitter and gib so one shot never carries into the next.
 func clear_transients() -> int:

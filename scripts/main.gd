@@ -34,6 +34,7 @@ func _ready() -> void:
 	elif args.has("v106shots"): _v106shots(args["v106shots"])
 	elif args.has("v109shots"): _v109shots(args["v109shots"])
 	elif args.has("v1010shots"): _v1010shots(args["v1010shots"])
+	elif args.has("v1011shots"): _v1011shots(args["v1011shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -188,7 +189,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots"]:
 		if args.has(k): return true
 	return false
 
@@ -685,6 +686,53 @@ func _v1010shots(dir: String) -> void:
 	await _wait(4)
 	game.fx.pickup_burst(bat, Color(0.2, 0.8, 1.0))
 	await _wait(4); await _snap(dir, "v1010_%s_pickup_burst.png" % tag)
+	get_tree().quit()
+
+## --v1011shots=<dir>: the coloured power-up pillars (three drops side by side, off vs on) and the wall-gun neon
+## frames (off vs on, close and across the room). Run with --fixed-fps 30. VOZ_PRESET=high|low.
+func _v1011shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	game.throw_power(Node3D.new())
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	if pl.vm_overlay: pl.vm_overlay.visible = false
+	game.hud.visible = false
+	if game.touch: game.touch.visible = false
+	game.round = 6
+	# 33/34 pillars: One Touch (was the near-white one), Restock and Handyman side by side
+	await _fx_reset()
+	for on in [false, true]:
+		DropLook.enabled = on
+		var ids := ["restock", "onetouch", "handyman"]
+		for i in 3: game._spawn_drop(ids[i], Vector3(36.5 + i * 2.0, 0.05, 0.0))
+		_cap(Vector3(38.5, 1.7, 9.0), Vector3(38.5, 2.0, 0.0), 55.0)
+		await _wait(30); await _snap(dir, "v1011_%s_pillars_%s.png" % [tag, "on" if on else "off"])
+		for d in game.drops:
+			if is_instance_valid(d.node): d.node.queue_free()
+		game.drops.clear()
+		await _wait(4)
+	DropLook.enabled = true
+	# 35/36 wall-gun frames: look at the first wall buy from 3 m (close) and 7 m (across the room)
+	var frames: Array = game.map.find_children("WallFrame", "MeshInstance3D", true, false)
+	if frames.size() > 0:
+		var f0: MeshInstance3D = frames[0]
+		var sz: Vector3 = (f0.mesh as BoxMesh).size
+		var zface := sz.z < sz.x and sz.z < sz.y or (sz.z <= 0.021)
+		var n := Vector3(0, 0, 1) if zface else Vector3(1, 0, 0)
+		var c := f0.global_position
+		if n.dot(-c) < 0.0: n = -n
+		var centre := c + Vector3.DOWN * 0.3
+		for k in [["close", 3.0, 55.0], ["far", 7.0, 55.0]]:
+			for on in [false, true]:
+				for fr in frames: fr.visible = on
+				_cap(centre + n * k[1] + Vector3(0, 0.3, 0), centre, k[2])
+				await _wait(8); await _snap(dir, "v1011_%s_wallframe_%s_%s.png" % [tag, k[0], "on" if on else "off"])
+		for fr in frames: fr.visible = true
 	get_tree().quit()
 
 ## --v8shots=<dir>: menu, the Service Passage door prompt, the between-round countdown and the results screen.

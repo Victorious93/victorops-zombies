@@ -46,6 +46,7 @@ const MACHINE_LIGHT_ON := 0.8
 const MACHINE_EMBLEM := 0.7
 var neon: Array = []          # [material, base energy]
 var _t := 0.0
+var wall_frames: Array = []   ## v10.11 [[StandardMaterial3D, phase]] for the breathing wall-gun frames
 var alarm_lights: Array = []   ## pulsing red alarms that kick in after round 5
 var alarm_mats: Array = []
 const ALARM_ROUND := 6
@@ -1177,6 +1178,8 @@ func _process(dt: float) -> void:
 	if power_beacon_light:   # strobe until the generator runs, then a steady glow
 		power_beacon_light.light_energy = 1.2 if on else 2.6 * pow(0.5 + 0.5 * sin(_t * 6.0), 3.0)
 		if power_cue_mat: power_cue_mat.emission_energy_multiplier = 1.6 if on else 0.6 + 2.6 * pow(0.5 + 0.5 * sin(_t * 6.0), 3.0)
+	for wf in wall_frames:
+		(wf[0] as StandardMaterial3D).albedo_color.a = WallBuyLook.alpha(_t, wf[1])
 	var alarm: bool = game != null and game.round >= ALARM_ROUND and not game.over
 	var pulse := 0.5 + 0.5 * sin(_t * 5.0)
 	for i in alarm_lights.size():
@@ -1201,6 +1204,19 @@ func _wall_buy(id: String, pos: Vector3, rot_y: float) -> void:
 	var fwd0 := Vector3(sin(rot_y), 0, cos(rot_y))
 	var ch := box(Vector3(1.4, 0.55, 0.02) if absf(fwd0.z) > 0.5 else Vector3(0.02, 0.55, 1.4), pos - fwd0 * 0.02, _emit(Color(0.85, 0.85, 0.8), 0.15), false)
 	ch.transparency = 0.6
+	if WallBuyLook.enabled:   # v10.11 neon frame round the chalk outline (unshaded additive, readable on Low)
+		var zface := absf(fwd0.z) > 0.5
+		var lat := Vector3.RIGHT if zface else Vector3.BACK
+		var fm := StandardMaterial3D.new(); fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		fm.albedo_color = Color(WallBuyLook.COLOR, WallBuyLook.BASE_ALPHA)
+		for bar in WallBuyLook.bars():
+			var sz := Vector3(bar[2], bar[3], 0.02) if zface else Vector3(0.02, bar[3], bar[2])
+			if bar[3] != WallBuyLook.BAR:   # vertical bar: length is the height
+				sz = Vector3(WallBuyLook.BAR, bar[3], 0.02) if zface else Vector3(0.02, bar[3], WallBuyLook.BAR)
+			var fb := box(sz, pos - fwd0 * 0.03 + lat * bar[0] + Vector3.UP * bar[1], fm, false)
+			fb.name = "WallFrame"
+		wall_frames.append([fm, float(wall_frames.size()) * 1.7])
 	var fwd := Vector3(sin(rot_y), 0, cos(rot_y))
 	label("%s\n%d" % [w.name, Weapons.WALL_PRICES[id]], pos + Vector3(0, 0.55, 0) + fwd * 0.05, rot_y, 36, Color(0.95, 0.95, 0.9))
 	game.add_interactable(pos + fwd * 1.0 - Vector3(0, 0.6, 0), 2.0,
