@@ -145,7 +145,7 @@ func _ready() -> void:
 	feed_lbl = _lbl(26, Color(1, 0.3, 0.2), HORIZONTAL_ALIGNMENT_CENTER); _place(feed_lbl, Control.PRESET_CENTER, Vector2(0, 60), Vector2(600, 40))
 	grenade_lbl = _lbl(22, Color(0.85, 0.85, 0.85), HORIZONTAL_ALIGNMENT_RIGHT); _place(grenade_lbl, Control.PRESET_BOTTOM_RIGHT, Vector2(-40, -140))
 	pu_lbl = _lbl(26, Color(1, 0.9, 0.4), HORIZONTAL_ALIGNMENT_CENTER); _place(pu_lbl, Control.PRESET_CENTER_BOTTOM, Vector2(0, -60), Vector2(700, 40))
-	pu_bars = Control.new(); pu_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE; _place(pu_bars, Control.PRESET_CENTER_BOTTOM, Vector2(0, -60), Vector2(700, 40))
+	pu_bars = Control.new(); pu_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE; _place(pu_bars, Control.PRESET_CENTER_BOTTOM, Vector2(0, -250), Vector2(700, 40))
 	pu_bars.draw.connect(_draw_pu_bars)
 	stand_lbl = _lbl(40, Color(1, 0.25, 0.2), HORIZONTAL_ALIGNMENT_CENTER); _place(stand_lbl, Control.PRESET_CENTER, Vector2(0, 220), Vector2(900, 60))
 	stamina_bar = _bar(Color(0.9, 0.85, 0.5)); _place(stamina_bar, Control.PRESET_BOTTOM_LEFT, Vector2(28, -50), Vector2(160, 6))
