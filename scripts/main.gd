@@ -718,7 +718,7 @@ func _v1011shots(dir: String) -> void:
 		await _wait(4)
 	DropLook.enabled = true
 	# 35/36 wall-gun frames: look at the first wall buy from 3 m (close) and 7 m (across the room)
-	var frames: Array = game.map.find_children("WallFrame", "MeshInstance3D", true, false)
+	var frames: Array = game.map.find_children("*WallFrame*", "MeshInstance3D", true, false)
 	if frames.size() > 0:
 		var f0: MeshInstance3D = frames[0]
 		var sz: Vector3 = (f0.mesh as BoxMesh).size

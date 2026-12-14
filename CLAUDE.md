@@ -38,6 +38,13 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.11 notes
+
+- Pillar colour: `DropLook.pillar_color(id)` (per-id saturated hues, <= 0.95 per channel). Never multiply a colour above 1.0 for an additive material or it clips to white; One Touch's own drop colour is near-white, so pillars do not use it. Core (`DropBeam`) plus soft glow (`DropGlow`) plus floor ring (`DropRing`); `_update_drops` animates them.
+- Wall-gun frames: `WallBuyLook` numbers, `FacilityMap._wall_buy` builds four "WallFrame" bars, `wall_frames` breathes their alpha each frame. Godot renames duplicate node names (@WallFrame@N), so find them with the pattern "*WallFrame*".
+- Capture toggles: `DropLook.enabled`, `WallBuyLook.enabled`. Captures: `--v1011shots=<dir>` (run with `--fixed-fps 30`).
+- Verification on feat/v10.11-polish: GUT 385/385, --check 170 passed 0 failed. Sims: /workspace/voz-shots/v10_11/inst/status.txt.
+
 ## v10.10 notes
 
 - Power-up pillar: `DropLook` (scripts/rules/drop_look.gd) numbers; `Game._spawn_drop` adds a "DropBeam" additive cylinder, `_update_drops` grows and fades it in. Collect calls `Fx.pickup_burst`.
