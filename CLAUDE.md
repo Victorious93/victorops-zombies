@@ -38,6 +38,13 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.13 notes
+
+- Timer chips are bigger: `PowerBarLook` SLOT_W 300, BAR_H 16, TEXT_SIZE 30, CHIP_W/H 760x64 (the `pu_bars` Control). Keep two chips inside CHIP_W (a GUT test checks it).
+- Perk chips: `PerkChipLook` numbers, `Hud._draw_perk_chips` draws in the `perk_chips` full-rect Control using `perks_lbl`'s position, size and alignment (so the touch layout still works). The label text is blanked while `PerkChipLook.enabled`.
+- Captures: `--v1013shots=<dir>` (same Double Pay / One Touch setup as `--v1012shots`, so main-tree vs branch shots pair up; clip frames in <dir>/clip).
+- Verification on feat/v10.13-polish: GUT 402/402, --check 170 passed 0 failed. Sims: /workspace/voz-shots/v10_13/inst/status.txt.
+
 ## v10.12 notes
 
 - Timer chips: `PowerBarLook` (scripts/rules/power_bar_look.gd) numbers; `Hud._draw_pu_bars` draws them in the `pu_bars` Control (the old `pu_lbl` text stays as the fallback when `PowerBarLook.enabled` is false). Bar colour comes from `DropLook.pillar_color`.
