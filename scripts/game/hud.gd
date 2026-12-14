@@ -56,6 +56,7 @@ var pause_panel: Control
 var touch_layout := false
 var grenade_lbl: Label
 var pu_lbl: Label
+var prompt_plate: Control        ## v10.14 dark neon plate behind the interact prompt
 var perk_chips: Control         ## v10.13 coloured perk chips (replaces the grey text list)
 var pu_bars: Control          ## v10.12 neon timer chips for timed power-ups
 var stand_lbl: Label
@@ -133,6 +134,8 @@ func _ready() -> void:
 	fps_lbl = _lbl(16, Color(0.6, 0.6, 0.6), HORIZONTAL_ALIGNMENT_RIGHT); _place(fps_lbl, Control.PRESET_TOP_RIGHT, Vector2(-24, 150), Vector2(200, 30))
 	ammo_lbl = _lbl(42, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT); _place(ammo_lbl, Control.PRESET_BOTTOM_RIGHT, Vector2(-40, -70))
 	weapon_lbl = _lbl(22, Color(0.85, 0.85, 0.85), HORIZONTAL_ALIGNMENT_RIGHT); _place(weapon_lbl, Control.PRESET_BOTTOM_RIGHT, Vector2(-40, -110))
+	prompt_plate = Control.new(); prompt_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); prompt_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prompt_plate.draw.connect(_draw_prompt_plate); add_child(prompt_plate)
 	prompt_lbl = _lbl(28, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER); _place(prompt_lbl, Control.PRESET_CENTER, Vector2(0, 120), Vector2(900, 50))
 	banner_lbl = _lbl(64, Color(0.85, 0.08, 0.05), HORIZONTAL_ALIGNMENT_CENTER); _place(banner_lbl, Control.PRESET_CENTER, Vector2(0, -150), Vector2(1000, 90))
 	bark_lbl = _lbl(30, Color(1, 0.85, 0.3), HORIZONTAL_ALIGNMENT_CENTER); _place(bark_lbl, Control.PRESET_CENTER, Vector2(0, -60), Vector2(900, 50))
@@ -317,6 +320,18 @@ func _draw_perk_chips() -> void:
 		var nm: String = Perks.ALL[held[i]].name
 		perk_chips.draw_string_outline(font, pos, nm, al, tw, PerkChipLook.TEXT_SIZE, 7, Color(0, 0, 0, 0.9))
 		perk_chips.draw_string(font, pos, nm, al, tw, PerkChipLook.TEXT_SIZE, PerkChipLook.text_color(c))
+
+## v10.14 dark neon plate behind the interact prompt, bordered in the prompt's colour.
+func _draw_prompt_plate() -> void:
+	if not PromptLook.enabled or prompt_lbl.text == "": return
+	var font := prompt_lbl.get_theme_font("font")
+	var sz := font.get_string_size(prompt_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28)
+	var w := sz.x + PromptLook.PAD.x * 2.0; var h := sz.y + PromptLook.PAD.y * 2.0
+	var cx := prompt_lbl.position.x + prompt_lbl.size.x * 0.5; var cy := prompt_lbl.position.y + prompt_lbl.size.y * 0.5
+	var r := Rect2(cx - w * 0.5, cy - h * 0.5, w, h)
+	var c := PromptLook.color_for(game.current_prompt)
+	prompt_plate.draw_rect(r, PromptLook.PLATE_BG)
+	prompt_plate.draw_rect(r, Color(c.r, c.g, c.b, 0.9), false, PromptLook.BORDER)
 
 func _draw_deco() -> void:
 	var p = game.player if game else null
@@ -509,6 +524,13 @@ func _process(dt: float) -> void:
 	var a: Ammo = p.ammo()
 	ammo_lbl.text = "IN THE FORGE" if a.locked else ("RELOADING" if a.reloading() and not a.by_shell() else "%d / %d" % [a.rounds, a.reserve])
 	ammo_lbl.add_theme_color_override("font_color", Color(1, 0.3, 0.25) if a.rounds == 0 and a.reserve == 0 else (Color(1, 0.85, 0.3) if a.reserve < a.weapon.mag_size else Color.WHITE))
+	ammo_lbl.modulate.a = 1.0
+	if AmmoLook.enabled and not a.locked and not (a.reloading() and not a.by_shell()):   # v10.14 low-ammo warning
+		var ast := AmmoLook.state(a.rounds, a.reserve, a.weapon.mag_size)
+		ammo_lbl.text = AmmoLook.text_for(ast, a.rounds, a.reserve)
+		if ast == AmmoLook.S.LOW or ast == AmmoLook.S.EMPTY_MAG:
+			ammo_lbl.add_theme_color_override("font_color", AmmoLook.COLD)
+			ammo_lbl.modulate.a = AmmoLook.pulse(ast, Time.get_ticks_msec() / 1000.0)
 	var pus: Array = []
 	for id in game.power.timers: pus.append("%s %s %ds" % [PowerUps.ICONS[id], PowerUps.ALL[id].name, ceili(game.power.timers[id])])
 	pu_lbl.text = "    ".join(pus) if not PowerBarLook.enabled else ""
@@ -532,6 +554,8 @@ func _process(dt: float) -> void:
 	var pr: String = game.current_prompt
 	var touch_on: bool = game.touch != null and game.touch.visible
 	prompt_lbl.text = "" if pr == "" else ("%s %s" % ["[USE]" if touch_on else "[E]", pr])
+	prompt_lbl.add_theme_color_override("font_color", PromptLook.color_for(pr) if PromptLook.enabled and pr != "" else Color.WHITE)
+	prompt_plate.queue_redraw()
 	count_lbl.text = countdown_text(game.round + 1, game.intermission) if game.auto_rounds and not game.over else ""
 	obj_lbl.visible = not game.over; area_lbl.visible = not game.over
 	hit_t = maxf(0.0, hit_t - dt)
