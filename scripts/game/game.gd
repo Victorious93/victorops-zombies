@@ -778,15 +778,24 @@ func _spawn_drop(id: String, at: Vector3) -> void:
 	var icon := Label3D.new(); icon.text = PowerUps.ICONS[id]; icon.font_size = 96; icon.pixel_size = 0.004
 	icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED; icon.modulate = d.color; icon.outline_size = 18; root.add_child(icon)
 	var gl := OmniLight3D.new(); gl.light_color = d.color; gl.light_energy = 1.5; gl.omni_range = 3.0; root.add_child(gl)
-	if DropLook.enabled:   # v10.10 pillar of light: unshaded additive cylinder from the floor up
-		var bm := MeshInstance3D.new(); bm.name = "DropBeam"; var cm := CylinderMesh.new()
-		cm.top_radius = DropLook.BEAM_RADIUS * 0.5; cm.bottom_radius = DropLook.BEAM_RADIUS; cm.height = DropLook.BEAM_HEIGHT
-		bm.mesh = cm; bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var bmat := StandardMaterial3D.new(); bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		bmat.cull_mode = BaseMaterial3D.CULL_DISABLED; bmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-		bmat.albedo_color = Color(d.color.r * 1.3, d.color.g * 1.3, d.color.b * 1.3, 0.0); bm.material_override = bmat
-		root.add_child(bm); bm.scale = Vector3(1, 0.01, 1); bm.position.y = -0.9
+	var pc := DropLook.pillar_color(id, d.color)
+	gl.light_color = pc; m.albedo_color = pc; m.emission = pc
+	if DropLook.enabled:   # v10.11 coloured core + soft glow + floor ring, unshaded additive, no HDR boost
+		for part in [["DropBeam", DropLook.BEAM_RADIUS], ["DropGlow", DropLook.GLOW_RADIUS]]:
+			var bm := MeshInstance3D.new(); bm.name = part[0]; var cm := CylinderMesh.new()
+			cm.top_radius = part[1] * 0.5; cm.bottom_radius = part[1]; cm.height = DropLook.BEAM_HEIGHT
+			bm.mesh = cm; bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var bmat := StandardMaterial3D.new(); bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			bmat.cull_mode = BaseMaterial3D.CULL_DISABLED; bmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+			bmat.albedo_color = Color(pc.r, pc.g, pc.b, 0.0); bm.material_override = bmat
+			root.add_child(bm); bm.scale = Vector3(1, 0.01, 1); bm.position.y = -0.9
+		var rg := MeshInstance3D.new(); rg.name = "DropRing"; var tr := TorusMesh.new()
+		tr.inner_radius = DropLook.RING_RADIUS - 0.04; tr.outer_radius = DropLook.RING_RADIUS; rg.mesh = tr; rg.position.y = -0.86
+		rg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; rm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		rm.albedo_color = Color(pc.r, pc.g, pc.b, DropLook.RING_ALPHA); rg.material_override = rm; root.add_child(rg)
 	drops.append({node = root, id = id, life = PowerUps.PICKUP_LIFE})
 	sfx.play_at("pu_spawn", root.global_position, -2)
 
@@ -795,20 +804,23 @@ func _update_drops(dt: float) -> void:
 		d.life -= dt
 		var n: Node3D = d.node
 		n.rotation.y += dt * 2.5
-		var bm = n.get_node_or_null("DropBeam")
-		if bm != null:   # v10.10: pillar rises out of the floor and brightens
-			var age: float = PowerUps.PICKUP_LIFE - d.life
+		var age: float = PowerUps.PICKUP_LIFE - d.life
+		for nm in ["DropBeam", "DropGlow"]:   # v10.11: pillar rises out of the floor and brightens (core strong, glow soft)
+			var bm = n.get_node_or_null(nm)
+			if bm == null: continue
 			var bh := DropLook.beam_height(age)
 			(bm as MeshInstance3D).scale.y = maxf(bh / DropLook.BEAM_HEIGHT, 0.01)
 			(bm as MeshInstance3D).position.y = -0.9 + bh * 0.5
-			var bc: Color = ((bm as MeshInstance3D).material_override as StandardMaterial3D).albedo_color
-			((bm as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color(bc.r, bc.g, bc.b, DropLook.beam_alpha(age))
+			var bmat := (bm as MeshInstance3D).material_override as StandardMaterial3D
+			bmat.albedo_color.a = DropLook.beam_alpha(age, DropLook.BEAM_ALPHA if nm == "DropBeam" else DropLook.GLOW_ALPHA)
+		var ring = n.get_node_or_null("DropRing")
+		if ring != null: (ring as MeshInstance3D).scale = Vector3.ONE * DropLook.ring_scale(age)
 		n.position.y += sin(Time.get_ticks_msec() * 0.004) * dt * 0.15
 		n.visible = d.life > 6.0 or fmod(d.life, 0.4) > 0.15   # blink before it vanishes
 		if d.life <= 0.0: n.queue_free(); drops.erase(d); continue
 		var off := n.global_position - player.global_position; off.y = 0
 		if off.length() < 1.2 and not player.is_downed:
-			if fx: fx.pickup_burst(n.global_position, PowerUps.ALL[d.id].color)
+			if fx: fx.pickup_burst(n.global_position, DropLook.pillar_color(d.id, PowerUps.ALL[d.id].color))
 			n.queue_free(); drops.erase(d); collect_power(d.id)
 
 ## v7.11 announcer call-out for each drop (original formant-synth voice, tools/gen_audio_v11.py).
