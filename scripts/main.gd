@@ -37,6 +37,7 @@ func _ready() -> void:
 	elif args.has("v1011shots"): _v1011shots(args["v1011shots"])
 	elif args.has("v1012shots"): _v1012shots(args["v1012shots"])
 	elif args.has("v1013shots"): _v1013shots(args["v1013shots"])
+	elif args.has("v1014shots"): _v1014shots(args["v1014shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -191,7 +192,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots"]:
 		if args.has(k): return true
 	return false
 
@@ -811,6 +812,60 @@ func _v1013shots(dir: String) -> void:
 	# clip: 90 frames at every 2nd game frame (15 fps, 6 s): both chips drain, One Touch blinks in its last seconds
 	game.power.timers["onetouch"] = 7.0; game.power.timers["doublepay"] = 16.0
 	for i in 90:
+		await _wait(1)
+		await _snap(dir.path_join("clip"), "f_%03d.png" % i)
+		await _wait(1)
+	get_tree().quit()
+
+## --v1014shots=<dir>: perk chips with the full set, the interact prompt plate (broke vs can afford, old vs new) and the
+## low-ammo warning (old vs new at OK / LOW / EMPTY), plus a clip (clip/f_###.png) at the wall gun: the magazine empties
+## and the points flip from broke to rich. Run with --fixed-fps 30. VOZ_PRESET=high|low.
+func _v1014shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir.path_join("clip"))
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	game.throw_power(Node3D.new())
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	game.round = 6
+	# full perk set on the HUD (the game has five perks; this is every one of them held at once)
+	for pk in Perks.ALL: pl.perks[pk] = true
+	await _wait(6); await _snap(dir, "v1014_%s_perks_all.png" % tag)
+	# stand at the first wall gun
+	var frames: Array = game.map.find_children("*WallFrame*", "MeshInstance3D", true, false)
+	var f0: MeshInstance3D = frames[0]
+	var zface := (f0.mesh as BoxMesh).size.z <= 0.021
+	var n := Vector3(0, 0, 1) if zface else Vector3(1, 0, 0)
+	var c := f0.global_position
+	if n.dot(-c) < 0.0: n = -n
+	var feet := Vector3(c.x, 0.1, c.z) + n * 1.2
+	pl.global_position = feet; pl.velocity = Vector3.ZERO
+	var look := Vector3(c.x, 1.2, c.z)
+	pl.yaw = atan2(-(look.x - feet.x), -(look.z - feet.z)); pl.pitch = 0.0
+	var a: Ammo = pl.ammo()
+	# 41-44 prompt: broke old/new, then rich new
+	pl.economy.points = 0
+	for on in [false, true]:
+		PromptLook.enabled = on
+		await _wait(12); await _snap(dir, "v1014_%s_prompt_broke_%s.png" % [tag, "new" if on else "old"])
+	pl.economy.points = 5000
+	await _wait(12); await _snap(dir, "v1014_%s_prompt_rich_new.png" % tag)
+	# 45-50 ammo: OK / LOW / EMPTY, old vs new (HUD corner)
+	var mag: int = a.weapon.mag_size
+	for st in [["ok", mag], ["low", 2], ["empty", 0]]:
+		a.rounds = st[1]
+		for on in [false, true]:
+			AmmoLook.enabled = on
+			await _wait(8); await _snap(dir, "v1014_%s_ammo_%s_%s.png" % [tag, st[0], "new" if on else "old"])
+	AmmoLook.enabled = true; PromptLook.enabled = true
+	# clip: 90 frames (15 fps, 6 s): the magazine drains one round every 6 frames, points flip broke -> rich at frame 45
+	pl.economy.points = 0; a.rounds = mag
+	for i in 90:
+		if i == 45: pl.economy.points = 5000
+		if i % 8 == 0 and a.rounds > 0: a.rounds -= 1
 		await _wait(1)
 		await _snap(dir.path_join("clip"), "f_%03d.png" % i)
 		await _wait(1)
