@@ -140,7 +140,7 @@ func _ready() -> void:
 	prompt_lbl = _lbl(28, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER); _place(prompt_lbl, Control.PRESET_CENTER, Vector2(0, PromptLook.PROMPT_Y), Vector2(900, 50))
 	banner_lbl = _lbl(64, Color(0.85, 0.08, 0.05), HORIZONTAL_ALIGNMENT_CENTER); _place(banner_lbl, Control.PRESET_CENTER, Vector2(0, -150), Vector2(1000, 90))
 	bark_lbl = _lbl(30, Color(1, 0.85, 0.3), HORIZONTAL_ALIGNMENT_CENTER); _place(bark_lbl, Control.PRESET_CENTER, Vector2(0, -60), Vector2(900, 50))
-	info_lbl = _lbl(24, Color(0.7, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER); _place(info_lbl, Control.PRESET_CENTER, Vector2(0, 170), Vector2(900, 40))
+	info_lbl = _lbl(24, Color(0.7, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER); _place(info_lbl, Control.PRESET_CENTER, Vector2(0, PromptLook.INFO_TOP_Y + 20.0), Vector2(900, 40))
 	ability_lbl = _lbl(20, Color(0.7, 0.85, 1)); _place(ability_lbl, Control.PRESET_BOTTOM_LEFT, Vector2(28, -130), Vector2(400, 30))
 	health_bar = _bar(Color(0.95, 0.12, 0.35)); _place(health_bar, Control.PRESET_BOTTOM_LEFT, Vector2(28, -90), Vector2(260, 16))
 	armor_bar = _bar(NEON_A); _place(armor_bar, Control.PRESET_BOTTOM_LEFT, Vector2(28, -66), Vector2(260, 12))
@@ -150,7 +150,7 @@ func _ready() -> void:
 	feed_lbl = _lbl(26, Color(1, 0.3, 0.2), HORIZONTAL_ALIGNMENT_CENTER); _place(feed_lbl, Control.PRESET_CENTER, Vector2(0, 60), Vector2(600, 40))
 	grenade_lbl = _lbl(22, Color(0.85, 0.85, 0.85), HORIZONTAL_ALIGNMENT_RIGHT); _place(grenade_lbl, Control.PRESET_BOTTOM_RIGHT, Vector2(-40, -140))
 	pu_lbl = _lbl(26, Color(1, 0.9, 0.4), HORIZONTAL_ALIGNMENT_CENTER); _place(pu_lbl, Control.PRESET_CENTER_BOTTOM, Vector2(0, -60), Vector2(700, 40))
-	pu_bars = Control.new(); pu_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE; _place(pu_bars, Control.PRESET_CENTER_BOTTOM, Vector2(0, -250), Vector2(PowerBarLook.CHIP_W, PowerBarLook.CHIP_H))
+	pu_bars = Control.new(); pu_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE; _place(pu_bars, Control.PRESET_CENTER_BOTTOM, Vector2(0, PowerBarLook.BOTTOM_OFFSET), Vector2(PowerBarLook.CHIP_W, PowerBarLook.CHIP_H))
 	pu_bars.draw.connect(_draw_pu_bars)
 	perk_chips = Control.new(); perk_chips.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); perk_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	perk_chips.draw.connect(_draw_perk_chips); add_child(perk_chips)
@@ -190,6 +190,15 @@ func set_touch_layout(on: bool) -> void:
 		fps_lbl.position.y = 186
 		perks_lbl.set_anchors_preset(Control.PRESET_TOP_LEFT); perks_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		perks_lbl.position = Vector2(28, 196)
+		# v10.15: prompt + info line wrap into the free centre band, clear of the button clusters
+		var cx := vp.x / 2.0 + PromptLook.TOUCH_DX * u
+		prompt_lbl.add_theme_font_size_override("font_size", PromptLook.TOUCH_FONT)
+		prompt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; prompt_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		prompt_lbl.size = Vector2(PromptLook.TOUCH_W * u, 84.0 * u)
+		prompt_lbl.position = Vector2(cx - prompt_lbl.size.x / 2.0, vp.y / 2.0 + PromptLook.TOUCH_PROMPT_Y * u - prompt_lbl.size.y / 2.0)
+		info_lbl.add_theme_font_size_override("font_size", 22)
+		info_lbl.size = Vector2(PromptLook.TOUCH_W * u, 70.0 * u)
+		info_lbl.position = Vector2(cx - info_lbl.size.x / 2.0, vp.y / 2.0 + PromptLook.TOUCH_INFO_TOP_Y * u)
 
 func _bar(c: Color) -> ProgressBar:
 	var b := ProgressBar.new(); b.show_percentage = false
@@ -326,7 +335,8 @@ func _draw_perk_chips() -> void:
 func _draw_prompt_plate() -> void:
 	if not PromptLook.enabled or prompt_lbl.text == "": return
 	var font := prompt_lbl.get_theme_font("font")
-	var sz := font.get_string_size(prompt_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28)
+	var fs := prompt_lbl.get_theme_font_size("font_size")
+	var sz := font.get_multiline_string_size(prompt_lbl.text, HORIZONTAL_ALIGNMENT_CENTER, PromptLook.TOUCH_W if touch_layout else -1.0, fs)
 	var w := sz.x + PromptLook.PAD.x * 2.0; var h := sz.y + PromptLook.PAD.y * 2.0
 	var cx := prompt_lbl.position.x + prompt_lbl.size.x * 0.5; var cy := prompt_lbl.position.y + prompt_lbl.size.y * 0.5
 	var r := Rect2(cx - w * 0.5, cy - h * 0.5, w, h)

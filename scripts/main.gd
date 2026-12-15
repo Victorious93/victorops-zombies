@@ -877,6 +877,7 @@ func _v1014shots(dir: String) -> void:
 ## of every tier. Run with --fixed-fps 30. VOZ_PRESET=high|low.
 func _v1015shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir.path_join("clip"))
+	if OS.get_environment("VOZ_TOUCH") != "": args["touch"] = "1"
 	start_game()
 	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
 	var pl := game.player

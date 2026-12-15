@@ -3,9 +3,15 @@ class_name PromptLook
 ## (or free), magenta-red = "need N more", light blue-white for plain prompts. Same cyan/magenta-red pair as the wall-gun
 ## frames from v10.11/v10.12. Pure functions; Hud draws the plate.
 
-const PROMPT_Y := 100.0       ## v10.15: prompt centre, px below screen centre (was 120; it crowded the info line)
-const INFO_TOP_Y := 150.0     ## top of the info line box, px below screen centre
+const PROMPT_Y := 46.0        ## v10.15: prompt centre, px below screen centre (was 120; it crowded the info line and the timer chips)
+const INFO_TOP_Y := 94.0      ## top of the info line box, px below screen centre (was 150; that sat on the weapon slots)
 const PLATE_HALF_H := 26.0    ## about half the plate height at 28 px text
+## v10.15 touch layout: the stick and button clusters cover the sides, so prompt and info line wrap into the free centre band.
+const TOUCH_W := 390.0        ## wrap width of prompt and info line
+const TOUCH_DX := -160.0      ## band centre, px left of screen centre (the right-hand button cluster is wider; bomb button starts ~694 px)
+const TOUCH_PROMPT_Y := 34.0  ## two-line prompt centre, px below screen centre
+const TOUCH_INFO_TOP_Y := 84.0
+const TOUCH_FONT := 24
 const AFFORD := Color(0.0, 0.9, 1.0)
 const COLD := Color(0.95, 0.2, 0.55)
 const PLAIN := Color(0.78, 0.9, 1.0)

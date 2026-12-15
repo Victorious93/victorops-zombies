@@ -53,3 +53,16 @@ func test_popup_toggle_default_on():
 func test_manual_mentions_popups():
 	var src := FileAccess.get_file_as_string("res://scripts/game/help_panel.gd")
 	assert_true(src.contains("Points popups grow with the gain"))
+
+func test_timer_chips_sit_above_the_prompt_plate():
+	assert_lt(PowerBarLook.bars_bottom_y(), PromptLook.PROMPT_Y - PromptLook.PLATE_HALF_H - 20.0)
+
+func test_timer_chips_clear_the_round_banner():
+	# banner is centred at -150 and 90 tall; chip text starts about 8 px under the chip row top
+	var chip_top := PowerBarLook.BOTTOM_OFFSET + 360.0 - PowerBarLook.CHIP_H
+	assert_gt(chip_top, -150.0 + 45.0 + 10.0)
+
+func test_touch_prompt_band_is_narrow_and_left_of_centre():
+	assert_lt(PromptLook.TOUCH_W, 500.0)
+	assert_lt(PromptLook.TOUCH_DX, 0.0)
+	assert_gt(PromptLook.TOUCH_INFO_TOP_Y, PromptLook.TOUCH_PROMPT_Y + 42.0)
