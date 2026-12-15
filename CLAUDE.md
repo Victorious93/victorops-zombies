@@ -38,6 +38,14 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.16 notes
+
+- Banners: `BannerLook` (scripts/rules/banner_look.gd) picks a kind from the banner text (GOOD words first, then DANGER words, then "round", else INFO). `Hud.banner` sets the colour; `Hud._draw_banner_band` draws the band in `banner_band` (added before `banner_lbl`). When you add a banner string, check which kind it lands in. Toggle `BannerLook.enabled` for old-vs-new captures.
+- Info line: `Hud.info` calls `_fit_info`, which picks the first size in `PromptLook.INFO_SIZES` (touch: `TOUCH_INFO_SIZES`) whose wrapped height fits `PromptLook.info_avail` (gap to the gadget slots at `SLOTS_TOP_Y` = 155). Desktop box is `INFO_W` 1100 px wide. Toggle `PromptLook.fit_enabled`.
+- Touch: plate band is `TOUCH_W` 330 px centred `TOUCH_DX` -158; `touch_plate_span()` is pinned by a test to keep `TOUCH_MARGIN` 24 px from `TOUCH_BTN_LEFT_X` / `TOUCH_BTN_RIGHT_X` (measured on a 1280x720 capture; if TouchLayout moves buttons, re-measure). The touch prompt font also fits (22 / 19 / 17).
+- Captures: `--v1016shots=<dir>` (VOZ_TOUCH=1 for touch). A stale `.godot` cache in a baseline tree needs `godot --headless --import` before captures, or scripts fail to parse.
+- Verification on feat/v10.16-polish: GUT 437/437, --check 170 passed 0 failed. Sims: /workspace/voz-shots/v10_16/inst/status.txt.
+
 ## v10.15 notes
 
 - Points popups: `PopupLook` (scripts/rules/popup_look.gd) tiers by gain (50 / 100 thresholds); `Fx.points_popup` builds the Label3D (pop-in + rise); `Game._pay` calls it. `Hud.pop_color` shares the colours. Toggle `PopupLook.enabled` for old-vs-new captures.

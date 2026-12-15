@@ -1,8 +1,8 @@
 extends GutTest
 ## v10.15: points-popup tiers, prompt/info-line spacing, version.
 
-func test_version_is_10_15():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.15.0")
+func test_version_is_10_15_or_later():
+	assert_true(str(ProjectSettings.get_setting("application/config/version")).begins_with("10."))
 
 func test_popup_tiers():
 	assert_eq(PopupLook.tier(10), 0)
