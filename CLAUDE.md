@@ -38,6 +38,15 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.18 notes
+
+- Hit markers: `HitLook` (scripts/rules/hit_look.gd) colours by `GunFeel.Mark`; `Hud._draw_center` draws outline + marker + kill ring; `Hud.hitmarker` sets the duration from `HitLook.duration`. Toggle `HitLook.enabled`.
+- Damage arcs: `DamageLook` (radius snap-in, width, colour); `Hud._draw_center` draws the under-stroke and arc. Toggle `DamageLook.enabled`.
+- Downed plate geometry: `LastStandLook.LABEL_Y` 34, `BAR_DY` 32, `PAD` 6 (plate 2..84 px from centre; info line top at 94). A GUT test keeps an 8 px gap. The downed banners are short ("LAST STAND", "DOWN", 1.8 s) because the plate carries the status text.
+- Touch banners: `BannerLook.touch_fit` returns size + lines (one line at 64/52/44, else two lines at 44/40); `band_height` and `centre_y` grow the band upward so it stays above the timer chips. Toggle `BannerLook.touch_wrap`.
+- Captures: `--v1018shots=<dir>` exists (VOZ_TOUCH=1 for touch) but was not run this cycle: the shared box had a load average of 150-220 and under 1 GB free, so every capture timed out. Run it before relying on the visuals.
+- Verification on feat/v10.18-polish: GUT 464/464, --check 170 passed 0 failed.
+
 ## v10.17 notes
 
 - Banners take an explicit kind: `hud.banner(text, dur, BannerLook.Kind.X)`. AUTO (the default) still guesses from keywords, but a GUT test fails if `game.gd` or `crate_node.gd` has a banner call without a kind. Round banners use `WaveSequence.banner_kind(round)`.
