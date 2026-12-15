@@ -38,6 +38,15 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.17 notes
+
+- Banners take an explicit kind: `hud.banner(text, dur, BannerLook.Kind.X)`. AUTO (the default) still guesses from keywords, but a GUT test fails if `game.gd` or `crate_node.gd` has a banner call without a kind. Round banners use `WaveSequence.banner_kind(round)`.
+- Touch banner: `Hud._place_banner` confines it to `BannerLook.TOUCH_X0..TOUCH_X1` (300..870 on the 1280x720 design; the knife button starts at ~891, the perk chips end at ~285) and fits the font with `BannerLook.fit_line`. Toggle `BannerLook.touch_confine` for old-vs-new captures.
+- Info line: `PromptLook.fit_text` tries the sizes, then the first sentence (+ ellipsis), then whole words (+ ellipsis) at the smallest size. Sizes are `INFO_SIZES` [24, 20, 17] and `TOUCH_INFO_SIZES` [22, 19, 16]; nothing renders under 16 px.
+- Downed: `LastStandLook` + `Hud._place_stand` / `_draw_stand_plate`. It reuses the prompt slot (+40 from centre) because `Game._update_prompt` clears the prompt while downed; on touch it uses the centre band. Plate stays between the timer chips and the info line (GUT pins it). Toggle `LastStandLook.enabled`.
+- Captures: `--v1017shots=<dir>` (VOZ_TOUCH=1 for the touch banners, hint and downed).
+- Verification on feat/v10.17-polish: GUT 451/451, --check 170 passed 0 failed. Sims: /workspace/voz-shots/v10_17/inst/status.txt.
+
 ## v10.16 notes
 
 - Banners: `BannerLook` (scripts/rules/banner_look.gd) picks a kind from the banner text (GOOD words first, then DANGER words, then "round", else INFO). `Hud.banner` sets the colour; `Hud._draw_banner_band` draws the band in `banner_band` (added before `banner_lbl`). When you add a banner string, check which kind it lands in. Toggle `BannerLook.enabled` for old-vs-new captures.

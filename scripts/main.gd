@@ -40,6 +40,7 @@ func _ready() -> void:
 	elif args.has("v1014shots"): _v1014shots(args["v1014shots"])
 	elif args.has("v1015shots"): _v1015shots(args["v1015shots"])
 	elif args.has("v1016shots"): _v1016shots(args["v1016shots"])
+	elif args.has("v1017shots"): _v1017shots(args["v1017shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -194,7 +195,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots", "v1017shots"]:
 		if args.has(k): return true
 	return false
 
@@ -982,6 +983,57 @@ func _v1016shots(dir: String) -> void:
 		await _wait(1)
 		await _snap(dir.path_join("clip"), "f_%03d.png" % i)
 		await _wait(1)
+	get_tree().quit()
+
+## --v1017shots=<dir>: touch banners (confined vs the old wide band), a long touch hint, and the downed plate (old text vs
+## plate, bleeding out and getting up), plus a clip (clip/f_###.png) of the bleed-out bar draining. Run with --fixed-fps 30;
+## VOZ_TOUCH=1 for the touch layout (banners, hint, downed); desktop does the downed shots and the clip. VOZ_PRESET=high|low.
+func _v1017shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir.path_join("clip"))
+	if OS.get_environment("VOZ_TOUCH") != "": args["touch"] = "1"
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	var touch := OS.get_environment("VOZ_TOUCH") != ""
+	if touch: tag += "_touch"
+	game.round = 6
+	for pk in Perks.ALL: pl.perks[pk] = true
+	game.power.activate("doublepay"); game.power.activate("onetouch"); game.power.timers["onetouch"] = 9.0; game.power.timers["doublepay"] = 21.0
+	await _wait(8)
+	if touch:
+		var texts := ["LAST STAND · bleeding out", "Power restored", "Round 7 · THE WARDEN"]
+		var kinds := [BannerLook.Kind.DANGER, BannerLook.Kind.GOOD, BannerLook.Kind.DANGER]
+		for on in [false, true]:
+			BannerLook.touch_confine = on
+			for k in texts.size():
+				game.hud.banner(texts[k], 30.0, kinds[k])
+				await _wait(4); await _snap(dir, "v1017_%s_banner%d_%s.png" % [tag, k, "new" if on else "old"])
+		BannerLook.touch_confine = true
+		game.hud.banner("", 0.0)
+		game.hud.info("Overcharge Forge and tonic machines are online. Hold USE on a barricade to rebuild it, and keep moving: the horde always finds a slow target.", 30.0)
+		await _wait(8); await _snap(dir, "v1017_%s_info_long_new.png" % tag)
+		game.hud.info("", 0.0)
+	# downed: without Lazarus (bleed out), then with it (getting up)
+	pl.perks.erase("lazarus")
+	pl.go_down(); game.hud.banner("", 0.0)
+	for on in [false, true]:
+		LastStandLook.enabled = on
+		pl.last_stand.left = 7.0; await _wait(6); await _snap(dir, "v1017_%s_down_bleed_%s.png" % [tag, "new" if on else "old"])
+	LastStandLook.enabled = true
+	pl.last_stand.left = 2.0; await _wait(6); await _snap(dir, "v1017_%s_down_bleed_blink.png" % tag)
+	pl.last_stand.will_revive = true; pl.last_stand.left = 3.0; await _wait(6); await _snap(dir, "v1017_%s_down_revive_new.png" % tag)
+	if touch:
+		get_tree().quit(); return
+	pl.last_stand.will_revive = false; pl.last_stand.left = 9.0
+	for i in 90:
+		await _wait(1)
+		await _snap(dir.path_join("clip"), "f_%03d.png" % i)
+		await _wait(1)
+		if pl.last_stand.left < 1.2: pl.last_stand.left = 1.2
 	get_tree().quit()
 
 ## --v8shots=<dir>: menu, the Service Passage door prompt, the between-round countdown and the results screen.
