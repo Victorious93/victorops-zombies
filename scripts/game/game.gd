@@ -873,9 +873,9 @@ func on_player_downed(p: Player) -> void:
 	sfx.play("downed", 0)
 	tint = 1.0
 	if p.last_stand.will_revive:
-		hud.banner("DOWN · Lazarus Fizz kicking in", 3.0, BannerLook.Kind.DANGER)
+		hud.banner("DOWN", 1.8, BannerLook.Kind.DANGER)
 	else:
-		hud.banner("LAST STAND · bleeding out", 3.0, BannerLook.Kind.DANGER)
+		hud.banner("LAST STAND", 1.8, BannerLook.Kind.DANGER)
 
 func on_player_revived(p: Player) -> void:
 	hud.banner("Back on your feet", 2.0, BannerLook.Kind.GOOD); sfx.play("perk", -4)

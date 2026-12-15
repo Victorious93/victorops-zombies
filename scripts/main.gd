@@ -41,6 +41,7 @@ func _ready() -> void:
 	elif args.has("v1015shots"): _v1015shots(args["v1015shots"])
 	elif args.has("v1016shots"): _v1016shots(args["v1016shots"])
 	elif args.has("v1017shots"): _v1017shots(args["v1017shots"])
+	elif args.has("v1018shots"): _v1018shots(args["v1018shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -195,7 +196,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots", "v1017shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots", "v1017shots", "v1018shots"]:
 		if args.has(k): return true
 	return false
 
@@ -1034,6 +1035,76 @@ func _v1017shots(dir: String) -> void:
 		await _snap(dir.path_join("clip"), "f_%03d.png" % i)
 		await _wait(1)
 		if pl.last_stand.left < 1.2: pl.last_stand.left = 1.2
+	get_tree().quit()
+
+## --v1018shots=<dir>: hit markers (all five kinds), damage arcs, the downed plate under an info line, wrapped touch banners
+## (touch only) and a clip (clip/f_###.png) of rotating hit markers with damage arcs. Run with --fixed-fps 30; VOZ_TOUCH=1
+## for the touch layout; VOZ_PRESET=high|low.
+func _v1018shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir.path_join("clip"))
+	if OS.get_environment("VOZ_TOUCH") != "": args["touch"] = "1"
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	var touch := OS.get_environment("VOZ_TOUCH") != ""
+	if touch: tag += "_touch"
+	game.round = 6
+	pl.global_position = Vector3(0, 0.1, 3); pl.yaw = 0.0; pl.pitch = 0.0
+	if touch:
+		var long_text := "Pact Stone: Endure one round unbroken"
+		game.power.activate("doublepay"); game.power.activate("onetouch"); game.power.timers["onetouch"] = 9.0; game.power.timers["doublepay"] = 21.0
+		await _wait(6)
+		for on in [false, true]:
+			BannerLook.touch_wrap = on
+			game.hud.banner(long_text, 30.0, BannerLook.Kind.GOOD)
+			await _wait(4); await _snap(dir, "v1018_%s_banner_long_%s.png" % [tag, "new" if on else "old"])
+		BannerLook.touch_wrap = true
+		game.hud.banner("", 0.0)
+	# hit markers: body, head, armour, kill, headshot kill - old white/red vs the neon set
+	var kinds := [[false, false, false], [false, true, false], [false, false, true], [true, false, false], [true, true, false]]
+	for on in [false, true]:
+		HitLook.enabled = on
+		for k in kinds.size():
+			game.hud.hitmarker(kinds[k][0], kinds[k][1], kinds[k][2])
+			await _wait(2); await _snap(dir, "v1018_%s_hit%d_%s.png" % [tag, k, "new" if on else "old"])
+			await _wait(14)
+	HitLook.enabled = true
+	# damage arcs: one front-right, one behind-left
+	for on in [false, true]:
+		DamageLook.enabled = on
+		game.hud.dmg_marks.clear()
+		game.hud.damage_flash(NAN, pl.global_position + Vector3(3.0, 0.0, -4.0))
+		game.hud.damage_flash(NAN, pl.global_position + Vector3(-3.0, 0.0, 3.0))
+		await _wait(3); await _snap(dir, "v1018_%s_arcs_early_%s.png" % [tag, "new" if on else "old"])
+		await _wait(6); await _snap(dir, "v1018_%s_arcs_%s.png" % [tag, "new" if on else "old"])
+		await _wait(40)
+	DamageLook.enabled = true
+	game.hud.dmg_marks.clear()
+	# downed plate under an info line (the gap to the info line), old v10.17 geometry is the baseline build
+	pl.perks.erase("lazarus")
+	pl.go_down()
+	game.hud.info("Overcharge Forge and tonic machines are online", 30.0)
+	await _wait(8); await _snap(dir, "v1018_%s_down_banner_plate.png" % tag)
+	game.hud.banner("", 0.0)
+	pl.last_stand.left = 7.0; await _wait(6); await _snap(dir, "v1018_%s_down_info.png" % tag)
+	if touch:
+		get_tree().quit(); return
+	pl.last_stand.left = 9.0
+	game.hud.info("", 0.0)
+	pl.revive(); game.hud.banner("", 0.0)
+	# clip: a hit marker of a rotating kind every 8 frames, damage arcs every 30
+	for i in 90:
+		if i % 8 == 0:
+			var kd: Array = kinds[(i / 8) % kinds.size()]
+			game.hud.hitmarker(kd[0], kd[1], kd[2])
+		if i % 30 == 4: game.hud.damage_flash(NAN, pl.global_position + Vector3([3.0, -3.0, 0.0][(i / 30) % 3], 0.0, [-4.0, 3.0, -5.0][(i / 30) % 3]))
+		await _wait(1)
+		await _snap(dir.path_join("clip"), "f_%03d.png" % i)
+		await _wait(1)
 	get_tree().quit()
 
 ## --v8shots=<dir>: menu, the Service Passage door prompt, the between-round countdown and the results screen.

@@ -11,7 +11,10 @@ const TOUCH_X1 := 870.0        ## the knife button starts at ~891
 const TOUCH_PAD_X := 30.0
 const TOUCH_BTN_X := 891.0     ## left edge of the top-right button cluster (measured)
 const TOUCH_LEFT_X := 285.0    ## right edge of the left perk chips (measured)
-const TOUCH_SIZES := [64, 52, 44, 36]
+const TOUCH_SIZES := [64, 52, 44]
+const TOUCH_WRAP_SIZES := [44, 40]   ## v10.18: when one line would need under 44 px, wrap to two lines at these sizes
+const BANNER_BOTTOM_MAX := -100.0   ## a wrapped banner grows upward so its band stays clear of the timer chips
+static var touch_wrap := true      ## capture toggle (off = v10.17: shrink a single line down to 36 px)
 static var touch_confine := true   ## capture toggle (off = the v10.16 wide centred banner on touch)
 const MAGENTA := Color(1.0, 0.17, 0.84)    ## fleet #FF2BD6
 const CYAN := Color(0.0, 0.9, 1.0)         ## fleet #00E5FF
@@ -61,3 +64,29 @@ static func fit_line(font: Font, text: String, width: float, sizes: Array) -> in
 ## 1 while the banner has time, fading to 0 over the last FADE seconds.
 static func alpha(left: float) -> float:
 	return clampf(left / FADE, 0.0, 1.0)
+
+## v10.18 touch fit: {"size": int, "lines": int}. One line at the largest size that fits; otherwise wrap into at most
+## two lines at the first wrap size that fits; never below the smallest wrap size.
+static func touch_fit(font: Font, text: String, width: float) -> Dictionary:
+	if not touch_wrap:
+		var all: Array = TOUCH_SIZES + [36]
+		return {"size": fit_line(font, text, width, all), "lines": 1}
+	for sz in TOUCH_SIZES:
+		if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x <= width: return {"size": sz, "lines": 1}
+	for sz in TOUCH_WRAP_SIZES:
+		var lines := wrap_lines(font, text, width, sz)
+		if lines <= 2: return {"size": sz, "lines": lines}
+	return {"size": TOUCH_WRAP_SIZES.back(), "lines": wrap_lines(font, text, width, TOUCH_WRAP_SIZES.back())}
+
+static func wrap_lines(font: Font, text: String, width: float, size: int) -> int:
+	var h := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, width, size).y
+	return maxi(1, roundi(h / font.get_height(size)))
+
+## Banner centre, px from screen centre: -150 for one line, higher for wrapped banners.
+static func centre_y(band_h: float) -> float:
+	return minf(-150.0, BANNER_BOTTOM_MAX - band_h * 0.5)
+
+## Band height for a fitted banner (one line = BAND_H).
+static func band_height(size: int, lines: int, font: Font) -> float:
+	if lines <= 1: return BAND_H
+	return lines * (font.get_height(size) + 3.0) + 24.0

@@ -1,8 +1,8 @@
 extends GutTest
 ## v10.17: explicit banner kinds, touch banner confinement, info-line shortening, downed plate, version.
 
-func test_version_is_10_17():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.17.0")
+func test_version_is_10_17_or_later():
+	assert_true(str(ProjectSettings.get_setting("application/config/version")).begins_with("10."))
 
 func test_explicit_kind_overrides_keyword_guess():
 	assert_eq(BannerLook.resolve("Power restored", BannerLook.AUTO), BannerLook.Kind.GOOD)
@@ -35,9 +35,9 @@ func test_touch_banner_text_shrinks_to_fit_the_band():
 	var font := ThemeDB.fallback_font
 	var w := BannerLook.TOUCH_X1 - BannerLook.TOUCH_X0 - BannerLook.TOUCH_PAD_X * 2.0
 	var long_text := "LAST STAND · bleeding out"
-	var sz := BannerLook.fit_line(font, long_text, w, BannerLook.TOUCH_SIZES)
-	assert_lt(sz, 64)
-	assert_lte(font.get_string_size(long_text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x, w)
+	var fit := BannerLook.touch_fit(font, long_text, w)
+	assert_true(fit.size < 64 or fit.lines > 1)
+	if fit.lines == 1: assert_lte(font.get_string_size(long_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fit.size).x, w)
 	assert_eq(BannerLook.fit_line(font, "Round 6", w, BannerLook.TOUCH_SIZES), 64)
 
 func test_info_fit_text_keeps_short_text_and_shortens_long_text():
