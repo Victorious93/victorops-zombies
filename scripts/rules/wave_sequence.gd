@@ -60,6 +60,11 @@ static func banner(round: int) -> String:
 	if ZombieTypes.brute_count(round) > 0: return "Round %d · BRUTE" % round
 	return "Round %d" % round
 
+## v10.17: banner style for a round banner - bosses and brutes warn, the rest is the plain round colour.
+static func banner_kind(round: int) -> int:
+	if Rounds.is_boss(round) or ZombieTypes.brute_count(round) > 0: return BannerLook.Kind.DANGER
+	return BannerLook.Kind.ROUND
+
 ## Per-round table for tests, tuning and the README.
 static func row(round: int) -> Dictionary:
 	return {

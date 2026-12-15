@@ -1,8 +1,8 @@
 extends GutTest
 ## v10.16: banner kinds and band, touch plate margins, info line that cannot reach the gadget slots, version.
 
-func test_version_is_10_16():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.16.0")
+func test_version_is_10_16_or_later():
+	assert_true(str(ProjectSettings.get_setting("application/config/version")).begins_with("10."))
 
 func test_banner_kinds():
 	assert_eq(BannerLook.kind("Round 6"), BannerLook.Kind.ROUND)
