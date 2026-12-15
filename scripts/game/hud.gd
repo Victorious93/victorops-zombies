@@ -9,6 +9,7 @@ var ammo_lbl: Label
 var weapon_lbl: Label
 var prompt_lbl: Label
 var banner_lbl: Label
+var banner_band: Control         ## v10.16 dark band + neon edge lines behind the banner
 var bark_lbl: Label
 var info_lbl: Label
 var perks_lbl: Label
@@ -138,9 +139,11 @@ func _ready() -> void:
 	prompt_plate = Control.new(); prompt_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); prompt_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prompt_plate.draw.connect(_draw_prompt_plate); add_child(prompt_plate)
 	prompt_lbl = _lbl(28, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER); _place(prompt_lbl, Control.PRESET_CENTER, Vector2(0, PromptLook.PROMPT_Y), Vector2(900, 50))
+	banner_band = Control.new(); banner_band.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); banner_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner_band.draw.connect(_draw_banner_band); add_child(banner_band); banner_band.visible = false
 	banner_lbl = _lbl(64, Color(0.85, 0.08, 0.05), HORIZONTAL_ALIGNMENT_CENTER); _place(banner_lbl, Control.PRESET_CENTER, Vector2(0, -150), Vector2(1000, 90))
 	bark_lbl = _lbl(30, Color(1, 0.85, 0.3), HORIZONTAL_ALIGNMENT_CENTER); _place(bark_lbl, Control.PRESET_CENTER, Vector2(0, -60), Vector2(900, 50))
-	info_lbl = _lbl(24, Color(0.7, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER); _place(info_lbl, Control.PRESET_CENTER, Vector2(0, PromptLook.INFO_TOP_Y + 20.0), Vector2(900, 40))
+	info_lbl = _lbl(24, Color(0.7, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER); _place(info_lbl, Control.PRESET_CENTER, Vector2(0, PromptLook.INFO_TOP_Y + 20.0), Vector2(PromptLook.INFO_W, 40))
 	ability_lbl = _lbl(20, Color(0.7, 0.85, 1)); _place(ability_lbl, Control.PRESET_BOTTOM_LEFT, Vector2(28, -130), Vector2(400, 30))
 	health_bar = _bar(Color(0.95, 0.12, 0.35)); _place(health_bar, Control.PRESET_BOTTOM_LEFT, Vector2(28, -90), Vector2(260, 16))
 	armor_bar = _bar(NEON_A); _place(armor_bar, Control.PRESET_BOTTOM_LEFT, Vector2(28, -66), Vector2(260, 12))
@@ -196,7 +199,7 @@ func set_touch_layout(on: bool) -> void:
 		prompt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; prompt_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		prompt_lbl.size = Vector2(PromptLook.TOUCH_W * u, 84.0 * u)
 		prompt_lbl.position = Vector2(cx - prompt_lbl.size.x / 2.0, vp.y / 2.0 + PromptLook.TOUCH_PROMPT_Y * u - prompt_lbl.size.y / 2.0)
-		info_lbl.add_theme_font_size_override("font_size", 22)
+		info_lbl.add_theme_font_size_override("font_size", PromptLook.TOUCH_INFO_SIZES[0])
 		info_lbl.size = Vector2(PromptLook.TOUCH_W * u, 70.0 * u)
 		info_lbl.position = Vector2(cx - info_lbl.size.x / 2.0, vp.y / 2.0 + PromptLook.TOUCH_INFO_TOP_Y * u)
 
@@ -336,7 +339,7 @@ func _draw_prompt_plate() -> void:
 	if not PromptLook.enabled or prompt_lbl.text == "": return
 	var font := prompt_lbl.get_theme_font("font")
 	var fs := prompt_lbl.get_theme_font_size("font_size")
-	var sz := font.get_multiline_string_size(prompt_lbl.text, HORIZONTAL_ALIGNMENT_CENTER, PromptLook.TOUCH_W if touch_layout else -1.0, fs)
+	var sz := font.get_multiline_string_size(prompt_lbl.text, HORIZONTAL_ALIGNMENT_CENTER, prompt_lbl.size.x if touch_layout else -1.0, fs)
 	var w := sz.x + PromptLook.PAD.x * 2.0; var h := sz.y + PromptLook.PAD.y * 2.0
 	var cx := prompt_lbl.position.x + prompt_lbl.size.x * 0.5; var cy := prompt_lbl.position.y + prompt_lbl.size.y * 0.5
 	var r := Rect2(cx - w * 0.5, cy - h * 0.5, w, h)
@@ -497,12 +500,39 @@ func show_pause(on: bool) -> void:
 
 func banner(text: String, dur := 3.0) -> void:
 	banner_lbl.text = text; banner_t = dur
+	banner_lbl.add_theme_color_override("font_color", BannerLook.color(text))
+	banner_band.queue_redraw()
+
+## v10.16 band behind the banner, tinted by kind.
+func _draw_banner_band() -> void:
+	if not BannerLook.enabled or banner_lbl.text == "": return
+	var font := banner_lbl.get_theme_font("font")
+	var tw := font.get_string_size(banner_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, banner_lbl.get_theme_font_size("font_size")).x
+	var w := BannerLook.band_width(tw)
+	var cx := banner_lbl.position.x + banner_lbl.size.x * 0.5; var cy := banner_lbl.position.y + banner_lbl.size.y * 0.5
+	var r := Rect2(cx - w * 0.5, cy - BannerLook.BAND_H * 0.5, w, BannerLook.BAND_H)
+	var c := BannerLook.color(banner_lbl.text)
+	banner_band.draw_rect(r, BannerLook.BAND_BG)
+	banner_band.draw_rect(Rect2(r.position, Vector2(w, BannerLook.EDGE)), Color(c.r, c.g, c.b, 0.9))
+	banner_band.draw_rect(Rect2(r.position + Vector2(0, BannerLook.BAND_H - BannerLook.EDGE), Vector2(w, BannerLook.EDGE)), Color(c.r, c.g, c.b, 0.9))
 
 func bark(text: String) -> void:
 	bark_lbl.text = text; bark_t = Barks.DURATION
 
 func info(text: String, hold := 1.0) -> void:
 	info_lbl.text = text; info_lbl.modulate.a = 1.0; info_hold = hold
+	_fit_info()
+
+## v10.16: a long info line shrinks (24 -> 20 -> 17 px) so two wrapped lines stay clear of the gadget slots.
+func _fit_info() -> void:
+	var sizes: Array = PromptLook.TOUCH_INFO_SIZES if touch_layout else PromptLook.INFO_SIZES
+	var sz: int = sizes[0]
+	if PromptLook.fit_enabled:
+		sz = PromptLook.fit_size(info_lbl.get_theme_font("font"), info_lbl.text, info_lbl.size.x, PromptLook.info_avail(touch_layout) * u_scale(), sizes)
+	info_lbl.add_theme_font_size_override("font_size", sz)
+
+func u_scale() -> float:
+	return get_viewport().get_visible_rect().size.y / 720.0
 
 var dmg_marks: Array = []  ## [{from: Vector3, t: float}]
 var desat := 0.0
@@ -565,6 +595,8 @@ func _process(dt: float) -> void:
 	var pr: String = game.current_prompt
 	var touch_on: bool = game.touch != null and game.touch.visible
 	prompt_lbl.text = "" if pr == "" else ("%s %s" % ["[USE]" if touch_on else "[E]", pr])
+	if touch_layout and pr != "":
+		prompt_lbl.add_theme_font_size_override("font_size", PromptLook.fit_size(prompt_lbl.get_theme_font("font"), prompt_lbl.text, prompt_lbl.size.x, PromptLook.TOUCH_PROMPT_MAX_H * u_scale(), PromptLook.TOUCH_PROMPT_SIZES))
 	prompt_lbl.add_theme_color_override("font_color", PromptLook.color_for(pr) if PromptLook.enabled and pr != "" else Color.WHITE)
 	prompt_plate.queue_redraw()
 	count_lbl.text = countdown_text(game.round + 1, game.intermission) if game.auto_rounds and not game.over else ""
@@ -590,6 +622,9 @@ func _process(dt: float) -> void:
 	round_lbl.scale = round_lbl.scale.lerp(Vector2.ONE, clampf(dt * 3, 0, 1))
 	grenade_lbl.text = "Grenades %d  ·  Knife [V]" % p.equipment.grenades if not touch_layout else "Grenades %d" % p.equipment.grenades
 	banner_t -= dt; banner_lbl.visible = banner_t > 0
+	banner_band.visible = banner_lbl.visible and BannerLook.enabled
+	var ba := BannerLook.alpha(banner_t) if BannerLook.enabled else 1.0
+	banner_lbl.modulate.a = ba; banner_band.modulate.a = ba
 	bark_t -= dt; bark_lbl.visible = bark_t > 0
 	info_hold -= dt
 	if info_hold <= 0.0: info_lbl.modulate.a = maxf(0.0, info_lbl.modulate.a - dt * 0.5)

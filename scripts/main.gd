@@ -39,6 +39,7 @@ func _ready() -> void:
 	elif args.has("v1013shots"): _v1013shots(args["v1013shots"])
 	elif args.has("v1014shots"): _v1014shots(args["v1014shots"])
 	elif args.has("v1015shots"): _v1015shots(args["v1015shots"])
+	elif args.has("v1016shots"): _v1016shots(args["v1016shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -193,7 +194,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots"]:
 		if args.has(k): return true
 	return false
 
@@ -922,6 +923,62 @@ func _v1015shots(dir: String) -> void:
 	# clip: 90 frames (15 fps), a popup of a rotating tier every 10 frames
 	for i in 90:
 		if i % 10 == 0: game.fx.points_popup(base + lat * ((i / 10) % 3 - 1) * 0.9, [10, 60, 130][(i / 10) % 3])
+		await _wait(1)
+		await _snap(dir.path_join("clip"), "f_%03d.png" % i)
+		await _wait(1)
+	get_tree().quit()
+
+## --v1016shots=<dir>: banners old vs new (four kinds), a long two-line info line old vs new, the wall-gun prompt with a
+## long info line, and a clip (clip/f_###.png) of rotating banners. Run with --fixed-fps 30; VOZ_TOUCH=1 for the touch
+## layout (prompt, long info line only); VOZ_PRESET=high|low.
+func _v1016shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir.path_join("clip"))
+	if OS.get_environment("VOZ_TOUCH") != "": args["touch"] = "1"
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	var touch := OS.get_environment("VOZ_TOUCH") != ""
+	if touch: tag += "_touch"
+	game.round = 6
+	var long_info := "Overcharge Forge and tonic machines are online. Hold USE on a barricade to rebuild it, and keep moving: the horde always finds a slow target."
+	var texts := ["Round 6", "Power restored", "LAST STAND · bleeding out", "Quickhand Draught"]
+	if not touch:
+		for on in [false, true]:
+			BannerLook.enabled = on
+			for k in texts.size():
+				game.hud.banner(texts[k], 30.0)
+				await _wait(4); await _snap(dir, "v1016_%s_banner%d_%s.png" % [tag, k, "new" if on else "old"])
+		BannerLook.enabled = true
+		game.hud.banner("", 0.0)
+	var frames: Array = game.map.find_children("*WallFrame*", "MeshInstance3D", true, false)
+	var f0: MeshInstance3D = frames[0]
+	var zface := (f0.mesh as BoxMesh).size.z <= 0.021
+	var n := Vector3(0, 0, 1) if zface else Vector3(1, 0, 0)
+	var c := f0.global_position
+	if n.dot(-c) < 0.0: n = -n
+	var feet := Vector3(c.x, 0.1, c.z) + n * 1.2
+	pl.global_position = feet; pl.velocity = Vector3.ZERO
+	var look := Vector3(c.x, 1.2, c.z)
+	pl.yaw = atan2(-(look.x - feet.x), -(look.z - feet.z)); pl.pitch = 0.0
+	pl.economy.points = 0
+	for fit in ([true] if touch else [false, true]):
+		PromptLook.fit_enabled = fit
+		game.hud.info(long_info, 30.0)
+		await _wait(12); await _snap(dir, "v1016_%s_info2_%s.png" % [tag, "new" if fit else "old"])
+	PromptLook.fit_enabled = true
+	if touch:
+		pl.economy.points = 5000
+		await _wait(12); await _snap(dir, "v1016_%s_info2_rich.png" % tag)
+		get_tree().quit(); return
+	# clip: 90 frames (15 fps), a banner of a rotating kind every 22 frames
+	pl.global_position = Vector3(0, 0.1, 3); pl.yaw = 0.0
+	game.hud.info("", 0.0)
+	for i in 90:
+		if i % 22 == 0: game.hud.banner(texts[(i / 22) % texts.size()], 1.5)
 		await _wait(1)
 		await _snap(dir.path_join("clip"), "f_%03d.png" % i)
 		await _wait(1)
