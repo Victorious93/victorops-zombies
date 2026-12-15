@@ -38,6 +38,14 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.15 notes
+
+- Points popups: `PopupLook` (scripts/rules/popup_look.gd) tiers by gain (50 / 100 thresholds); `Fx.points_popup` builds the Label3D (pop-in + rise); `Game._pay` calls it. `Hud.pop_color` shares the colours. Toggle `PopupLook.enabled` for old-vs-new captures.
+- Centre-screen stack (720 px design height, offsets from screen centre): timer chips bottom `PowerBarLook.bars_bottom_y()` ~ -26, prompt plate centre `PromptLook.PROMPT_Y` 46, info line top `PromptLook.INFO_TOP_Y` 94, weapon slots from ~152. GUT tests pin the gaps; keep them if you move anything.
+- Touch: `Hud.set_touch_layout` wraps prompt + info line into `PromptLook.TOUCH_W` (390 px) centred `TOUCH_DX` left of centre so the right-hand button cluster does not cover them; the plate measures wrapped text.
+- Captures: `--v1015shots=<dir>` (desktop) or with `VOZ_TOUCH=1` (touch; sets args["touch"] before start_game). Popup clip frames in <dir>/clip.
+- Verification on feat/v10.15-polish: GUT 426/426, --check 170 passed 0 failed. Sims: /workspace/voz-shots/v10_15/inst/status.txt.
+
 ## v10.14 notes
 
 - Prompt plate: `PromptLook` (scripts/rules/prompt_look.gd) colours by the text from `Game.price_text` ("(need N more)" = unaffordable, " points" = affordable); `Hud._draw_prompt_plate` draws the dark plate in the `prompt_plate` Control added before `prompt_lbl`. If you change price_text wording, update PromptLook (a GUT test pins it).
