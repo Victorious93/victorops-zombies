@@ -106,7 +106,7 @@ func _ready() -> void:
 	_start_music()
 	crate.use_extra(settings.extra_guns)
 	apply_settings()
-	hud.banner("Hold the line", 3.0)
+	hud.banner("Hold the line", 3.0, BannerLook.Kind.ROUND)
 	crate_mover = CrateMover.new(map.crate_spots, rng)
 	if not touch.visible and not OS.has_feature("headless"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -348,7 +348,7 @@ func _update_rounds(dt: float) -> void:
 			if boss_pending:
 				to_spawn = Rounds.boss_escort(round)
 				announce("ann_boss_v7"); sfx.play("boss_roar_v7", 0)
-			hud.banner(WaveSequence.banner(round), 4.0 if boss_pending else (3.5 if Rounds.is_special(round) or ZombieTypes.brute_count(round) > 0 else 3.0))
+			hud.banner(WaveSequence.banner(round), 4.0 if boss_pending else (3.5 if Rounds.is_special(round) or ZombieTypes.brute_count(round) > 0 else 3.0), WaveSequence.banner_kind(round))
 			if Rounds.is_special(round):
 				hud.info(WaveSequence.PACK_HINT, 7.0)
 				sfx.play("pack_sting_v104", -2)
@@ -361,7 +361,7 @@ func _update_rounds(dt: float) -> void:
 			sfx.play("rumble", -3); player.add_trauma(0.45)
 			brutes_pending = ZombieTypes.brute_count(round)
 			if brutes_pending > 0:
-				hud.banner("Round %d · BRUTE" % round, 3.5)
+				hud.banner("Round %d · BRUTE" % round, 3.5, BannerLook.Kind.DANGER)
 				if not elite_hint_shown: elite_hint_shown = true; hud.info(ZombieTypes.BRUTE_HINT, 9.0)
 			_apply_atmosphere()
 			tint = 1.0
@@ -387,7 +387,7 @@ func _update_rounds(dt: float) -> void:
 	if to_spawn == 0 and zombies.is_empty() and intermission <= 0.0:
 		round_times[round] = round_clock
 		intermission = Rounds.INTERMISSION
-		hud.banner("Round %d survived" % round, 3.0)
+		hud.banner("Round %d survived" % round, 3.0, BannerLook.Kind.GOOD)
 		hud.info("Round %d complete — restock and rebuild" % round)
 		sfx.play("round_end", -7)
 		sfx.play("round_end_v6", -1)
@@ -527,7 +527,7 @@ func _shoot_fuse(p: Player, col: Object) -> void:
 	hud.info("Resonance fuse %d / %d" % [resonance.found(), Resonance.FUSES.size()])
 	if res == "complete":
 		sfx.play("egg_complete")
-		hud.banner("THE BLACKWATER SIGNAL", 4.0)
+		hud.banner("THE BLACKWATER SIGNAL", 4.0, BannerLook.Kind.DANGER)
 		p.economy.points += Resonance.REWARD_POINTS
 		fx.popup(p.global_position + Vector3.UP * 2.0 - p.global_basis.z * 2.0, "+%d" % Resonance.REWARD_POINTS, Color(0.6, 0.9, 1.0))
 		if not p.weapon().is_maxed():
@@ -641,12 +641,12 @@ func on_zombie_killed(z: Zombie, p: Player, headshot: bool, knife := false) -> v
 	stats.kills = kills
 	if headshot: stats.headshots += 1
 	if z.ztype == "warden":
-		stats.bosses += 1; hud.banner("THE WARDEN FALLS", 3.5); announce("ann_sealed_v7")
+		stats.bosses += 1; hud.banner("THE WARDEN FALLS", 3.5, BannerLook.Kind.GOOD); announce("ann_sealed_v7")
 	if z.ztype == "brute":
 		stats.elites += 1
-		hud.banner("BRUTE DOWN  ·  +%d" % (ZombieTypes.ALL.brute.points * (p.economy.mult if p else 1)), 2.5)
+		hud.banner("BRUTE DOWN  ·  +%d" % (ZombieTypes.ALL.brute.points * (p.economy.mult if p else 1)), 2.5, BannerLook.Kind.GOOD)
 	if pact.on_kill(z.global_position.distance_to(WonderQuest.STONE)):
-		hud.banner("The Pact Stone is sated", 2.5); sfx.play_at("pact_step_v7", WonderQuest.STONE, 0); announce("ann_pact_v7")
+		hud.banner("The Pact Stone is sated", 2.5, BannerLook.Kind.GOOD); sfx.play_at("pact_step_v7", WonderQuest.STONE, 0); announce("ann_pact_v7")
 		quest_nodes.stone_step(pact.step, false)
 	# v7.13 Upgrade Paks: kills feed the running pak; rare pak / gadget drops
 	var pak_add := paks.on_kill(headshot)
@@ -843,7 +843,7 @@ static func wants_last_cue(to_spawn_left: int, alive: int, cue_round: int, cur_r
 func collect_power(id: String) -> void:
 	var d: Dictionary = PowerUps.ALL[id]
 	power.activate(id)
-	hud.banner(d.name, 2.5); hud.info(d.desc)
+	hud.banner(d.name, 2.5, BannerLook.Kind.GOOD); hud.info(d.desc)
 	sfx.play("pu_" + id, 2)
 	cue("pu_grab_v11", -4, CueQueue.Prio.STINGER)
 	cue(PICKUP_CALLOUTS[id], 0, CueQueue.Prio.VOICE, true, 0.35)   # v7.11 call-out, v7.12 queued
@@ -873,12 +873,12 @@ func on_player_downed(p: Player) -> void:
 	sfx.play("downed", 0)
 	tint = 1.0
 	if p.last_stand.will_revive:
-		hud.banner("DOWN · Lazarus Fizz kicking in", 3.0)
+		hud.banner("DOWN · Lazarus Fizz kicking in", 3.0, BannerLook.Kind.DANGER)
 	else:
-		hud.banner("LAST STAND · bleeding out", 3.0)
+		hud.banner("LAST STAND · bleeding out", 3.0, BannerLook.Kind.DANGER)
 
 func on_player_revived(p: Player) -> void:
-	hud.banner("Back on your feet", 2.0); sfx.play("perk", -4)
+	hud.banner("Back on your feet", 2.0, BannerLook.Kind.GOOD); sfx.play("perk", -4)
 	# clear space so you're not swarmed the instant you rise
 	for z in zombies:
 		if is_instance_valid(z) and z.global_position.distance_to(p.global_position) < 3.0:
@@ -966,12 +966,12 @@ func collect_part(p: Player, part: String) -> void:
 	if not quest.collect(part): return
 	quest_nodes.part_taken(part)
 	sfx.play("part_pickup_v7", -2); announce("ann_part_v7", 0.3)
-	hud.banner("%s found  ·  %d / 3" % [WonderQuest.PART_NAMES[part], quest.count()], 2.5)
+	hud.banner("%s found  ·  %d / 3" % [WonderQuest.PART_NAMES[part], quest.count()], 2.5, BannerLook.Kind.GOOD)
 
 func use_bench(p: Player) -> void:
 	if quest.build():
 		quest_nodes.bench_built(); sfx.play_at("wonder_build_v7", WonderQuest.BENCH + Vector3.UP, 0)
-		announce("ann_built_v7", 1.2); hud.banner("The Gloam Harp is assembled", 3.0); p.add_trauma(0.3)
+		announce("ann_built_v7", 1.2); hud.banner("The Gloam Harp is assembled", 3.0, BannerLook.Kind.GOOD); p.add_trauma(0.3)
 	elif quest.built and not quest.taken and _gun_busy(p):
 		return
 	elif quest.take():
@@ -986,14 +986,14 @@ func use_pact(p: Player) -> void:
 	if step == "awaken" or step == "tithe":
 		if not pact.pay(p.economy): _deny("Not enough points"); return
 		sfx.play_at("pact_step_v7", WonderQuest.STONE, 0); announce("ann_pact_v7", 0.5)
-		hud.banner("Pact Stone: %s" % PactStone.STEP_TEXT[pact.current()], 2.5)
+		hud.banner("Pact Stone: %s" % PactStone.STEP_TEXT[pact.current()], 2.5, BannerLook.Kind.INFO)
 		quest_nodes.stone_step(pact.step, false); p.add_trauma(0.25)
 	elif step != "":
 		hud.info(pact.prompt())
 
 func _seal_pact() -> void:
 	quest_nodes.stone_step(pact.step, true)
-	hud.banner("PACT SEALED", 4.0); announce("ann_sealed_v7", 0.8)
+	hud.banner("PACT SEALED", 4.0, BannerLook.Kind.GOOD); announce("ann_sealed_v7", 0.8)
 	player.economy.points += PactStone.REWARD_POINTS
 	for s in player.loadout.slots: s.refill()
 	for id in ["ironhide", "quickhand", "marksman", "lazarus"]:
@@ -1110,7 +1110,7 @@ func _power_restored(lever: Node3D) -> void:
 	lever.rotation.x = -0.6
 	var wave: float = map.power_cascade(lever.global_position if lever.is_inside_tree() else player.global_position)
 	sfx.play("power_on")
-	hud.banner("Power restored", 3.0)
+	hud.banner("Power restored", 3.0, BannerLook.Kind.GOOD)
 	hud.power_flash()
 	var g := create_tween(); g.tween_interval(wave * 0.5); g.tween_callback(func(): player.add_trauma(0.35))
 	_apply_atmosphere()
@@ -1165,7 +1165,7 @@ func use_forge(p: Player) -> void:
 		else: home.give(up)
 		p.apply_reload_perk()
 		sfx.play("forge_done", 0)
-		hud.banner(up.display_name() + ("  ·  " + AltAmmo.NAMES[up.alt_ammo] if up.alt_ammo != "" else ""), 2.5))
+		hud.banner(up.display_name() + ("  ·  " + AltAmmo.NAMES[up.alt_ammo] if up.alt_ammo != "" else ""), 2.5, BannerLook.Kind.INFO))
 
 ## True (and says why) while the gun in hand is inside the Forge: it cannot be traded away.
 func _gun_busy(p: Player) -> bool:
@@ -1240,7 +1240,7 @@ func reveal_annex() -> void:
 	cue("hidden_reveal_v12", 0.0, CueQueue.Prio.STINGER)
 	duck_music(3.0)
 	if player: player.add_trauma(0.7)
-	hud.banner(HiddenRoom.NAME.to_upper(), 3.0)
+	hud.banner(HiddenRoom.NAME.to_upper(), 3.0, BannerLook.Kind.INFO)
 	hud.info("A hidden vault! Armor, a Rift Bench and something alive...")
 
 func vault_prompt(p: Player) -> String:
@@ -1253,7 +1253,7 @@ func use_vault(p: Player) -> void:
 	if not annex.revealed: return
 	if p.armor.next_tier_cost() < 0: _deny("Plating maxed"); return
 	if not p.armor.buy_tier(p.economy): _deny("Not enough points"); return
-	sfx.play("buy", -4); sfx.play("armor_hit_v12", -2, 0.7); hud.banner(ArmorState.TIERS[p.armor.tier - 1].name, 2.0)
+	sfx.play("buy", -4); sfx.play("armor_hit_v12", -2, 0.7); hud.banner(ArmorState.TIERS[p.armor.tier - 1].name, 2.0, BannerLook.Kind.INFO)
 
 func rift_prompt(p: Player) -> String:
 	if not annex.revealed: return ""
@@ -1266,7 +1266,7 @@ func use_rift(p: Player) -> void:
 	if up == null: _deny("Already overcharged" if p.weapon().tier >= 1 else "Not enough points"); return
 	var held: Ammo = p.loadout.slots[p.loadout.current]
 	held.swap(up); p.apply_reload_perk()
-	sfx.play("forge_done", 0); hud.banner(up.display_name(), 2.5)
+	sfx.play("forge_done", 0); hud.banner(up.display_name(), 2.5, BannerLook.Kind.INFO)
 
 func reaper_prompt(p: Player) -> String:
 	if not annex.revealed: return ""
@@ -1284,7 +1284,7 @@ func buy_reaper(p: Player) -> void:
 	if _gun_busy(p): return
 	if not p.economy.spend(Weapons.ALIEN_PRICE): _deny_cost(p, Weapons.ALIEN_PRICE); return
 	p.loadout.give(Weapons.make(Weapons.ALIEN)); p.apply_reload_perk()
-	sfx.play("buy", -4); sfx.play("reload_reaper_v12", -2); hud.banner("HIVE REAPER", 2.5)
+	sfx.play("buy", -4); sfx.play("reload_reaper_v12", -2); hud.banner("HIVE REAPER", 2.5, BannerLook.Kind.INFO)
 
 func buy_armor(p: Player, pack_id: String) -> void:
 	if p.armor.is_full(): _deny("Armor full"); return
@@ -1342,7 +1342,7 @@ func spawn_gear_drop(kind: String, id: String, at: Vector3) -> void:
 func activate_pak(id: String) -> void:
 	var d: Dictionary = UpgradePaks.ALL[id]
 	paks.activate(id); _pak_warn_s = -1; _stat("pak:" + id)
-	hud.banner(d.name, 2.0); hud.info("%s · kills add time" % d.desc); hud.pickup_flash(d.color)
+	hud.banner(d.name, 2.0, BannerLook.Kind.GOOD); hud.info("%s · kills add time" % d.desc); hud.pickup_flash(d.color)
 	sfx.play("pak_on_v13", 0)
 
 ## Puts a gadget in the player's backpack; false (and "Bag full") when there is no room.

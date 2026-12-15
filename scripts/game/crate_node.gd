@@ -164,7 +164,7 @@ func _overload() -> void:
 	pt.tween_interval(1.0); pt.tween_property(ph, "modulate:a", 0.0, 0.4); pt.tween_callback(ph.queue_free)
 	if game:
 		game.player.economy.points += MysteryCrate.COST
-		game.hud.banner("THE PHANTOM", 2.0)
+		game.hud.banner("THE PHANTOM", 2.0, BannerLook.Kind.DANGER)
 		game.hud.info("The Phantom took the crate! %d refunded" % MysteryCrate.COST)
 		game.sfx.play_at("phantom_laugh", global_position + Vector3.UP, 2)
 		game.sfx.play_at("crate_move", global_position + Vector3.UP, 0)

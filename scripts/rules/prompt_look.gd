@@ -19,8 +19,8 @@ const TOUCH_MARGIN := 24.0
 const SLOTS_TOP_Y := 155.0     ## top of the gadget slot bar (GearHud: 205 px above the bottom), px below screen centre at 720 px
 const INFO_GAP := 6.0
 const INFO_W := 1100.0         ## desktop info line box width (was 900) so long lines stay at two lines
-const INFO_SIZES := [24, 20, 17, 14]
-const TOUCH_INFO_SIZES := [22, 19, 16, 14]
+const INFO_SIZES := [24, 20, 17]
+const TOUCH_INFO_SIZES := [22, 19, 16]
 const TOUCH_PROMPT_SIZES := [22, 19, 17]
 const TOUCH_PROMPT_MAX_H := 68.0
 static var fit_enabled := true  ## capture toggle (off = fixed 24 px info line that can reach the slots)
@@ -64,3 +64,20 @@ static func touch_plate_span(vp_w := 1280.0) -> Vector2:
 	var half := (TOUCH_W + PAD.x * 2.0) * 0.5
 	var cx := vp_w * 0.5 + TOUCH_DX
 	return Vector2(cx - half, cx + half)
+
+## v10.17: text that still does not fit at the smallest (legible) size is shortened instead of shrunk: first the first
+## sentence, then whole words with an ellipsis. Returns {"text": String, "size": int}.
+static func fit_text(font: Font, text: String, width: float, max_h: float, sizes: Array) -> Dictionary:
+	for sz in sizes:
+		if wrapped_h(font, text, width, sz) <= max_h: return {"text": text, "size": sz}
+	var smallest: int = sizes.back()
+	var first := text.split(". ")[0].strip_edges()
+	if first.ends_with("."): first = first.trim_suffix(".")
+	var cut := first + "…" if first != text else first
+	if wrapped_h(font, cut, width, smallest) <= max_h: return {"text": cut, "size": smallest}
+	var words := first.split(" ")
+	while words.size() > 1:
+		words.remove_at(words.size() - 1)
+		var t := " ".join(words) + "…"
+		if wrapped_h(font, t, width, smallest) <= max_h: return {"text": t, "size": smallest}
+	return {"text": words[0], "size": smallest}

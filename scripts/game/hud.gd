@@ -9,6 +9,8 @@ var ammo_lbl: Label
 var weapon_lbl: Label
 var prompt_lbl: Label
 var banner_lbl: Label
+var banner_kind := BannerLook.AUTO
+var stand_plate: Control         ## v10.17 plate + draining bar behind the downed text
 var banner_band: Control         ## v10.16 dark band + neon edge lines behind the banner
 var bark_lbl: Label
 var info_lbl: Label
@@ -157,6 +159,8 @@ func _ready() -> void:
 	pu_bars.draw.connect(_draw_pu_bars)
 	perk_chips = Control.new(); perk_chips.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); perk_chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	perk_chips.draw.connect(_draw_perk_chips); add_child(perk_chips)
+	stand_plate = Control.new(); stand_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); stand_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stand_plate.draw.connect(_draw_stand_plate); add_child(stand_plate); stand_plate.visible = false
 	stand_lbl = _lbl(40, Color(1, 0.25, 0.2), HORIZONTAL_ALIGNMENT_CENTER); _place(stand_lbl, Control.PRESET_CENTER, Vector2(0, 220), Vector2(900, 60))
 	stamina_bar = _bar(Color(0.9, 0.85, 0.5)); _place(stamina_bar, Control.PRESET_BOTTOM_LEFT, Vector2(28, -50), Vector2(160, 6))
 	gear = GearHud.new(); gear.game = game; add_child(gear)
@@ -294,6 +298,34 @@ static func painted_strokes(r: int) -> int:
 	return r if r <= 10 else 0
 
 ## Hand-painted look: each stroke is a tapered quad with per-round jitter, coloured cyan -> magenta.
+## v10.17 downed text: in the prompt slot on a plate (desktop), or the centre band on touch; old = +220 red text.
+func _place_stand() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var u := vp.y / 720.0
+	var cx := vp.x / 2.0; var cy := vp.y / 2.0 + (LastStandLook.LABEL_Y if LastStandLook.enabled else 220.0) * u
+	var w := 900.0 * u
+	if touch_layout and LastStandLook.enabled:
+		cx += PromptLook.TOUCH_DX * u; w = (PromptLook.TOUCH_W + PromptLook.PAD.x * 2.0) * u
+		stand_lbl.add_theme_font_size_override("font_size", LastStandLook.TOUCH_FONT)
+	else:
+		stand_lbl.add_theme_font_size_override("font_size", 40)
+	stand_lbl.size = Vector2(w, 60.0 * u); stand_lbl.position = Vector2(cx - w / 2.0, cy - 30.0 * u)
+
+func _draw_stand_plate() -> void:
+	if not LastStandLook.enabled or game == null or game.player == null or not game.player.is_downed: return
+	var p: Player = game.player
+	var cx := stand_lbl.position.x + stand_lbl.size.x * 0.5; var cy := stand_lbl.position.y + stand_lbl.size.y * 0.5
+	var on_touch := touch_layout
+	var pw := (PromptLook.TOUCH_W + PromptLook.PAD.x * 2.0) if on_touch else LastStandLook.PLATE_W
+	var bw := LastStandLook.TOUCH_BAR_W if on_touch else LastStandLook.BAR_W
+	var c := LastStandLook.color(p.last_stand.will_revive)
+	stand_plate.draw_rect(LastStandLook.plate_rect(cx, cy, pw), PromptLook.PLATE_BG)
+	stand_plate.draw_rect(LastStandLook.plate_rect(cx, cy, pw), Color(c.r, c.g, c.b, 0.9), false, PromptLook.BORDER)
+	var br := LastStandLook.bar_rect(cx, cy, bw)
+	stand_plate.draw_rect(br, Color(0.04, 0.06, 0.1, 0.9))
+	stand_plate.draw_rect(Rect2(br.position, Vector2(br.size.x * LastStandLook.fill(p.last_stand.left, p.last_stand.will_revive), br.size.y)), c)
+	stand_plate.draw_rect(br.grow(2.0), Color(c.r, c.g, c.b, 0.8), false, 2.0)
+
 ## v10.12 timed power-up chips: name + seconds over a draining neon bar in the pillar colour; blinks near the end.
 func _draw_pu_bars() -> void:
 	if not PowerBarLook.enabled or game == null: return
@@ -498,20 +530,41 @@ func show_pause(on: bool) -> void:
 		"PAUSED", game.status_lines())
 	add_child(pause_panel)
 
-func banner(text: String, dur := 3.0) -> void:
-	banner_lbl.text = text; banner_t = dur
-	banner_lbl.add_theme_color_override("font_color", BannerLook.color(text))
+func banner(text: String, dur := 3.0, kind := BannerLook.AUTO) -> void:
+	banner_lbl.text = text; banner_t = dur; banner_kind = kind
+	_place_banner()
+	banner_lbl.add_theme_color_override("font_color", BannerLook.color(text, kind))
 	banner_band.queue_redraw()
+
+func _banner_on_touch() -> bool:
+	return touch_layout and BannerLook.touch_confine
+
+## v10.17: on touch the banner is confined to the band between the left HUD and the top-right button cluster and its text
+## shrinks to fit; on desktop it is the usual wide centred banner.
+func _place_banner() -> void:
+	if not is_inside_tree(): return
+	var vp := get_viewport().get_visible_rect().size
+	var u := vp.y / 720.0
+	var font := banner_lbl.get_theme_font("font")
+	if _banner_on_touch():
+		var w := (BannerLook.TOUCH_X1 - BannerLook.TOUCH_X0) * u
+		banner_lbl.size = Vector2(w, 90.0 * u)
+		banner_lbl.position = Vector2(vp.x / 2.0 + ((BannerLook.TOUCH_X0 + BannerLook.TOUCH_X1) / 2.0 - 640.0) * u - w / 2.0, vp.y / 2.0 - 150.0 * u - 45.0 * u)
+		banner_lbl.add_theme_font_size_override("font_size", BannerLook.fit_line(font, banner_lbl.text, w - BannerLook.TOUCH_PAD_X * 2.0 * u, BannerLook.TOUCH_SIZES))
+	else:
+		banner_lbl.size = Vector2(1000, 90)
+		banner_lbl.position = Vector2(vp.x / 2.0 - 500.0, vp.y / 2.0 - 150.0 - 45.0)
+		banner_lbl.add_theme_font_size_override("font_size", 64)
 
 ## v10.16 band behind the banner, tinted by kind.
 func _draw_banner_band() -> void:
 	if not BannerLook.enabled or banner_lbl.text == "": return
 	var font := banner_lbl.get_theme_font("font")
 	var tw := font.get_string_size(banner_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, banner_lbl.get_theme_font_size("font_size")).x
-	var w := BannerLook.band_width(tw)
+	var w := BannerLook.band_width(tw, _banner_on_touch())
 	var cx := banner_lbl.position.x + banner_lbl.size.x * 0.5; var cy := banner_lbl.position.y + banner_lbl.size.y * 0.5
 	var r := Rect2(cx - w * 0.5, cy - BannerLook.BAND_H * 0.5, w, BannerLook.BAND_H)
-	var c := BannerLook.color(banner_lbl.text)
+	var c := BannerLook.color(banner_lbl.text, banner_kind)
 	banner_band.draw_rect(r, BannerLook.BAND_BG)
 	banner_band.draw_rect(Rect2(r.position, Vector2(w, BannerLook.EDGE)), Color(c.r, c.g, c.b, 0.9))
 	banner_band.draw_rect(Rect2(r.position + Vector2(0, BannerLook.BAND_H - BannerLook.EDGE), Vector2(w, BannerLook.EDGE)), Color(c.r, c.g, c.b, 0.9))
@@ -523,12 +576,13 @@ func info(text: String, hold := 1.0) -> void:
 	info_lbl.text = text; info_lbl.modulate.a = 1.0; info_hold = hold
 	_fit_info()
 
-## v10.16: a long info line shrinks (24 -> 20 -> 17 px) so two wrapped lines stay clear of the gadget slots.
+## v10.16/17: a long info line shrinks (24 -> 20 -> 17 px) and is then shortened, so it stays clear of the gadget slots and legible.
 func _fit_info() -> void:
 	var sizes: Array = PromptLook.TOUCH_INFO_SIZES if touch_layout else PromptLook.INFO_SIZES
 	var sz: int = sizes[0]
 	if PromptLook.fit_enabled:
-		sz = PromptLook.fit_size(info_lbl.get_theme_font("font"), info_lbl.text, info_lbl.size.x, PromptLook.info_avail(touch_layout) * u_scale(), sizes)
+		var fit := PromptLook.fit_text(info_lbl.get_theme_font("font"), info_lbl.text, info_lbl.size.x, PromptLook.info_avail(touch_layout) * u_scale(), sizes)
+		info_lbl.text = fit.text; sz = fit.size
 	info_lbl.add_theme_font_size_override("font_size", sz)
 
 func u_scale() -> float:
@@ -577,8 +631,14 @@ func _process(dt: float) -> void:
 	pu_lbl.text = "    ".join(pus) if not PowerBarLook.enabled else ""
 	pu_bars.queue_redraw()
 	stand_lbl.visible = p.is_downed
+	stand_plate.visible = p.is_downed and LastStandLook.enabled
 	if p.is_downed:
 		stand_lbl.text = ("GETTING UP  %.1f" if p.last_stand.will_revive else "BLEEDING OUT  %.1f") % maxf(p.last_stand.left, 0.0)
+		var sa := LastStandLook.alpha(p.last_stand.left, p.last_stand.will_revive, Time.get_ticks_msec() / 1000.0) if LastStandLook.enabled else 1.0
+		stand_lbl.modulate.a = sa; stand_plate.modulate.a = sa
+		stand_lbl.add_theme_color_override("font_color", LastStandLook.color(p.last_stand.will_revive))
+		_place_stand()
+		stand_plate.queue_redraw()
 	stamina_bar.max_value = p.stamina_max(); stamina_bar.value = p.stamina
 	stamina_bar.visible = stamina_bar.value < stamina_bar.max_value - 0.01
 	weapon_lbl.text = p.weapon().display_name()
