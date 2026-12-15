@@ -224,29 +224,41 @@ func _draw_center() -> void:
 	if not p.ads:
 		var gap: float = 8.0 + p.weapon().spread_deg * 4.0 + p.recoil * 120.0
 		for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+			if HitLook.enabled: hit.draw_line(c + d * gap, c + d * (gap + 10), Color(0.043, 0.059, 0.102, 0.6), 4.0)   # v10.18 legibility outline
 			hit.draw_line(c + d * gap, c + d * (gap + 10), Color(1, 1, 1, 0.8), 2.0)
 	else:
 		hit.draw_circle(c, 2.0, Color(1, 0.3, 0.2))
 	if hit_t > 0.0:
-		var col := GunFeel.hitmarker_color(hit_mark); col.a = hit_t / 0.25
+		var dur := HitLook.duration(hit_kill)
+		var fade := clampf(hit_t / dur, 0.0, 1.0)
+		var col := HitLook.color(hit_mark); col.a = fade
 		var s := 1.0 + (0.4 if hit_kill else 0.0) + hit_t
+		var lw := HitLook.line_width(hit_kill, hit_head)
 		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			hit.draw_line(c + d * 7 * s, c + d * 16 * s, col, 3.0 if not hit_kill else 4.0)
+			if HitLook.enabled: hit.draw_line(c + d * 7 * s, c + d * 16 * s, Color(HitLook.OUTLINE.r, HitLook.OUTLINE.g, HitLook.OUTLINE.b, HitLook.OUTLINE.a * fade), lw + 3.0)
+			hit.draw_line(c + d * 7 * s, c + d * 16 * s, col, lw)
+		if HitLook.enabled and hit_kill:
+			var pr := 1.0 - fade
+			hit.draw_arc(c, HitLook.ring_radius(pr), 0.0, TAU, 40, Color(col.r, col.g, col.b, HitLook.ring_alpha(pr)), 3.0, true)
 	# damage direction arcs: one per recent attacker, tracked in world space so they turn with you
 	for ind in dmg_marks:
 		var off: Vector3 = p.to_local(ind.from); off.y = 0
 		if off.length() < 0.01: continue
 		var ang := atan2(off.x, -off.z)
 		var dir := Vector2(sin(ang), -cos(ang))
-		var r := minf(hit.size.x, hit.size.y) * 0.28
-		var a: float = clampf(ind.t / 0.9, 0, 1)
+		var r0 := minf(hit.size.x, hit.size.y) * 0.28
+		var r := DamageLook.radius(r0, ind.t)
+		var a: float = DamageLook.alpha(ind.t)
+		var aw := DamageLook.width(ind.t)
 		var pts := PackedVector2Array()
 		for i in 13:
 			var aa := ang - 0.32 + 0.64 * i / 12.0
 			pts.append(c + Vector2(sin(aa), -cos(aa)) * r)
-		hit.draw_polyline(pts, Color(1, 0.08, 0.04, a), 9.0)
+		var dcol := DamageLook.color(a)
+		if DamageLook.enabled: hit.draw_polyline(pts, Color(DamageLook.UNDER.r, DamageLook.UNDER.g, DamageLook.UNDER.b, DamageLook.UNDER.a * a), aw + DamageLook.UNDER_EXTRA)
+		hit.draw_polyline(pts, dcol, aw)
 		var tip := c + dir * (r + 24); var side := dir.orthogonal() * 16
-		hit.draw_colored_polygon(PackedVector2Array([tip, c + dir * (r + 6) + side, c + dir * (r + 6) - side]), Color(1, 0.1, 0.05, a))
+		hit.draw_colored_polygon(PackedVector2Array([tip, c + dir * (r + 6) + side, c + dir * (r + 6) - side]), dcol)
 	if power_t > 0.0:
 		hit.draw_rect(Rect2(Vector2.ZERO, hit.size), Color(1.0, 0.96, 0.85, power_flash_alpha(power_t)))
 	if round_t > 0.0:
@@ -268,7 +280,7 @@ func _draw_center() -> void:
 func hitmarker(kill: bool, head := false, armored := false) -> void:
 	hit_mark = GunFeel.hitmarker(kill, head, armored)
 	if game and game.tutorial: game.tutorial.event("shoot")
-	hit_t = 0.25; hit_kill = kill; hit_head = head
+	hit_t = HitLook.duration(kill); hit_kill = kill; hit_head = head
 
 func kill_feed(head: bool) -> void:
 	streak = streak + 1 if feed_t > 0.0 else 1
@@ -548,10 +560,15 @@ func _place_banner() -> void:
 	var font := banner_lbl.get_theme_font("font")
 	if _banner_on_touch():
 		var w := (BannerLook.TOUCH_X1 - BannerLook.TOUCH_X0) * u
-		banner_lbl.size = Vector2(w, 90.0 * u)
-		banner_lbl.position = Vector2(vp.x / 2.0 + ((BannerLook.TOUCH_X0 + BannerLook.TOUCH_X1) / 2.0 - 640.0) * u - w / 2.0, vp.y / 2.0 - 150.0 * u - 45.0 * u)
-		banner_lbl.add_theme_font_size_override("font_size", BannerLook.fit_line(font, banner_lbl.text, w - BannerLook.TOUCH_PAD_X * 2.0 * u, BannerLook.TOUCH_SIZES))
+		var fit := BannerLook.touch_fit(font, banner_lbl.text, w - BannerLook.TOUCH_PAD_X * 2.0 * u)
+		var bh := BannerLook.band_height(fit.size, fit.lines, font) * u
+		banner_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if fit.lines > 1 else TextServer.AUTOWRAP_OFF
+		banner_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		banner_lbl.size = Vector2(w, bh)
+		banner_lbl.position = Vector2(vp.x / 2.0 + ((BannerLook.TOUCH_X0 + BannerLook.TOUCH_X1) / 2.0 - 640.0) * u - w / 2.0, vp.y / 2.0 + BannerLook.centre_y(bh / u) * u - bh / 2.0)
+		banner_lbl.add_theme_font_size_override("font_size", fit.size)
 	else:
+		banner_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF; banner_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		banner_lbl.size = Vector2(1000, 90)
 		banner_lbl.position = Vector2(vp.x / 2.0 - 500.0, vp.y / 2.0 - 150.0 - 45.0)
 		banner_lbl.add_theme_font_size_override("font_size", 64)
@@ -563,11 +580,12 @@ func _draw_banner_band() -> void:
 	var tw := font.get_string_size(banner_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, banner_lbl.get_theme_font_size("font_size")).x
 	var w := BannerLook.band_width(tw, _banner_on_touch())
 	var cx := banner_lbl.position.x + banner_lbl.size.x * 0.5; var cy := banner_lbl.position.y + banner_lbl.size.y * 0.5
-	var r := Rect2(cx - w * 0.5, cy - BannerLook.BAND_H * 0.5, w, BannerLook.BAND_H)
+	var bh := banner_lbl.size.y if _banner_on_touch() else BannerLook.BAND_H
+	var r := Rect2(cx - w * 0.5, cy - bh * 0.5, w, bh)
 	var c := BannerLook.color(banner_lbl.text, banner_kind)
 	banner_band.draw_rect(r, BannerLook.BAND_BG)
 	banner_band.draw_rect(Rect2(r.position, Vector2(w, BannerLook.EDGE)), Color(c.r, c.g, c.b, 0.9))
-	banner_band.draw_rect(Rect2(r.position + Vector2(0, BannerLook.BAND_H - BannerLook.EDGE), Vector2(w, BannerLook.EDGE)), Color(c.r, c.g, c.b, 0.9))
+	banner_band.draw_rect(Rect2(r.position + Vector2(0, bh - BannerLook.EDGE), Vector2(w, BannerLook.EDGE)), Color(c.r, c.g, c.b, 0.9))
 
 func bark(text: String) -> void:
 	bark_lbl.text = text; bark_t = Barks.DURATION

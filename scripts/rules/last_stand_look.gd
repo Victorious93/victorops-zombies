@@ -3,12 +3,12 @@ class_name LastStandLook
 ## touch on top of the ammo block). It now sits on a plate in the freed prompt slot (you cannot shop from the floor) with
 ## a draining bar: red-pink while you bleed out, cyan while Lazarus Fizz gets you up. Pure functions; Hud draws it.
 
-const LABEL_Y := 40.0          ## label centre, px below screen centre (the prompt slot; the prompt is empty while downed)
-const BAR_DY := 34.0           ## bar top, px below the label centre
+const LABEL_Y := 34.0          ## label centre, px below screen centre (the prompt slot; the prompt is empty while downed)
+const BAR_DY := 32.0           ## bar top, px below the label centre
 const BAR_H := 12.0
 const BAR_W := 420.0
 const PLATE_W := 520.0
-const PAD := 8.0
+const PAD := 6.0
 const TOUCH_BAR_W := 300.0
 const TOUCH_FONT := 32
 const WARN_AT := 3.0           ## seconds left when bleed-out starts to blink
