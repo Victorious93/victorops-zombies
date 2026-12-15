@@ -9,6 +9,7 @@ const TEXT_BASE := 32.0        ## text baseline y inside the chip control
 const BAR_Y := 42.0
 const CHIP_H := 64.0
 const CHIP_W := 760.0
+const BOTTOM_OFFSET := -380.0  ## v10.15: chip row sits just above the crosshair (was -250, which sat under the prompt plate)
 const WARN_AT := 6.0          ## seconds left when the chip starts blinking
 const TEXT_SIZE := 30
 static var enabled := true    ## capture toggle (off = the old yellow text line)
@@ -25,3 +26,7 @@ static func warn_alpha(left: float, t: float) -> float:
 static func slot_x(i: int, n: int, width: float) -> float:
 	var total := n * SLOT_W + maxi(n - 1, 0) * GAP
 	return (width - total) * 0.5 + i * (SLOT_W + GAP)
+
+## Bottom edge of the chip bars, px relative to screen centre on a 720 px tall screen.
+static func bars_bottom_y() -> float:
+	return BOTTOM_OFFSET + 360.0 - CHIP_H + BAR_Y + BAR_H

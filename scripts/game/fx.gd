@@ -283,6 +283,19 @@ func popup(at: Vector3, text: String, color := Color(1.0, 0.86, 0.3)) -> void:
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.8).set_delay(0.3)
 	tw.tween_callback(l.queue_free)
 
+## v10.15 points popup: size and colour by gain (PopupLook), pops in with a little overshoot, then rises and fades.
+func points_popup(at: Vector3, gain: int) -> void:
+	if not PopupLook.enabled:
+		popup(at, "+%d" % gain); return
+	var l := Label3D.new(); l.text = "+%d" % gain; l.font_size = PopupLook.font_size(gain); l.pixel_size = 0.004; l.outline_size = 14
+	l.modulate = PopupLook.color(gain); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.shaded = false
+	add_child(l); l.global_position = at + Vector3(randf_range(-0.2, 0.2), 0, randf_range(-0.2, 0.2)); l.scale = Vector3.ONE * 0.6
+	var ts := l.create_tween()
+	ts.tween_method(func(t: float): l.scale = Vector3.ONE * PopupLook.pop_scale(t), 0.0, 0.2, 0.2)
+	var tw := create_tween(); tw.tween_property(l, "global_position:y", at.y + PopupLook.rise(gain), 0.9)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.5).set_delay(0.45)
+	tw.tween_callback(l.queue_free)
+
 ## v10.1 Brute slam impact: a dust shockwave ring that rolls out past the danger radius, a low dust
 ## sheet, a short hot flash and a cracked scorch left on the ground. All quads/one torus, no shaders.
 var shocks: Array = []   ## {ring, mat, sheet, sheet_mat, t, r, at}
