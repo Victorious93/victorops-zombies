@@ -78,15 +78,15 @@ func _diner() -> void:
 	k.booth(m, Vector3(-9.78, 0, -8.4), Vector3(0, 0, 1), Vector3(1, 0, 0))
 	k.booth(m, Vector3(-9.78, 0, -6.4), Vector3(0, 0, 1), Vector3(1, 0, 0))
 	# overturned tables and scattered chairs: people left in a hurry
-	map.collider(Vector3(0.5, 0.9, 1.15), Vector3(-5.2, 0.45, -0.8), 0.5)
-	k.table(m, Vector3(-5.2, 0, -0.8), 0.5 + PI / 2, true)
+	map.collider(Vector3(0.5, 0.9, 1.15), Vector3(-3.4, 0.45, 5.2), 0.5)   # v10.23: moved off the west staircase
+	k.table(m, Vector3(-3.4, 0, 5.2), 0.5 + PI / 2, true)
 	map.collider(Vector3(1.1, 0.8, 0.75), Vector3(2.8, 0.4, -4.4), 0.2)
 	k.table(m, Vector3(2.8, 0, -4.4), 0.2)
-	k.chair(m, Vector3(1.9, 0, -3.6), 2.2, true); k.chair(m, Vector3(3.6, 0, -5.2), 0.4); k.chair(m, Vector3(-6.4, 0, -1.6), 1.0, true)
+	k.chair(m, Vector3(1.9, 0, -3.6), 2.2, true); k.chair(m, Vector3(3.6, 0, -5.2), 0.4); k.chair(m, Vector3(-2.4, 0, 6.0), 1.0, true)
 	k.chair(m, Vector3(-8.6, 0, 4.4), 2.6, true); k.chair(m, Vector3(8.7, 0, 3.0), -0.6)
 	for i in 3: k.cyl(m.cream, 0.11, 0.015, Vector3(2.55 + i * 0.25, 0.795, -4.5 + (i % 2) * 0.2), 8, false)   # plates
 	# walls: neon above the counter, menu, notices taped up before the evacuation
-	k.banner("diner", Vector3(9.74, 3.1, -4.4), Vector3(-1, 0, 0), 5.2, m, true)
+	k.banner("diner", Vector3(9.74, 2.75, -4.4), Vector3(-1, 0, 0), 5.2, m, true)   # v10.23: under the upper floor
 	k.poster("special", Vector3(9.74, 2.3, -1.9), Vector3(-1, 0, 0), 0.8, m)
 	k.poster("evac_notice", Vector3(-1.9, 1.7, -9.74), Vector3(0, 0, 1), 0.62, m, 0.04)
 	k.poster("infection", Vector3(2.0, 1.7, -9.74), Vector3(0, 0, 1), 0.6, m, -0.05)
@@ -101,14 +101,14 @@ func _diner() -> void:
 	_practical(Vector3(6.4, 1.6, -4.9), Color(1.0, 0.72, 0.42), 1.5, 7.5, true)
 	k.box(m.amber_glow, Vector3(0.12, 0.2, 0.12), Vector3(-9.0, 0.9, -7.4), 0.0, Vector2.ZERO, false)
 	_practical(Vector3(-8.6, 1.4, -7.4), Color(1.0, 0.72, 0.42), 1.1, 6.0)
-	_p("debris_papers", 1.2, Vector3(-2, 0, -3)); _p("debris_papers", 1.0, Vector3(3, 0, 4.6))
+	_p("debris_papers", 1.2, Vector3(1.2, 0, -4)); _p("debris_papers", 1.0, Vector3(3, 0, 4.6))
 	# outside the front door: the diner's back-of-house sign faces the alley
 	k.outdoor = true
 	k.banner("diner", Vector3(-4.6, 3.3, -10.26), Vector3(0, 0, -1), 3.6, m)
 	var bulb := k.wall_lamp(m, Vector3(0, 3.45, -10.24), Vector3(0, 0, -1), m.amber_glow)
 	_practical(bulb, Color(1.0, 0.7, 0.4), 1.2, 6.5)
 	for u in [Vector3(-5, 0, 4), Vector3(5.5, 0, -3)]:   # rooftop plant seen from the alley and street
-		k.box(m.steel, Vector3(1.6, 0.9, 1.2), u + Vector3(0, FacilityMap.H + 1.15, 0)); k.cyl(m.trim, 0.22, 1.3, u + Vector3(1.4, FacilityMap.H + 1.35, 0.2), 8)
+		k.box(m.steel, Vector3(1.6, 0.9, 1.2), u + Vector3(0, FacilityMap.DINER_H + 1.15, 0)); k.cyl(m.trim, 0.22, 1.3, u + Vector3(1.4, FacilityMap.DINER_H + 1.35, 0.2), 8)
 
 # ---------------------------------------------------------------- Back Alley
 func _alley() -> void:
