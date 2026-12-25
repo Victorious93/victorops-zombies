@@ -171,8 +171,8 @@ func test_zombie_gets_rim_overlay():
 	add_child_autofree(z)
 	var any := false
 	for m in z.meshes:
-		if (m as GeometryInstance3D).material_overlay == Zombie.rim_material(0): any = true
-	assert_true(any, "healthy zombie wears the level-0 rim")
+		if (m as GeometryInstance3D).material_overlay == Zombie.rim_material(UndeadLook.base_wound()): any = true
+	assert_true(any, "healthy zombie wears the base rim (level 1 in the v10.21 grim look: some dried blood)")
 
 # ---------------------------------------------------------------- bot gear
 func test_bot_picks_aegis_when_hurt_and_close():
