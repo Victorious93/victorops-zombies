@@ -9,17 +9,24 @@ class_name TouchLayout
 const HIT_PAD := 1.15  ## touch hit area is a bit bigger than the drawn circle
 const MARGIN := 10.0   ## px (at 720p) kept clear of the safe-area edge
 ## name: [ring, angle in degrees (0 = right, 90 = up), radius @720p]
+## v10.22 layout: fewer, bigger buttons on the right thumb. Ring 1 holds the four you press mid-fight, bigger than before;
+## ring 2 puts USE first (upper-left of the cluster, where the thumb rests, instead of down by the ammo counter), then
+## grenade / knife / swap / gadget. Sprint and the ability moved to the left thumb (LEFT), above the stick.
 const ARC := {
-	"ads": [1, 184.0, 52.0],
-	"reload": [1, 146.0, 46.0],
-	"jump": [1, 108.0, 48.0],
-	"crouch": [1, 72.0, 42.0],
-	"use": [2, 192.0, 46.0],      # contextual buy/interact: only drawn when something is in reach
-	"grenade": [2, 164.0, 40.0],
-	"swap": [2, 136.0, 42.0],
-	"knife": [2, 108.0, 38.0],
-	"skill": [2, 80.0, 40.0],
-	"gadget": [2, 52.0, 38.0],   # v7.13 backpack: use selected gadget
+	"ads": [1, 180.0, 56.0],
+	"reload": [1, 136.0, 48.0],
+	"jump": [1, 94.0, 52.0],
+	"crouch": [1, 54.0, 46.0],
+	"use": [2, 160.0, 56.0],      # contextual buy/interact: only drawn when something is in reach
+	"grenade": [2, 136.0, 42.0],
+	"knife": [2, 110.0, 40.0],
+	"swap": [2, 84.0, 44.0],
+	"gadget": [2, 58.0, 38.0],   # v7.13 backpack: use selected gadget
+}
+## name: [x from the safe-area left, y up from the safe-area bottom, radius], all at 720p.
+const LEFT := {
+	"sprint": [72.0, 310.0, 40.0],
+	"skill": [184.0, 328.0, 42.0],
 }
 const ORDER := ["fire", "fire_l", "ads", "reload", "jump", "crouch", "grenade", "swap", "knife", "skill", "gadget", "use", "sprint", "pause"]
 
@@ -71,7 +78,9 @@ static func _arc(s: Vector2, safe: Rect2, k: float, fire_scale: float, left_fire
 	var m := MARGIN * s.y / 720.0 + 2.0
 	var fc := Vector2(safe.end.x - ex - m - 14.0 * k, safe.end.y - ey - m - 12.0 * k)
 	for n in out: out[n][0] += fc
-	out["sprint"] = [Vector2(safe.position.x + 230.0 * k, safe.end.y - 320.0 * k), 38.0 * k]
+	for n in LEFT:
+		var l: Array = LEFT[n]
+		out[n] = [Vector2(safe.position.x + l[0] * k, safe.end.y - l[1] * k), l[2] * k]
 	out["pause"] = [safe.position + Vector2.ONE * (26.0 * k * HIT_PAD + m + 6.0 * k), 26.0 * k]
 	if left_fire:
 		out["fire_l"] = [Vector2(safe.position.x + 52.0 * k * HIT_PAD + m + 40.0 * k, safe.position.y + safe.size.y * 0.4), 52.0 * k]
