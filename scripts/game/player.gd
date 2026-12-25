@@ -261,7 +261,7 @@ func _physics_process(dt: float) -> void:
 			snap_rem = AimAssist.ads_snap(cam.global_position, fwd, targets)
 		touch_ads_prev = touch.ads
 		use = use or touch.use
-		sprint_key = sprint_key or touch.sprint
+		sprint_key = sprint_key or touch.sprint or touch.stick_sprint
 		if touch.take("reload"): reload()
 		if touch.take("swap"): swap()
 		if touch.take("skill"): use_ability()

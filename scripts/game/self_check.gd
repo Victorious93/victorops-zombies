@@ -640,6 +640,23 @@ func _t_touch() -> void:
 	_touch(0, stick, false); _touch(1, look, false)
 	await frames(3)
 	await _t_touch_prompt_rebuild()
+	await _t_stick_sprint()
+
+## v10.22: pushing the stick hard straight ahead sprints; easing off stops.
+func _t_stick_sprint() -> void:
+	var t: TouchControls = game.touch
+	var s := t.size
+	var stick := Vector2(s.x * 0.16, s.y * 0.72)
+	var r := 90.0 * s.y / 720.0
+	pl.stamina = pl.stamina_max(); pl.velocity = Vector3.ZERO
+	_touch(0, stick, true); _drag(0, stick + Vector2(0, -r * 1.4), Vector2(0, -r * 1.4))
+	await frames(10)
+	ok(t.stick_sprint and pl.sprinting, "a hard push on the stick sprints", "stick %s, sprinting %s" % [t.stick_sprint, pl.sprinting])
+	_drag(0, stick + Vector2(0, -r * 0.3), Vector2(0, r * 1.1))
+	await frames(5)
+	ok(not t.stick_sprint and not pl.sprinting, "easing off the stick stops the sprint")
+	_touch(0, stick, false)
+	await frames(3)
 
 ## v10.19: pressing the interact prompt itself holds USE (players reached for the prompt, which used to start the stick).
 func _t_touch_prompt_rebuild() -> void:

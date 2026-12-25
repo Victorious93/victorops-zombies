@@ -14,7 +14,7 @@ const TOUCH_INFO_TOP_Y := 84.0
 const TOUCH_FONT := 22
 ## v10.16: measured on the touch capture at 1280x720 - the sprint button ends at x ~269, the grenade button starts at ~694.
 const TOUCH_BTN_LEFT_X := 269.0
-const TOUCH_BTN_RIGHT_X := 694.0
+const TOUCH_BTN_RIGHT_X := 700.0   ## v10.22: the USE button now starts here (test_v10_22 measures it from TouchLayout)
 const TOUCH_MARGIN := 24.0
 const SLOTS_TOP_Y := 155.0     ## top of the gadget slot bar (GearHud: 205 px above the bottom), px below screen centre at 720 px
 const INFO_GAP := 6.0

@@ -38,6 +38,13 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.22 notes
+
+- Touch layout: `TouchLayout.ARC` (ring 1 ads/reload/jump/crouch, bigger; ring 2 use 160 deg r56, grenade, knife, swap, gadget) and the new `TouchLayout.LEFT` (sprint, skill: x from the safe left, y up from the safe bottom, at 720p). At 1280x720: USE at (765, 476), left edge 700; skill right edge 232. `PromptLook.TOUCH_BTN_RIGHT_X` is now 700; `test_v10_22` measures the prompt-band margins from the real layout at 1280 and 1600 wide, so re-run it after any layout change.
+- Stick sprint: `TouchControls.stick_sprint_state` (pure): starts at >= 1.25 stick radii and within ~37 deg of straight ahead, holds while forward deflection >= 0.55; cleared on release and `reset()`. Player ORs it into `sprint_key`.
+- test_v7 thumb-reach test now checks USE instead of the ability (which moved left).
+- Verification on feat/v10.22-touch-layout: GUT 494/494, --check 179 passed 0 failed. Rendered at 1600x720 (xvfb + opengl3). Not tried on a phone: thumb reach is the open question.
+
 ## v10.21 notes
 
 - Grim undead: everything is in `UndeadLook` behind `UndeadLook.grim` (static toggle, default on). `Zombie._skin_mat` swaps `albedo_texture` for `UndeadLook.corpse_tex(src)` (Image.adjust_bcs: brightness -0.2, contrast 1.08, saturation -0.72; cached per texture; returns the source if the image cannot be read) and uses `GRIM_SKINS` for walkers/sprinters/coursers. Brutes/Wardens/Bloaters keep the old tints because their type tint would push them under the v7.1 0.42 luminance floor (GUT test_v7_1 pins it).

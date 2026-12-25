@@ -10,7 +10,8 @@ static func controls(touch: bool) -> Array:
 			"MOVE — left thumb stick        LOOK — drag on the right half (FIRE also steers)",
 			"FIRE / AIM — FIRE and ADS buttons        RELOAD / SWITCH — their buttons",
 			"USE — the hand button that appears near doors, guns and machines, or press and hold the prompt itself (hold to rebuild or crank)",
-			"SPRINT, JUMP, CROUCH (slide while sprinting), KNIFE, GRENADE — thumb arc around FIRE",
+			"JUMP, CROUCH (slide while sprinting), KNIFE, GRENADE, GADGET — thumb arc around FIRE",
+			"SPRINT — push the stick hard straight ahead, or tap the sprint button; the ability button sits beside it on the left",
 			"Settings ▸ Controls… moves and resizes every button",
 		]
 	return [

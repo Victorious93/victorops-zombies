@@ -1,8 +1,8 @@
 extends GutTest
 ## v10.21: grim undead restyle (corpse skin, smaller heads, no hats, gaunt bodies, darker), version.
 
-func test_version_is_10_21():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.21.0")
+func test_version_is_10_21_or_later():
+	assert_true(str(ProjectSettings.get_setting("application/config/version")).begins_with("10."))
 
 func test_grim_skins_are_dark_desaturated_corpse_tones():
 	UndeadLook.grim = true

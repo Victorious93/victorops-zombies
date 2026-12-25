@@ -14,6 +14,9 @@ var fire := false
 var ads := false
 var use := false
 var sprint := false
+var stick_sprint := false   ## v10.22: stick pushed hard straight ahead (past its ring) sprints until you ease off
+const STICK_SPRINT_PUSH := 1.25   ## deflection (in stick radii) that starts a stick sprint
+const STICK_SPRINT_KEEP := 0.55   ## forward deflection below which it stops
 var _look := Vector2.ZERO
 var _pulses := {}
 var stick_idx := -1
@@ -94,7 +97,7 @@ func on_prompt(p: Vector2) -> bool:
 ## (otherwise the stick or FIRE would stay stuck after resuming). Toggles (ADS, sprint) are cleared too.
 func reset() -> void:
 	held.clear(); stick_idx = -1; look_idx = -1; move = Vector2.ZERO; _look = Vector2.ZERO
-	fire = false; use = false; ads = false; sprint = false; _pulses.clear(); queue_redraw()
+	fire = false; use = false; ads = false; sprint = false; stick_sprint = false; _pulses.clear(); queue_redraw()
 
 func set_use_available(on: bool) -> void:
 	if on != use_available: use_available = on; queue_redraw()
@@ -119,7 +122,7 @@ func _input(e: InputEvent) -> void:
 				look_idx = e.index
 		else:
 			if e.index == stick_idx:
-				stick_idx = -1; move = Vector2.ZERO
+				stick_idx = -1; move = Vector2.ZERO; stick_sprint = false
 			if e.index == look_idx: look_idx = -1
 			held.erase(e.index)
 		_update_held()
@@ -160,7 +163,16 @@ func _edit_input(e: InputEvent) -> void:
 
 func _set_move() -> void:
 	var r := 90.0 * size.y / 720.0
-	move = AimAssist.stick(((stick_pos - stick_origin) / r).limit_length(1.0))
+	var raw := (stick_pos - stick_origin) / r
+	move = AimAssist.stick(raw.limit_length(1.0))
+	stick_sprint = stick_sprint_state(stick_sprint, raw)
+
+## Pure: whether the stick sprint is on after this stick sample (raw deflection in stick radii, -y = forward).
+static func stick_sprint_state(was: bool, raw: Vector2) -> bool:
+	var fwd := -raw.y
+	var straight := raw.length() > 0.01 and fwd / raw.length() > 0.8
+	if not was: return straight and raw.length() >= STICK_SPRINT_PUSH
+	return fwd >= STICK_SPRINT_KEEP
 
 func _update_held() -> void:
 	fire = held.values().has("fire") or held.values().has("fire_l")
@@ -182,6 +194,8 @@ func _draw() -> void:
 		draw_circle(stick_origin, r, Color(0, 0, 0, 0.18 * a))
 		draw_arc(stick_origin, r, 0, TAU, 48, Color(NEON, 0.5 * a), 2.5, true)
 		draw_circle(stick_origin + move * r, r * 0.42, Color(NEON, 0.35 * a))
+		if stick_sprint:   # v10.22: sprint marker above the ring
+			_icon("sprint", stick_origin + Vector2(0, -r * 1.45), r * 0.28, Color(NEON, 0.9))
 	else:
 		var home := stick_home()
 		draw_arc(home, r, 0, TAU, 48, Color(NEON, (0.22 if floating else 0.4) * a), 2.0, true)
