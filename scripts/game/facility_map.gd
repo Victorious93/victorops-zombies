@@ -9,6 +9,16 @@ extends NavigationRegion3D
 ## town art (tools/gen_town_art.py); props: CC0 Quaternius models. See ASSETS.md.
 
 const H := 4.0
+## v10.23 Victory Diner second floor: the start room is two storeys. A floor at UPPER_Y covers the north part of the room
+## (z -10 .. UPPER_Z1), reached by two staircases (STAIRS: x centre) that climb from z STAIR_Z0 up to its front edge, so
+## there is always a loop up one and down the other. The rest of the room is open to the roof at DINER_H.
+const DINER_H := 7.6
+const UPPER_Y := 3.6
+const UPPER_Z1 := -3.0
+const STAIR_Z0 := 3.0
+const STAIRS := [-5.5, -1.4]   ## both west of the room centre: the east door -> centre and centre -> north door routes stay clear
+const STAIR_W := 1.5
+const RAIL_H := 1.0
 ## Secondary lamps (x, z): three per area around its main lamp, plus two over the Courtyard.
 const EXTRA_LAMPS := [Vector2(-6, 6), Vector2(6, 6), Vector2(-6, -6), Vector2(-6, -14), Vector2(6, -22), Vector2(-6, -22),
 	Vector2(13, 6), Vector2(23, 6), Vector2(22, -6), Vector2(14, -14), Vector2(22, -22), Vector2(14, -22),
@@ -445,17 +455,17 @@ func floor_rect(mat: Material, x0: float, z0: float, x1: float, z1: float, y := 
 			kit.box(mat, Vector3(sx, 0.04, sz), Vector3(x0 + (i + 0.5) * sx, y - 0.02 + 0.012, z0 + (j + 0.5) * sz), 0.0, Vector2.ZERO, false)
 
 ## Roof slab: its underside is the room's ceiling. Parapet + coping are skylit.
-func roof(r: Rect2, ceil_mat: Material, band: Material, cap: Material, band_h := 0.7, uv_m := Vector2.ZERO) -> void:
+func roof(r: Rect2, ceil_mat: Material, band: Material, cap: Material, band_h := 0.7, uv_m := Vector2.ZERO, top := H) -> void:
 	kit.outdoor = false
 	var nx := maxi(1, int(ceil(r.size.x / 10.0))); var nz := maxi(1, int(ceil(r.size.y / 10.0)))
 	for i in nx:
 		for j in nz:
-			kit.box(ceil_mat, Vector3(r.size.x / nx, 0.3, r.size.y / nz), Vector3(r.position.x + (i + 0.5) * r.size.x / nx, H + 0.15, r.position.y + (j + 0.5) * r.size.y / nz), 0.0, uv_m)
-	occluder(Vector3(r.size.x - 0.4, 0.2, r.size.y - 0.4), Vector3(r.get_center().x, H + 0.15, r.get_center().y))
+			kit.box(ceil_mat, Vector3(r.size.x / nx, 0.3, r.size.y / nz), Vector3(r.position.x + (i + 0.5) * r.size.x / nx, top + 0.15, r.position.y + (j + 0.5) * r.size.y / nz), 0.0, uv_m)
+	occluder(Vector3(r.size.x - 0.4, 0.2, r.size.y - 0.4), Vector3(r.get_center().x, top + 0.15, r.get_center().y))
 	kit.outdoor = true
 	var c := r.get_center()
-	for e in [[Vector3(r.size.x + 0.7, band_h, 0.3), Vector3(c.x, H + band_h / 2.0, r.position.y - 0.2)], [Vector3(r.size.x + 0.7, band_h, 0.3), Vector3(c.x, H + band_h / 2.0, r.end.y + 0.2)],
-			[Vector3(0.3, band_h, r.size.y + 0.7), Vector3(r.position.x - 0.2, H + band_h / 2.0, c.y)], [Vector3(0.3, band_h, r.size.y + 0.7), Vector3(r.end.x + 0.2, H + band_h / 2.0, c.y)]]:
+	for e in [[Vector3(r.size.x + 0.7, band_h, 0.3), Vector3(c.x, top + band_h / 2.0, r.position.y - 0.2)], [Vector3(r.size.x + 0.7, band_h, 0.3), Vector3(c.x, top + band_h / 2.0, r.end.y + 0.2)],
+			[Vector3(0.3, band_h, r.size.y + 0.7), Vector3(r.position.x - 0.2, top + band_h / 2.0, c.y)], [Vector3(0.3, band_h, r.size.y + 0.7), Vector3(r.end.x + 0.2, top + band_h / 2.0, c.y)]]:
 		kit.box(band, e[0], e[1], 0.0, uv_m)
 		kit.box(cap, Vector3(e[0].x + 0.1, 0.1, e[0].z + 0.1), e[1] + Vector3(0, band_h / 2.0 + 0.05, 0))
 
@@ -501,17 +511,79 @@ func _build_diner() -> void:
 	wall(Vector2(-10, 10), Vector2(-10, -10), [
 		{at = 3.8, w = 2.6, kind = "shop"},
 		{at = 8.0, w = 1.8, kind = "window", id = "w_west", out = Vector2(-1, 0)},
-		{at = 17.4, w = 2.6, kind = "shop"}], {core = mats.diner_wall, neg = ext})
+		{at = 17.4, w = 2.6, kind = "shop"}], {core = mats.diner_wall, neg = ext, top = DINER_H})
 	wall(Vector2(-10, 10), Vector2(10, 10), [
 		{at = 2.2, w = 2.2, kind = "shop"},
 		{at = 7.0, w = 1.8, kind = "window", id = "w_south", out = Vector2(0, 1)},
-		{at = 10.4, w = 2.6, kind = "shop"}], {core = mats.diner_wall, pos = ext})
-	wall(Vector2(-10, -10), Vector2(10, -10), [{at = 10.0, w = 2.4, kind = "door", id = "north", skin = "wood"}], {core = mats.diner_wall, neg = ext})
-	wall(Vector2(10, 10), Vector2(10, -10), [{at = 10.0, w = 2.4, kind = "door", id = "east"}], {core = mats.diner_wall, pos = [mats.store_wall, false]})
-	roof(Rect2(-10, -10, 20, 20), mats.ceiling, mats.cream, mats.diner_red)
+		{at = 10.4, w = 2.6, kind = "shop"}], {core = mats.diner_wall, pos = ext, top = DINER_H})
+	wall(Vector2(-10, -10), Vector2(10, -10), [{at = 10.0, w = 2.4, kind = "door", id = "north", skin = "wood"}], {core = mats.diner_wall, neg = ext, top = DINER_H})
+	wall(Vector2(10, 10), Vector2(10, -10), [{at = 10.0, w = 2.4, kind = "door", id = "east"}], {core = mats.diner_wall, pos = [mats.store_wall, false], top = DINER_H})
+	roof(Rect2(-10, -10, 20, 20), mats.ceiling, mats.cream, mats.diner_red, 0.7, Vector2.ZERO, DINER_H)
 	kit.outdoor = true
 	for r in [[Vector3(20.9, 0.16, 0.34), Vector3(0, H + 0.2, 10.22)], [Vector3(0.34, 0.16, 20.9), Vector3(-10.22, H + 0.2, 0)], [Vector3(20.9, 0.16, 0.34), Vector3(0, H + 0.2, -10.22)]]:
-		kit.box(mats.diner_red, r[0], r[1])   # the red band every roadside diner wears
+		kit.box(mats.diner_red, r[0], r[1])   # the red band every roadside diner wears (kept at the first-storey line)
+	_build_diner_upper()
+
+## v10.23: the diner's upper floor, two staircases and a railing along its open edge.
+func _build_diner_upper() -> void:
+	kit.outdoor = false
+	var depth := UPPER_Z1 + 10.0 - T / 2.0
+	var cz := -10.0 + T / 2.0 + depth / 2.0
+	box(Vector3(20.0 - T, 0.2, depth), Vector3(0, UPPER_Y - 0.1, cz), mats.woodfloor)            # walkable deck
+	kit.box(mats.ceiling, Vector3(20.0 - T, 0.02, depth), Vector3(0, UPPER_Y - 0.21, cz), 0.0, Vector2.ZERO, false)   # its underside
+	kit.box(mats.diner_red, Vector3(20.0 - T, 0.24, 0.08), Vector3(0, UPPER_Y - 0.1, UPPER_Z1 + 0.04), 0.0, Vector2.ZERO, false)   # fascia
+	occluder(Vector3(19.0, 0.15, depth - 0.4), Vector3(0, UPPER_Y - 0.1, cz))
+	var run := STAIR_Z0 - UPPER_Z1
+	var slope := atan2(UPPER_Y, run)
+	var n := int(round(UPPER_Y / 0.3))
+	for x: float in STAIRS:
+		# walking surface: one smooth ramp collider (players and the navmesh walk this)
+		var ramp := collider(Vector3(STAIR_W, 0.1, sqrt(run * run + UPPER_Y * UPPER_Y)), Vector3(x, UPPER_Y * 0.5, (STAIR_Z0 + UPPER_Z1) * 0.5))
+		ramp.rotation.x = slope
+		# visible treads, and a solid base under them so nobody walks into the underside
+		for i in n:
+			var z0 := STAIR_Z0 - run * float(i) / n; var z1 := STAIR_Z0 - run * float(i + 1) / n
+			var top := UPPER_Y * float(i + 1) / n
+			kit.box(mats.woodfloor, Vector3(STAIR_W, 0.06, z0 - z1), Vector3(x, top - 0.03 - UPPER_Y / n * 0.5, (z0 + z1) * 0.5), 0.0, Vector2.ZERO, false)
+			kit.box(mats.diner_wall, Vector3(STAIR_W, top - UPPER_Y / n * 0.5 - 0.06, z0 - z1), Vector3(x, (top - UPPER_Y / n * 0.5 - 0.06) * 0.5, (z0 + z1) * 0.5), 0.0, Vector2.ZERO, false)
+			if i > 0: collider(Vector3(STAIR_W, UPPER_Y * float(i) / n, z0 - z1), Vector3(x, UPPER_Y * float(i) / n * 0.5, (z0 + z1) * 0.5))
+		for s: float in [-1.0, 1.0]:   # chrome side rails
+			var rl := Node3D.new(); rl.position = Vector3(x + s * (STAIR_W * 0.5 + 0.04), UPPER_Y * 0.5 + 0.9, (STAIR_Z0 + UPPER_Z1) * 0.5); rl.rotation.x = slope; add_child(rl)
+			box(Vector3(0.05, 0.05, sqrt(run * run + UPPER_Y * UPPER_Y)), Vector3.ZERO, mats.chrome, false, 1, rl)
+	# railing along the open edge, with gaps at the stair heads
+	var cuts: Array = []
+	for x: float in STAIRS: cuts.append([x - STAIR_W * 0.5 - 0.05, x + STAIR_W * 0.5 + 0.05])
+	cuts.sort_custom(func(p, q): return p[0] < q[0])
+	var cur := -10.0 + T / 2.0
+	var spans: Array = []
+	for c in cuts: spans.append([cur, c[0]]); cur = c[1]
+	spans.append([cur, 10.0 - T / 2.0])
+	var rail_mat: Material = mats.chrome
+	for sp in spans:
+		var w: float = sp[1] - sp[0]
+		if w < 0.05: continue
+		var cx: float = (sp[0] + sp[1]) * 0.5
+		collider(Vector3(w, RAIL_H, 0.1), Vector3(cx, UPPER_Y + RAIL_H * 0.5, UPPER_Z1 + 0.05))
+		kit.box(rail_mat, Vector3(w, 0.06, 0.08), Vector3(cx, UPPER_Y + RAIL_H, UPPER_Z1 + 0.05), 0.0, Vector2.ZERO, false)
+		kit.box(rail_mat, Vector3(w, 0.04, 0.05), Vector3(cx, UPPER_Y + RAIL_H * 0.5, UPPER_Z1 + 0.05), 0.0, Vector2.ZERO, false)
+		var posts := maxi(1, int(w / 1.2))
+		for k in posts + 1:
+			kit.box(rail_mat, Vector3(0.05, RAIL_H, 0.05), Vector3(sp[0] + w * float(k) / posts, UPPER_Y + RAIL_H * 0.5, UPPER_Z1 + 0.05), 0.0, Vector2.ZERO, false)
+	# cover up top: a stacked supply pile and a fallen booth table
+	box(Vector3(1.2, 1.0, 0.9), Vector3(-1.6, UPPER_Y + 0.5, -8.2), mats.plank)
+	box(Vector3(0.9, 0.8, 0.9), Vector3(-0.4, UPPER_Y + 0.4, -8.6), mats.plank)
+	box(Vector3(1.6, 0.9, 0.5), Vector3(7.4, UPPER_Y + 0.45, -6.2), mats.diner_red)
+	label("UPSTAIRS", Vector3(STAIRS[0], 2.6, STAIR_Z0 + 0.3), 0.0, 40, Color(0.5, 0.9, 1.0))
+	# a battery lantern left on the supply pile, so the upper floor is never pitch dark before the power is back
+	kit.box(mats.amber_glow, Vector3(0.12, 0.2, 0.12), Vector3(-1.6, UPPER_Y + 1.1, -8.2), 0.0, Vector2.ZERO, false)
+	light(Vector3(-1.4, UPPER_Y + 1.6, -7.8), Color(1.0, 0.72, 0.42), 1.2, 7.0, false)
+
+## Ceiling height above (x, z): the diner is two storeys (open to DINER_H, or under the upper floor), elsewhere H.
+func ceiling_y(x: float, z: float, upstairs := false) -> float:
+	if x > -10.0 and x < 10.0 and z > -10.0 and z < 10.0:
+		if z < UPPER_Z1 and not upstairs: return UPPER_Y - 0.2
+		return DINER_H
+	return H
 
 ## Back Alley (area "generator", x -10..10, z -26..-10): open-air service lane, generator + power switch.
 func _build_alley() -> void:
@@ -626,9 +698,10 @@ func in_roofed(x: float, z: float) -> bool:
 ## that works on batteries, and a soft bounce fill. Indoors they hang from the ceiling; outdoors from a
 ## cable strung between the buildings.
 func _build_lamps() -> void:
-	for p in [Vector3(0, H - 0.3, 0), Vector3(0, H - 0.3, -18), Vector3(18, H - 0.3, 0), Vector3(18, H - 0.3, -18)]:
+	for p in [Vector3(0, lamp_y(0, 0), 0), Vector3(0, H - 0.3, -18), Vector3(18, H - 0.3, 0), Vector3(18, H - 0.3, -18)]:
 		var inside := in_roofed(p.x, p.z)
 		_fixture(p, 1.4, inside)
+		_drop(p)
 		var warm := CombatLook.LAMP_WARM_INDOOR if inside else CombatLook.LAMP_WARM
 		var w := light(p + Vector3(0, -0.4, 0), warm, CombatLook.LAMP_ENERGY_MAIN, CombatLook.LAMP_RANGE_MAIN)
 		w.visible = false; room_lights.append(w); shadow_lights.append(w)
@@ -642,9 +715,11 @@ func _build_lamps() -> void:
 		bounce_lights.append(bf)
 		if inside: _dust(p + Vector3(0, -1.6, 0), Vector3(6, 1.6, 6))
 		_dress(Vector3(p.x, 0.0, p.z), 5.0)
-	for q in EXTRA_LAMPS:
-		var lp := Vector3(q.x, H - 0.3, q.y)
+	for q in EXTRA_LAMPS + UPPER_LAMPS:
+		var up: bool = q in UPPER_LAMPS
+		var lp := Vector3(q.x, lamp_y(q.x, q.y, up), q.y)
 		_fixture(lp, 1.1, in_roofed(q.x, q.y))
+		_drop(lp, up)
 		var xl := light(lp + Vector3(0, -0.4, 0), CombatLook.LAMP_WARM if not in_roofed(q.x, q.y) else CombatLook.LAMP_WARM_INDOOR, CombatLook.LAMP_ENERGY_EXTRA, CombatLook.LAMP_RANGE_EXTRA)
 		xl.shadow_enabled = false; xl.visible = false; room_lights.append(xl)
 	# alarm beacons (off until round 6): a red lamp housing + a pulsing light, no shadows
@@ -653,6 +728,19 @@ func _build_lamps() -> void:
 		box(Vector3(0.3, 0.3, 0.3), p, am, false)
 		var al := light(p + Vector3(0, -0.4, 0), Color(1.0, 0.08, 0.04), 0.0, 10.0, false)
 		al.visible = false; alarm_lights.append(al)
+
+## v10.23: lamps hang lower than the diner's tall roof (on a rod), and the upper floor gets its own.
+const UPPER_LAMPS := [Vector2(-4.5, -6.8), Vector2(4.5, -6.8)]
+const HANG := 2.4   ## how far below a high (> 5 m) ceiling a lamp hangs
+func lamp_y(x: float, z: float, upstairs := false) -> float:
+	var c := ceiling_y(x, z, upstairs)
+	return c - (HANG if c > 5.0 else 0.3)
+
+func _drop(p: Vector3, upstairs := false) -> void:
+	var c := ceiling_y(p.x, p.z, upstairs)
+	if c - p.y > 0.6:
+		kit.outdoor = false
+		kit.box(mats.trim, Vector3(0.05, c - p.y - 0.25, 0.05), Vector3(p.x, (c + p.y + 0.25) * 0.5, p.z), 0.0, Vector2.ZERO, false)
 
 func _fixture(p: Vector3, w: float, inside: bool) -> void:
 	kit.outdoor = not inside

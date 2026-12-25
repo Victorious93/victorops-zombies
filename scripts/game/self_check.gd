@@ -43,6 +43,7 @@ func _ready() -> void:
 	await _t_elite()
 	await _t_damage_and_pause()
 	await _t_touch()
+	await _t_diner_upper()
 	await _t_death_and_restart()
 	print("[check] %d passed, %d failed" % [passes, fails])
 	get_tree().quit(0 if fails == 0 else 1)
@@ -685,6 +686,31 @@ func _t_touch_prompt_rebuild() -> void:
 	w.bar.repair_all(); w.refresh()
 	pl.global_position = Vector3(0, 0.1, 3); pl.velocity = Vector3.ZERO
 	await frames(3)
+
+# ---------------------------------------------------------------- v10.23 diner upper floor
+func _t_diner_upper() -> void:
+	var nav := game.map.get_navigation_map()
+	var up := Vector3(0, FacilityMap.UPPER_Y + 0.1, -6.5)
+	var c := NavigationServer3D.map_get_closest_point(nav, up)
+	ok(absf(c.y - FacilityMap.UPPER_Y) < 0.4 and Vector2(c.x - up.x, c.z - up.z).length() < 0.6, "the upper floor is on the navmesh", str(c))
+	for id in ["w_west", "w_south"]:
+		var w: WindowBarricade = game.map.windows[id]
+		var path := NavigationServer3D.map_get_path(nav, w.inside_point, c, true)
+		ok(path.size() >= 2 and path[path.size() - 1].distance_to(c) < 0.6, "undead from %s can follow you upstairs" % id, "%d points" % path.size())
+	for x: float in FacilityMap.STAIRS:   # walk up each staircase and back down the other way
+		pl.bot_input = {"mv": Vector2(0, -1), "fire": false, "ads": false, "use": false, "sprint": false}
+		pl.global_position = Vector3(x, 0.1, FacilityMap.STAIR_Z0 + 1.0); pl.velocity = Vector3.ZERO; pl.yaw = 0.0
+		var t := 0
+		while t < 60 * 6 and pl.global_position.z > FacilityMap.UPPER_Z1 - 1.0:
+			await get_tree().physics_frame; t += 1
+		ok(pl.global_position.y > FacilityMap.UPPER_Y - 0.2 and pl.global_position.z <= FacilityMap.UPPER_Z1 - 0.5, "the player can climb the staircase at x %.1f" % x, "%s after %.1f s" % [pl.global_position, t / 60.0])
+	pl.bot_input = {"mv": Vector2(0, 1), "fire": false, "ads": false, "use": false, "sprint": false}
+	pl.global_position = Vector3(0, FacilityMap.UPPER_Y + 0.1, -6.0); pl.velocity = Vector3.ZERO; pl.yaw = 0.0
+	await frames(90)
+	ok(pl.global_position.z < FacilityMap.UPPER_Z1 and pl.global_position.y > FacilityMap.UPPER_Y - 0.2, "the railing keeps the player on the upper floor", str(pl.global_position))
+	pl.bot_input = null
+	pl.global_position = Vector3(0, 0.1, 3); pl.velocity = Vector3.ZERO
+	await frames(5)
 
 # ---------------------------------------------------------------- death, records, restart
 func _t_death_and_restart() -> void:

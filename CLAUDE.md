@@ -38,6 +38,14 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.23 notes
+
+- Diner second floor: constants in `FacilityMap` (DINER_H 7.6, UPPER_Y 3.6, UPPER_Z1 -3, STAIR_Z0 3, STAIRS [-5.5, -1.4], STAIR_W 1.5); built in `_build_diner_upper()`. Each stair is one smooth ramp collider (31 deg) with visual treads and stepped colliders below it (never above the ramp), so walking is smooth and nobody walks into the underside. The railing is a collider with gaps at the stair heads.
+- Both stairs are west of x = -0.65 on purpose: the self-check capsule routes (east door -> centre at z 0, centre -> north door at x 0) must stay clear. Moving a stair east of the centre line breaks "both escape loops are clear".
+- `roof(..., top)` takes a height now; `ceiling_y(x, z, upstairs)` and `lamp_y` place lamps (hung 2.4 m below a > 5 m ceiling on a rod, `_drop`). `UPPER_LAMPS` add two upstairs. Scenery: the overturned table and a chair moved to the south half, the counter banner dropped to 2.75 m (under the deck), rooftop plant uses DINER_H.
+- Bot sim (`--sim`) not re-run: the bot may now path upstairs and behave differently.
+- Verification on feat/v10.23-diner-upper: GUT 498/498, --check 185 passed 0 failed. Rendered (xvfb + opengl3). Not tried on a phone.
+
 ## v10.22 notes
 
 - Touch layout: `TouchLayout.ARC` (ring 1 ads/reload/jump/crouch, bigger; ring 2 use 160 deg r56, grenade, knife, swap, gadget) and the new `TouchLayout.LEFT` (sprint, skill: x from the safe left, y up from the safe bottom, at 720p). At 1280x720: USE at (765, 476), left edge 700; skill right edge 232. `PromptLook.TOUCH_BTN_RIGHT_X` is now 700; `test_v10_22` measures the prompt-band margins from the real layout at 1280 and 1600 wide, so re-run it after any layout change.

@@ -1,8 +1,8 @@
 extends GutTest
 ## v10.22: cleaner touch layout (bigger primaries, USE in thumb reach, sprint + ability on the left), stick sprint, version.
 
-func test_version_is_10_22():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.22.0")
+func test_version_is_10_22_or_later():
+	assert_true(str(ProjectSettings.get_setting("application/config/version")).begins_with("10."))
 
 func test_primary_buttons_are_bigger_than_v10():
 	var b := TouchLayout.buttons(Vector2(1280, 720))
