@@ -169,3 +169,7 @@ All zombie and pack-creature appearance in v10.4 is original and generated in co
 ## v10.5 (classic entry staging, original voices, atmosphere)
 
 Everything new in v10.5 is original and made in code. Zombie voices (`audio/groan_v105_1..6.wav`, `audio/attack_v105_1..3.wav`), the ground-rise moan (`audio/rise_v105.wav`), board crack (`audio/plank_crack_v105.wav`), rebuild hammer (`audio/hammer_v105.wav`) and the barrel fire bed (`audio/bed_embers_v105.wav`) are synthesised by `tools/gen_audio_v105.py` with numpy/scipy (glottal pulse train, time-varying formant resonators, filtered noise). No samples, voice recordings or third-party audio. Grave scars, splintered board stubs, nail heads, burning barrels, embers, neon accent strips and ground-fog sheets are primitives, generated textures and particles in `scripts/game/fx.gd`, `scripts/game/window_barricade.gd` and `scripts/game/atmos_fx.gd`; tuning lives in `scripts/rules/undead_entry.gd` and `scripts/rules/atmos_look.gd`. No Activision / Call of Duty assets, names, audio or maps.
+
+## v10.20 (gunshots)
+
+`audio/shot_{pistol,smg,rifle,shotgun,lmg}_v19_{1,2,3}.wav` are original, synthesized by `tools/gen_audio_v19.py` (numpy only: noise, biquad filters, a falling sine, inharmonic clicks and a synthetic room tail; no samples, no recordings, nothing taken from any game). Same license as the repo. The v2 shots (`shot_pistol.wav` etc.) stay in the repo for the `ShotSounds.enabled` toggle.

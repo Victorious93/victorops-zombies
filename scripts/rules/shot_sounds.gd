@@ -1,0 +1,23 @@
+class_name ShotSounds
+## v10.20: which sound a gun fires. Pistol, SMG, rifle, shotgun and LMG models each have three original variants
+## (tools/gen_audio_v19.py: 44.1 kHz, tuned for phone speakers) picked at random so automatic fire does not repeat
+## one sample. The launcher and energy guns keep their own sounds. [member enabled] off = the v2 single sounds.
+
+const VARIANTS := 3
+const NEW := ["pistol", "smg", "rifle", "shotgun", "lmg"]
+const OLD := {pistol = "shot_pistol", smg = "shot_smg", shotgun = "shot_shotgun", rifle = "shot_rifle", lmg = "shot_lmg", launcher = "shot_launcher", raygun = "shot_nova"}
+static var enabled := true
+
+## Every sound id a model can play.
+static func ids(model: String) -> Array:
+	if enabled and model in NEW:
+		var out := []
+		for v in VARIANTS: out.append("shot_%s_v19_%d" % [model, v + 1])
+		return out
+	if enabled and not OLD.has(model): return ids("pistol")
+	return [OLD.get(model, "shot_pistol")]
+
+## The sound for one shot. [param roll] is any integer (a random draw); the same roll always gives the same id.
+static func pick(model: String, roll: int) -> String:
+	var all := ids(model)
+	return all[posmod(roll, all.size())]

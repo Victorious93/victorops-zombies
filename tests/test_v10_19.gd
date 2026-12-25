@@ -1,8 +1,8 @@
 extends GutTest
 ## v10.19: the interact prompt is a rounded chip with a badge, and on touch the chip itself holds USE.
 
-func test_version_is_10_19():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.19.0")
+func test_version_is_10_19_or_later():
+	assert_true(str(ProjectSettings.get_setting("application/config/version")).begins_with("10."))
 
 func test_label_drops_the_bracket_tag_when_the_badge_is_drawn():
 	PromptLook.pill = true

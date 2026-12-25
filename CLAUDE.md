@@ -38,6 +38,12 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.20 notes
+
+- Gunshots: `ShotSounds` (scripts/rules/shot_sounds.gd) maps a viewmodel model to sound ids; `Player.try_fire` plays `ShotSounds.pick(model, randi())` (the old `Player.SHOT_SOUND` const is gone). Files: `shot_<gun>_v19_<1..3>.wav` from `tools/gen_audio_v19.py` (deterministic seeds; re-run to regenerate). Toggle `ShotSounds.enabled` for old-vs-new.
+- Measured with an FFT (power share by band, <150 / 150-600 / 600-2k / 2-6k / >6k Hz): old pistol 90/4/5/1/0, new pistol about 15/31/21/24/9; old rifle 93 % under 150 Hz, new 12 %. Shotgun keeps the most low end (about 36 %). Nobody has listened to them on a phone yet; tune `GUNS` in the generator if they are too bright or too loud.
+- Sfx.MAX_VOICES (4) is per id, so three variants allow up to 12 overlapping shots of one gun; the SMG tail is short (0.32 s) to keep bursts clean.
+
 ## v10.19 notes
 
 - Boarding on touch: the reported "board button doesn't work" was the prompt. The v10.14 plate looked like a button, but a touch there fell through to the move stick (the plate is in the left half). `TouchControls.prompt_rect` (set by `Hud._draw_deco` from `Hud.prompt_chip_rect()`) makes the chip a USE target in `_button_at`, grown by `PromptLook.TOUCH_HIT_PAD`; ignored in the layout editor and when no prompt is shown. Not reproduced on a phone: the headless probe showed the USE button itself works.
