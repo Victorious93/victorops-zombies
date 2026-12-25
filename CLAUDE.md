@@ -38,6 +38,13 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.19 notes
+
+- Boarding on touch: the reported "board button doesn't work" was the prompt. The v10.14 plate looked like a button, but a touch there fell through to the move stick (the plate is in the left half). `TouchControls.prompt_rect` (set by `Hud._draw_deco` from `Hud.prompt_chip_rect()`) makes the chip a USE target in `_button_at`, grown by `PromptLook.TOUCH_HIT_PAD`; ignored in the layout editor and when no prompt is shown. Not reproduced on a phone: the headless probe showed the USE button itself works.
+- Prompt chip: `PromptLook.pill` (toggle; off = the v10.14 box and "[USE]/[E]" text). `chip_rect` adds `BADGE_W` on the left; the touch label wraps `TOUCH_W - BADGE_W` wide and is shifted right so the chip keeps the v10.16 span (GUT pins it). The desktop label is offset `BADGE_W / 2` so the chip stays centred. Hold ring uses `Player.USE_REPEAT` (0.45 s, was a literal).
+- Headless input note: a headless window is tiny, so `Input.parse_input_event` positions are scaled ~20x by the stretch transform. Use `get_viewport().push_input(e, true)` (as the self-check does) to send viewport coordinates.
+- Verification on fix/v10.19-boarding-prompt: GUT 471/471, --check 177 passed 0 failed. Renders (xvfb + opengl3) of the chip on desktop 1280x720 and touch 1600x720 looked right; not run on a phone.
+
 ## v10.18 notes
 
 - Hit markers: `HitLook` (scripts/rules/hit_look.gd) colours by `GunFeel.Mark`; `Hud._draw_center` draws outline + marker + kill ring; `Hud.hitmarker` sets the duration from `HitLook.duration`. Toggle `HitLook.enabled`.

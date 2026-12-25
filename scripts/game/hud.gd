@@ -140,7 +140,7 @@ func _ready() -> void:
 	weapon_lbl = _lbl(22, Color(0.85, 0.85, 0.85), HORIZONTAL_ALIGNMENT_RIGHT); _place(weapon_lbl, Control.PRESET_BOTTOM_RIGHT, Vector2(-40, -110))
 	prompt_plate = Control.new(); prompt_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); prompt_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prompt_plate.draw.connect(_draw_prompt_plate); add_child(prompt_plate)
-	prompt_lbl = _lbl(28, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER); _place(prompt_lbl, Control.PRESET_CENTER, Vector2(0, PromptLook.PROMPT_Y), Vector2(900, 50))
+	prompt_lbl = _lbl(28, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER); _place(prompt_lbl, Control.PRESET_CENTER, Vector2(PromptLook.BADGE_W * 0.5, PromptLook.PROMPT_Y), Vector2(900, 50))   # v10.19: shifted so the chip (badge + text) stays centred
 	banner_band = Control.new(); banner_band.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); banner_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner_band.draw.connect(_draw_banner_band); add_child(banner_band); banner_band.visible = false
 	banner_lbl = _lbl(64, Color(0.85, 0.08, 0.05), HORIZONTAL_ALIGNMENT_CENTER); _place(banner_lbl, Control.PRESET_CENTER, Vector2(0, -150), Vector2(1000, 90))
@@ -201,8 +201,9 @@ func set_touch_layout(on: bool) -> void:
 		var cx := vp.x / 2.0 + PromptLook.TOUCH_DX * u
 		prompt_lbl.add_theme_font_size_override("font_size", PromptLook.TOUCH_FONT)
 		prompt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; prompt_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		prompt_lbl.size = Vector2(PromptLook.TOUCH_W * u, 84.0 * u)
-		prompt_lbl.position = Vector2(cx - prompt_lbl.size.x / 2.0, vp.y / 2.0 + PromptLook.TOUCH_PROMPT_Y * u - prompt_lbl.size.y / 2.0)
+		# v10.19: the badge takes BADGE_W on the left, so the text wraps that much narrower and the chip keeps its span
+		prompt_lbl.size = Vector2((PromptLook.TOUCH_W - PromptLook.BADGE_W) * u, 84.0 * u)
+		prompt_lbl.position = Vector2(cx + PromptLook.BADGE_W * 0.5 * u - prompt_lbl.size.x / 2.0, vp.y / 2.0 + PromptLook.TOUCH_PROMPT_Y * u - prompt_lbl.size.y / 2.0)
 		info_lbl.add_theme_font_size_override("font_size", PromptLook.TOUCH_INFO_SIZES[0])
 		info_lbl.size = Vector2(PromptLook.TOUCH_W * u, 70.0 * u)
 		info_lbl.position = Vector2(cx - info_lbl.size.x / 2.0, vp.y / 2.0 + PromptLook.TOUCH_INFO_TOP_Y * u)
@@ -379,17 +380,55 @@ func _draw_perk_chips() -> void:
 		perk_chips.draw_string(font, pos, nm, al, tw, PerkChipLook.TEXT_SIZE, PerkChipLook.text_color(c))
 
 ## v10.14 dark neon plate behind the interact prompt, bordered in the prompt's colour.
-func _draw_prompt_plate() -> void:
-	if not PromptLook.enabled or prompt_lbl.text == "": return
+## v10.19: a rounded chip with a badge (E key / hand) and an accent bar; the hold ring fills while USE is held.
+## The same rectangle is the touch hit area for USE (TouchControls.prompt_rect).
+func prompt_chip_rect() -> Rect2:
+	if prompt_lbl == null or prompt_lbl.text == "": return Rect2()
 	var font := prompt_lbl.get_theme_font("font")
 	var fs := prompt_lbl.get_theme_font_size("font_size")
 	var sz := font.get_multiline_string_size(prompt_lbl.text, HORIZONTAL_ALIGNMENT_CENTER, prompt_lbl.size.x if touch_layout else -1.0, fs)
-	var w := sz.x + PromptLook.PAD.x * 2.0; var h := sz.y + PromptLook.PAD.y * 2.0
-	var cx := prompt_lbl.position.x + prompt_lbl.size.x * 0.5; var cy := prompt_lbl.position.y + prompt_lbl.size.y * 0.5
-	var r := Rect2(cx - w * 0.5, cy - h * 0.5, w, h)
+	var c := prompt_lbl.position + prompt_lbl.size * 0.5
+	return PromptLook.chip_rect(c, sz)
+
+func _draw_prompt_plate() -> void:
+	if not PromptLook.enabled or prompt_lbl.text == "": return
+	var r := prompt_chip_rect()
 	var c := PromptLook.color_for(game.current_prompt)
-	prompt_plate.draw_rect(r, PromptLook.PLATE_BG)
-	prompt_plate.draw_rect(r, Color(c.r, c.g, c.b, 0.9), false, PromptLook.BORDER)
+	if not PromptLook.pill:
+		prompt_plate.draw_rect(r, PromptLook.PLATE_BG)
+		prompt_plate.draw_rect(r, Color(c.r, c.g, c.b, 0.9), false, PromptLook.BORDER)
+		return
+	var p = game.player if game else null
+	var held: bool = p != null and p.prev_use
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = PromptLook.PRESSED_BG if held else PromptLook.PILL_BG
+	sb.set_corner_radius_all(int(PromptLook.corner_radius(r)))
+	sb.shadow_color = Color(c.r, c.g, c.b, 0.28 if held else 0.16); sb.shadow_size = 10 if held else 6
+	sb.border_color = Color(c.r, c.g, c.b, 0.35); sb.set_border_width_all(1); sb.anti_aliasing = true
+	prompt_plate.draw_style_box(sb, r)
+	# accent bar under the text, inset from the rounded ends
+	var ax0 := r.position.x + PromptLook.BADGE_W + PromptLook.PAD.x * 0.5; var ax1 := r.end.x - PromptLook.PAD.x * 0.6
+	prompt_plate.draw_line(Vector2(ax0, r.end.y - 2.0), Vector2(ax1, r.end.y - 2.0), Color(c.r, c.g, c.b, 0.85), PromptLook.ACCENT_H, true)
+	# badge: E on desktop, a hand on touch (same glyph as the USE button)
+	var bc := Vector2(r.position.x + PromptLook.PAD.x * 0.55 + PromptLook.BADGE_R, r.position.y + r.size.y * 0.5)
+	var br := PromptLook.BADGE_R
+	prompt_plate.draw_circle(bc, br, Color(c.r, c.g, c.b, 0.95 if held else 0.8))
+	var ink := Color(0.03, 0.045, 0.08)
+	if touch_layout:
+		var s := br * 0.62
+		var pts := PackedVector2Array()
+		for v: Vector2 in [Vector2(-0.45, 0.0), Vector2(-0.45, 0.45), Vector2(-0.1, 0.7), Vector2(0.35, 0.7), Vector2(0.5, 0.3), Vector2(0.5, -0.3)]:
+			pts.append(bc + v * s)
+		prompt_plate.draw_polyline(pts, ink, 2.4, true)
+		for fx: float in [-0.25, 0.05, 0.35]:
+			prompt_plate.draw_line(bc + Vector2(fx, 0.05) * s, bc + Vector2(fx, -0.62) * s, ink, 2.4, true)
+	else:
+		var font := prompt_lbl.get_theme_font("font")
+		prompt_plate.draw_string(font, bc + Vector2(-br, 7.0), "E", HORIZONTAL_ALIGNMENT_CENTER, br * 2.0, 20, ink)
+	# hold ring: fills over one repeat while USE is held on a hold prompt
+	if held and PromptLook.is_hold(game.current_prompt):
+		var k := clampf(1.0 - p.use_repeat / Player.USE_REPEAT, 0.0, 1.0)
+		prompt_plate.draw_arc(bc, br + 4.0, -PI / 2.0, -PI / 2.0 + TAU * maxf(k, 0.02), 32, Color(c.r, c.g, c.b, 1.0), 3.0, true)
 
 func _draw_deco() -> void:
 	var p = game.player if game else null
@@ -672,11 +711,12 @@ func _process(dt: float) -> void:
 	ability_lbl.text = "%s %s" % [p.cdef.ability_name, "READY [Q]" if cd <= 0 else "%ds" % ceili(cd)]
 	var pr: String = game.current_prompt
 	var touch_on: bool = game.touch != null and game.touch.visible
-	prompt_lbl.text = "" if pr == "" else ("%s %s" % ["[USE]" if touch_on else "[E]", pr])
+	prompt_lbl.text = PromptLook.label_text(pr, touch_on)
 	if touch_layout and pr != "":
 		prompt_lbl.add_theme_font_size_override("font_size", PromptLook.fit_size(prompt_lbl.get_theme_font("font"), prompt_lbl.text, prompt_lbl.size.x, PromptLook.TOUCH_PROMPT_MAX_H * u_scale(), PromptLook.TOUCH_PROMPT_SIZES))
 	prompt_lbl.add_theme_color_override("font_color", PromptLook.color_for(pr) if PromptLook.enabled and pr != "" else Color.WHITE)
 	prompt_plate.queue_redraw()
+	if game.touch: game.touch.prompt_rect = prompt_chip_rect()
 	count_lbl.text = countdown_text(game.round + 1, game.intermission) if game.auto_rounds and not game.over else ""
 	obj_lbl.visible = not game.over; area_lbl.visible = not game.over
 	hit_t = maxf(0.0, hit_t - dt)

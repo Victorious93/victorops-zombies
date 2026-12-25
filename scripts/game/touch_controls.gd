@@ -30,6 +30,9 @@ var opacity := 0.6
 var left_fire := false
 var custom := {}         ## name -> Vector2 fraction of the safe rect (layout editor)
 var use_available := true   ## set by the game each frame: a buyable/interactable is in reach
+## v10.19: the on-screen interact prompt (screen px, set by Hud each frame). A finger that lands on it holds USE,
+## because players press the prompt itself; before this a touch there started the move stick and nothing was used.
+var prompt_rect := Rect2()
 var safe_override := Rect2() ## screenshots/tests: simulated notch + gesture bar (screen px)
 var edit_mode := false
 var _drag := ""
@@ -80,7 +83,12 @@ func _button_at(p: Vector2) -> String:
 		if not _shown(n): continue
 		var d: float = p.distance_to(buttons[n][0])
 		if d <= buttons[n][1] * TouchLayout.HIT_PAD and d < bd: best = n; bd = d
+	if best == "" and not edit_mode and on_prompt(p): best = "use"
 	return best
+
+## True when [param p] is on the visible interact prompt (grown by PromptLook.TOUCH_HIT_PAD for a fat thumb).
+func on_prompt(p: Vector2) -> bool:
+	return use_available and prompt_rect.size != Vector2.ZERO and prompt_rect.grow(PromptLook.TOUCH_HIT_PAD * size.y / 720.0).has_point(p)
 
 ## Drops every finger: called when the game pauses or loses focus, where release events may never arrive
 ## (otherwise the stick or FIRE would stay stuck after resuming). Toggles (ADS, sprint) are cleared too.
