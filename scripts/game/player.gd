@@ -7,7 +7,6 @@ const GRAVITY := 18.0
 const WALK := 4.2
 const MOUSE_SENS := 0.0022
 const TOUCH_SENS := 0.006
-const SHOT_SOUND := {pistol = "shot_pistol", smg = "shot_smg", shotgun = "shot_shotgun", rifle = "shot_rifle", lmg = "shot_lmg", launcher = "shot_launcher", raygun = "shot_nova"}
 
 var spin := 0.0   ## v7.12 spin-up state (0..1) for the Hive Reaper
 var game
@@ -445,7 +444,7 @@ func try_fire(moving: bool) -> void:
 	if (first > 1.2 or w.weight >= 1.2) and w.id != Weapons.ALIEN: game.sfx.play("shot_punch", -8.0 + w.weight * 3.0, randf_range(0.9, 1.05) / sqrt(w.weight))
 	var model: String = vm.model_name
 	if w.id == Weapons.ALIEN: game.sfx.play("shot_reaper_v12", -6.0, randf_range(0.92, 1.08) * lerpf(0.85, 1.05, spin))
-	else: game.sfx.play(SHOT_SOUND.get(model, "shot_pistol"), -7.0 if w.automatic else -4.0, randf_range(0.95, 1.05) * (0.88 if w.tier > 0 else 1.0))
+	else: game.sfx.play(ShotSounds.pick(model, randi()), -7.0 if w.automatic else -4.0, randf_range(0.97, 1.03) * (0.88 if w.tier > 0 else 1.0))   # v10.20 variants
 	if w.tier > 0: game.sfx.play("shot_energy", -16, 1.6)
 	if w.id == Weapons.QUEST_WONDER: game.sfx.play("gloam_fire_v7", -2, randf_range(0.95, 1.05))
 	if model != "raygun" and model != "launcher":
