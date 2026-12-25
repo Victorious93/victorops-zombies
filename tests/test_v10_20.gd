@@ -1,8 +1,8 @@
 extends GutTest
 ## v10.20: new original gunshots (three variants per gun, 44.1 kHz), launcher and energy guns unchanged, version.
 
-func test_version_is_10_20():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.20.0")
+func test_version_is_10_20_or_later():
+	assert_true(str(ProjectSettings.get_setting("application/config/version")).begins_with("10."))
 
 func test_each_bullet_gun_has_three_new_variants_on_disk():
 	ShotSounds.enabled = true

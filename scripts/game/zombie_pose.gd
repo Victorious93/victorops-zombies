@@ -19,6 +19,7 @@ var _limp_side := 1.0 if randf() < 0.5 else -1.0
 var bones := {}
 var head_twitch := 1.0     ## 0..1 scale on the head twitch (hatted zombies keep their heads steadier)
 var crawl := false         ## procedural crawl (rigs without a Crawl clip): arms haul the prone body forward
+var head_scale := 1.0      ## v10.21: < 1 shrinks the oversized cartoon head toward adult proportions (UndeadLook.head_scale)
 
 func configure(type: String) -> void:
 	match type:
@@ -57,6 +58,7 @@ func _process_modification_with_delta(dt: float) -> void:
 	_tw = _tw.slerp(Quaternion.IDENTITY.slerp(_tw_goal, head_twitch), clampf(dt * 22.0, 0, 1))
 	var hb := _bone("Head")
 	if hb >= 0: sk.set_bone_pose_rotation(hb, sk.get_bone_pose_rotation(hb) * _tw)
+	if hb >= 0 and head_scale != 1.0: sk.set_bone_pose_scale(hb, sk.get_bone_pose_scale(hb) * head_scale)
 	if crawl:
 		# prone: head lifts to look ahead; arms reach overhead and claw back in alternation
 		_add("Head", Vector3.RIGHT, -0.9)

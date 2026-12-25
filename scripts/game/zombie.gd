@@ -129,11 +129,7 @@ func _ready() -> void:
 		agent.radius = 0.28; agent.height = 0.7
 	var td: Dictionary = ZombieTypes.ALL[ztype]
 	var sc: float = td.scale
-	match ztype:
-		"sprinter": model.scale = Vector3(0.82, 1.0, 0.82) * sc     # lean and spindly
-		"brute", "warden": model.scale = Vector3(1.25, 1.0, 1.2) * sc         # wide, armoured
-		"bloater": model.scale = Vector3(1.55, 0.95, 1.5) * sc      # swollen
-		_: model.scale = Vector3.ONE * sc
+	model.scale = UndeadLook.body_scale(ztype) * sc   # v10.21: gaunt walkers / spindly sprinters, wide brutes, swollen bloaters
 	if ZombieTypes.is_heavy(ztype):
 		cap.radius = 0.5; cap.height = HEIGHT * sc; shape.position.y = HEIGHT * sc / 2
 	elif ztype == "bloater":
@@ -164,7 +160,7 @@ func _ready() -> void:
 	var sks := model.find_children("*", "Skeleton3D", true, false)
 	if not sks.is_empty(): skel = sks[0]
 	if skel:
-		zpose = ZombiePose.new(); zpose.configure(ztype); skel.add_child(zpose)
+		zpose = ZombiePose.new(); zpose.configure(ztype); zpose.head_scale = UndeadLook.head_scale(ztype); skel.add_child(zpose)
 		_eyes()
 	_dress()
 	_outfit()
@@ -219,19 +215,21 @@ static func grime_tex() -> Texture2D:
 		_grime = ImageTexture.create_from_image(img)
 	return _grime
 static func _skin_mat(src: StandardMaterial3D, type: String, idx: int) -> StandardMaterial3D:
-	var key := "%d|%s|%d" % [src.get_instance_id(), type, idx]
+	var key := "%d|%s|%d|%s" % [src.get_instance_id(), type, idx, UndeadLook.grim]
 	if not _skin_cache.has(key):
 		var m := src.duplicate() as StandardMaterial3D
-		var tint: Color = SKINS[idx] * (ZombieTypes.ALL[type].tint as Color)
+		var tint: Color = UndeadLook.skin_tint(idx, SKINS, type) * (ZombieTypes.ALL[type].tint as Color)
 		m.albedo_color = Color(tint.r, tint.g, tint.b)
+		if UndeadLook.grim and type != "bloater": m.albedo_texture = UndeadLook.corpse_tex(src.albedo_texture)   # v10.21
 		m.detail_enabled = true; m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
 		m.detail_albedo = grime_tex(); m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
 		m.roughness = 0.7; m.metallic_specular = 0.35   # clammy
+		if UndeadLook.grim: m.roughness = 0.82; m.metallic_specular = 0.25   # v10.21: dry, dead skin under the flashlight
 		# v7.14: uv1_scale stays 1 — scaling UV1 also shifted the albedo atlas lookups onto brown/orange
 		# cells (the real cause of "orange zombies"). Light-dependent rim off; zombie_rim overlay instead.
 		m.rim_enabled = false
 		# faint self-fill (no per-zombie light): bodies keep a readable silhouette even outside lamp pools
-		m.emission_enabled = true; m.emission = Color(tint.r, tint.g, tint.b) * 0.5; m.emission_energy_multiplier = FILL
+		m.emission_enabled = true; m.emission = Color(tint.r, tint.g, tint.b) * 0.5; m.emission_energy_multiplier = UndeadLook.fill()
 		if type == "bloater":
 			m.emission = Color(0.25, 0.4, 0.05); m.emission_energy_multiplier = 0.3
 		_skin_cache[key] = m
@@ -384,7 +382,7 @@ func set_outfit(o: String) -> void:
 	outfit = o; _outfit()
 	if zpose: zpose.head_twitch = 0.3 if has_hat() else 1.0
 func has_hat() -> bool:
-	return outfit_parts(outfit, variant).any(func(p): return p[1] == "dome")
+	return outfit_parts(outfit, variant).any(func(p): return p[1] == "dome" and UndeadLook.keeps_part(p[1]))
 func _outfit() -> void:
 	for n in outfit_nodes: if is_instance_valid(n): n.queue_free()
 	outfit_nodes.clear()
@@ -392,11 +390,12 @@ func _outfit() -> void:
 	var model_from_skel := model.global_transform.affine_inverse() * skel.global_transform
 	var k := model_height() / HEIGHT   # parts are authored at HEIGHT; follow the per-zombie height jitter
 	for pt in outfit_parts(outfit, variant):
+		if not UndeadLook.keeps_part(pt[1]): continue   # v10.21: no toy hats
 		var bi := skel.find_bone(pt[0])
 		if bi < 0: continue
 		var ba := BoneAttachment3D.new(); ba.bone_name = pt[0]; skel.add_child(ba); outfit_nodes.append(ba)
 		var mi := MeshInstance3D.new(); mi.mesh = part_mesh(pt[1])
-		mi.material_override = cloth_mat(UndeadLook.tint_cloth(pt[4], outfit, skin), pt[5])
+		mi.material_override = cloth_mat(UndeadLook.grim_cloth(UndeadLook.tint_cloth(pt[4], outfit, skin)), UndeadLook.cloth_glows(pt[5]))
 		var want := Transform3D(Basis.from_scale(pt[2] * k), pt[3] * k)   # in model space
 		# BoneAttachment applies the bone pose in skeleton space; undo the skeleton->model part too
 		mi.transform = (model_from_skel * skel.get_bone_global_rest(bi)).affine_inverse() * want
@@ -608,7 +607,7 @@ static func rim_material(level: int) -> ShaderMaterial:
 var _wound_lv := -1
 func _apply_rim() -> void:
 	if last_glow: return
-	var lv := wound_level(float(hp) / maxf(1.0, float(max_hp)))
+	var lv := maxi(wound_level(float(hp) / maxf(1.0, float(max_hp))), UndeadLook.base_wound())
 	if crawler: lv = maxi(lv, 2)
 	if lv == _wound_lv: return
 	_wound_lv = lv

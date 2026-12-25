@@ -38,6 +38,15 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.21 notes
+
+- Grim undead: everything is in `UndeadLook` behind `UndeadLook.grim` (static toggle, default on). `Zombie._skin_mat` swaps `albedo_texture` for `UndeadLook.corpse_tex(src)` (Image.adjust_bcs: brightness -0.2, contrast 1.08, saturation -0.72; cached per texture; returns the source if the image cannot be read) and uses `GRIM_SKINS` for walkers/sprinters/coursers. Brutes/Wardens/Bloaters keep the old tints because their type tint would push them under the v7.1 0.42 luminance floor (GUT test_v7_1 pins it).
+- Head size: `ZombiePose.head_scale` (from `UndeadLook.head_scale`, 0.76 for walkers and sprinters) scales the Head bone after the clip each frame. The hit zone (`ZombieTypes.STANDING_HEAD_Y` 1.45, the neck) is unchanged, so headshots still count from the neck up.
+- Hats: `UndeadLook.keeps_part` skips "dome" and "brim" parts in `_outfit`; `has_hat()` follows. Cloth: `grim_cloth` (sat x0.55, value x0.62), no emissive stripes. Bodies: `body_scale` (walkers 0.9/1.03/0.9, sprinters 0.78/1.05/0.78). Fill 0.06 (was 0.12). Rim starts at wound level 1.
+- Old tests updated: test_v7_14 rim level, and the hat test runs with grim off.
+- Renders (xvfb + opengl3, neutral light and game light) were used to tune it; `docs/v10_21_undead_after.jpg` is one (neutral light). Not checked on a phone.
+- Limit: the meshes are still the Quaternius CC0 low-poly bodies (one rounded cartoon, one blocky). A real change of silhouette needs different models (rigged, with Walk/Run/Attack/Death clips and the same bone names, or a remap of `FIT`, `ZombiePose` bones and gib bones).
+
 ## v10.20 notes
 
 - Gunshots: `ShotSounds` (scripts/rules/shot_sounds.gd) maps a viewmodel model to sound ids; `Player.try_fire` plays `ShotSounds.pick(model, randi())` (the old `Player.SHOT_SOUND` const is gone). Files: `shot_<gun>_v19_<1..3>.wav` from `tools/gen_audio_v19.py` (deterministic seeds; re-run to regenerate). Toggle `ShotSounds.enabled` for old-vs-new.

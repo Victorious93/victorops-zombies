@@ -27,8 +27,11 @@ func test_brim_sits_on_the_dome_not_below_it():
 
 func test_hatted_zombies_twitch_less():
 	var z := Zombie.new(); z.variant = "zombie_a"; autofree(z)
+	UndeadLook.grim = false   # v10.21 grim mode drops hats; the hat rules still hold with it off
 	z.outfit = "guard"; assert_true(z.has_hat())
 	z.outfit = "labcoat"; assert_false(z.has_hat())
+	UndeadLook.grim = true
+	z.outfit = "guard"; assert_false(z.has_hat(), "grim: no hats")
 	var zp := ZombiePose.new(); autofree(zp)
 	assert_eq(zp.head_twitch, 1.0); assert_false(zp.crawl)
 
