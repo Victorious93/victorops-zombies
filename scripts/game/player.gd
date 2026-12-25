@@ -46,6 +46,7 @@ var gun: Node3D:  # kept for Game.hitscan (muzzle lookup)
 var prev_fire := false
 var prev_use := false
 var use_repeat := 0.0
+const USE_REPEAT := 0.45   ## seconds between hold-to-use ticks (one board per tick)
 var step_t := 0.0
 var reload_beats := {}
 var sens := 1.0
@@ -391,7 +392,7 @@ func _physics_process(dt: float) -> void:
 	use_repeat -= dt
 	if use:
 		game.player_use(self, not prev_use, use_repeat <= 0.0)
-		if use_repeat <= 0.0: use_repeat = 0.45
+		if use_repeat <= 0.0: use_repeat = USE_REPEAT
 	else:
 		use_repeat = 0.0
 	prev_use = use

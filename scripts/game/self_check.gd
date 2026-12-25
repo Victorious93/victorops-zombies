@@ -639,6 +639,35 @@ func _t_touch() -> void:
 	game.toggle_pause()
 	_touch(0, stick, false); _touch(1, look, false)
 	await frames(3)
+	await _t_touch_prompt_rebuild()
+
+## v10.19: pressing the interact prompt itself holds USE (players reached for the prompt, which used to start the stick).
+func _t_touch_prompt_rebuild() -> void:
+	var t: TouchControls = game.touch
+	var w: WindowBarricade = game.map.windows["w_west"]
+	w.bar.hp = 0; w.refresh()
+	var inn := w.inside_normal()
+	pl.global_position = w.global_position + inn * 1.0 + Vector3(0, 0.1, 0); pl.velocity = Vector3.ZERO
+	pl.yaw = atan2(inn.x, inn.z)
+	await frames(6)
+	var r := t.prompt_rect
+	ok(game.current_prompt.begins_with("Hold to rebuild") and r.size.x > 40.0, "a broken window shows the rebuild prompt chip", "'%s' %s" % [game.current_prompt, r])
+	ok(t._button_at(r.get_center()) == "use", "the prompt chip is a USE touch target")
+	ok(not game.hud.prompt_lbl.text.contains("[USE]"), "the touch prompt carries a badge, not a [USE] tag", game.hud.prompt_lbl.text)
+	var pts0 := pl.economy.points
+	_touch(4, r.get_center(), true)
+	await frames(int(Player.USE_REPEAT * 60.0 * 2.5))
+	ok(t.use and t.stick_idx == -1, "holding the prompt holds USE without grabbing the stick")
+	ok(w.bar.planks() >= 2 and pl.economy.points > pts0, "holding the prompt rebuilds boards and pays", "%d boards, +%d points" % [w.bar.planks(), pl.economy.points - pts0])
+	_touch(4, r.get_center(), false)
+	await frames(3)
+	ok(not t.use, "lifting the finger stops rebuilding")
+	var n := w.bar.planks()
+	await frames(60)
+	ok(w.bar.planks() == n, "no boards are added after the finger lifts")
+	w.bar.repair_all(); w.refresh()
+	pl.global_position = Vector3(0, 0.1, 3); pl.velocity = Vector3.ZERO
+	await frames(3)
 
 # ---------------------------------------------------------------- death, records, restart
 func _t_death_and_restart() -> void:

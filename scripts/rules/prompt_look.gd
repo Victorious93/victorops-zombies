@@ -31,6 +31,36 @@ const PLATE_BG := Color(0.043, 0.059, 0.102, 0.78)   ## fleet #0B0F1A
 const PAD := Vector2(22.0, 8.0)
 const BORDER := 2.0
 static var enabled := true    ## capture toggle (off = the old plain white text)
+## v10.19 rounded chip in place of the square box: a soft pill with a coloured accent bar under the text and a round
+## badge on the left (the E key on desktop, a hand on touch, matching the USE button). [member pill] off = the v10.14 box.
+static var pill := true
+const RADIUS := 22.0          ## corner radius at 720 px (clamped to half the chip height)
+const BADGE_R := 15.0         ## badge circle radius at 720 px
+const BADGE_W := 40.0         ## room the badge takes on the left of the text, at 720 px
+const ACCENT_H := 2.0         ## accent bar under the text
+const PILL_BG := Color(0.03, 0.045, 0.08, 0.72)
+const PRESSED_BG := Color(0.06, 0.12, 0.16, 0.86)
+const TOUCH_HIT_PAD := 14.0   ## extra touch area around the chip, px at 720 p
+
+## Text shown in the prompt. The key/button is drawn as the badge, so the text no longer carries "[USE]" or "[E]".
+static func label_text(prompt: String, touch: bool) -> String:
+	if prompt == "": return ""
+	if pill and enabled: return prompt
+	return "%s %s" % ["[USE]" if touch else "[E]", prompt]
+
+## Chip rectangle around text of size [param text_sz] centred at [param c], with room for the badge on the left.
+static func chip_rect(c: Vector2, text_sz: Vector2, u := 1.0) -> Rect2:
+	var bw := BADGE_W * u if pill else 0.0
+	var w := text_sz.x + PAD.x * 2.0 * u + bw
+	var h := text_sz.y + PAD.y * 2.0 * u
+	return Rect2(c.x - text_sz.x * 0.5 - PAD.x * u - bw, c.y - h * 0.5, w, h)
+
+static func corner_radius(rect: Rect2, u := 1.0) -> float:
+	return minf(RADIUS * u, rect.size.y * 0.5)
+
+## Hold prompts ("Hold to rebuild…", "Hold to crank…") get a hold hint on the chip.
+static func is_hold(prompt: String) -> bool:
+	return prompt.begins_with("Hold ")
 
 static func is_unaffordable(prompt: String) -> bool:
 	return prompt.contains("(need ") and prompt.contains(" more)")

@@ -1,8 +1,8 @@
 extends GutTest
 ## v10.18: neon hit markers with a kill ring, damage arcs, compact downed plate, wrapped touch banners, version.
 
-func test_version_is_10_18():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.18.0")
+func test_version_is_10_18_or_later():
+	assert_true(str(ProjectSettings.get_setting("application/config/version")).begins_with("10."))
 
 func test_hit_colours_are_distinct_neon_and_old_when_off():
 	HitLook.enabled = true
