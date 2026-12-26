@@ -42,6 +42,7 @@ func _ready() -> void:
 	elif args.has("v1016shots"): _v1016shots(args["v1016shots"])
 	elif args.has("v1017shots"): _v1017shots(args["v1017shots"])
 	elif args.has("v1018shots"): _v1018shots(args["v1018shots"])
+	elif args.has("v1024shots"): _v1024shots(args["v1024shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -196,7 +197,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots", "v1017shots", "v1018shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots", "v1017shots", "v1018shots", "v1024shots"]:
 		if args.has(k): return true
 	return false
 
@@ -1105,6 +1106,67 @@ func _v1018shots(dir: String) -> void:
 		await _wait(1)
 		await _snap(dir.path_join("clip"), "f_%03d.png" % i)
 		await _wait(1)
+	get_tree().quit()
+
+## --v1024shots=<dir>: v10.24 review. Downed LAST STAND banner (old red-pink vs new magenta) on desktop and touch,
+## the diner staircases from the floor and from the upper floor, and the Mystery Crate reveal (name hidden vs shown),
+## plus a clip of the crate roll and reveal. VOZ_PRESET=high|low, VOZ_TOUCH=1.
+func _v1024shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir.path_join("clip"))
+	if OS.get_environment("VOZ_TOUCH") != "": args["touch"] = "1"
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	var touch := OS.get_environment("VOZ_TOUCH") != ""
+	if touch: tag += "_touch"
+	game.round = 6
+	pl.global_position = Vector3(0, 0.1, 3); pl.yaw = 0.0; pl.pitch = 0.0
+	pl.perks.erase("lazarus")
+	pl.go_down()
+	game.hud.info("Overcharge Forge and tonic machines are online", 30.0)
+	for on in [false, true]:
+		BannerLook.stand_split = on
+		game.hud.banner("LAST STAND", 30.0, BannerLook.Kind.STAND)
+		await _wait(8); await _snap(dir, "v1024_%s_down_%s.png" % [tag, "new" if on else "old"])
+	BannerLook.stand_split = true
+	game.hud.banner("", 0.0)
+	if touch:
+		get_tree().quit(); return
+	pl.revive(); game.hud.banner("", 0.0); game.hud.info("", 0.0)
+	await _wait(10)
+	# stairs from the floor, facing the two staircases
+	pl.global_position = Vector3(-3.4, 0.1, 6.2); pl.yaw = 0.0; pl.pitch = 0.12; pl.velocity = Vector3.ZERO
+	await _wait(20); await _snap(dir, "v1024_%s_stairs_floor.png" % tag)
+	# upper floor, looking back toward the stair heads
+	pl.global_position = Vector3(-3.4, FacilityMap.UPPER_Y + 0.1, -6.5); pl.yaw = PI; pl.pitch = -0.05; pl.velocity = Vector3.ZERO
+	await _wait(20); await _snap(dir, "v1024_%s_stairs_upper.png" % tag)
+	# crate reveal
+	var cn: CrateNode = game.crate_node
+	var cp: Vector3 = cn.global_position
+	var fwd := Vector3(sin(cn.rotation.y), 0, cos(cn.rotation.y))
+	var eye := cp + fwd * 3.4
+	pl.global_position = Vector3(eye.x, cp.y + 0.1, eye.z)
+	var to := cp + Vector3.UP * 1.4 - (pl.global_position + Vector3.UP * 1.6)
+	pl.yaw = atan2(-to.x, -to.z); pl.pitch = atan2(to.y, Vector2(to.x, to.z).length()); pl.velocity = Vector3.ZERO
+	await _wait(20); await _snap(dir, "v1024_%s_crate_idle.png" % tag)
+	cn.move_after = false
+	cn.start("rifle")
+	for i in 150:
+		await _wait(1)
+		if i % 2 == 0: await _snap(dir.path_join("clip"), "f_%03d.png" % (i / 2))
+		if cn.state == CrateNode.State.READY and i > 0 and not cn.name_lbl.visible and CrateLook.enabled: pass
+	var base := 75
+	for on in [false, true]:
+		CrateLook.enabled = on
+		cn.name_lbl.visible = on and cn.state == CrateNode.State.READY
+		await _wait(4); await _snap(dir, "v1024_%s_crate_ready_%s.png" % [tag, "new" if on else "old"])
+		for j in 8:
+			await _wait(1)
+			await _snap(dir.path_join("clip"), "f_%03d.png" % (base + (0 if not on else 8) + j))
 	get_tree().quit()
 
 ## --v8shots=<dir>: menu, the Service Passage door prompt, the between-round countdown and the results screen.

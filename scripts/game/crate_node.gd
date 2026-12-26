@@ -30,6 +30,7 @@ var beam: MeshInstance3D
 var beam_mat: StandardMaterial3D
 var pool: MeshInstance3D
 var _idle := 0.0
+var name_lbl: Label3D   ## v10.24: the revealed weapon name, floating over the gun while it can be taken
 
 func build() -> void:
 	var wood := StandardMaterial3D.new(); wood.albedo_color = Color(0.25, 0.16, 0.08); wood.roughness = 0.8
@@ -70,6 +71,11 @@ func build() -> void:
 	beam_mat.albedo_texture = beam_texture(); beam_mat.albedo_color = Color(ROLL_COLOR.r, ROLL_COLOR.g, ROLL_COLOR.b) * 0.45
 	beam.material_override = beam_mat; beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beam.visible = false; add_child(beam)
+	name_lbl = Label3D.new(); name_lbl.name = "RevealName"
+	name_lbl.font_size = 56; name_lbl.pixel_size = 0.004; name_lbl.outline_size = 14
+	name_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; name_lbl.position.y = CrateLook.NAME_Y
+	name_lbl.modulate = CrateLook.NAME_COLOR; name_lbl.outline_modulate = Color(0.043, 0.059, 0.102)
+	name_lbl.visible = false; add_child(name_lbl)
 
 ## Vertical fade: bright at the crate mouth, gone by the top (UV v=0 is the cylinder top).
 static func beam_texture() -> GradientTexture2D:
@@ -140,6 +146,7 @@ func _process(dt: float) -> void:
 			_set_display(result); display.position.y = 1.36
 			state = State.READY; t = TAKE_TIME; timer_lbl.visible = true
 			_reveal()
+			_show_name()
 			if game: game.sfx.play_at("crate_ready", global_position + Vector3.UP, -2)
 	elif state == State.READY:
 		display.rotation.y += dt
@@ -176,6 +183,12 @@ func _overload() -> void:
 		close()
 		if game: game.relocate_crate())
 
+func _show_name() -> void:
+	if name_lbl == null: return
+	var w := Weapons.make(result)
+	name_lbl.text = w.name if w else ""
+	name_lbl.visible = CrateLook.enabled and name_lbl.text != ""
+
 func take() -> String:
 	var r := result; close(); return r
 
@@ -186,3 +199,4 @@ func close() -> void:
 	lid.position = Vector3(0, 0.84, 0); lid.rotation.x = 0
 	light.light_energy = CombatLook.CRATE_IDLE_ENERGY; light.light_color = ROLL_COLOR
 	if beam: beam.visible = false
+	if name_lbl: name_lbl.visible = false

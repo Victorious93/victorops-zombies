@@ -38,6 +38,13 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.24 notes
+
+- Downed announcement: new `BannerLook.Kind.STAND` (magenta; `stand_split = false` restores the old red-pink). `game.gd` sends LAST STAND / DOWN with it. The BLEEDING OUT plate stays `BannerLook.DANGER`.
+- Diner stairs: `StairLook` (nosing material, sign size/colour). Nosings are batched through `kit.box` (returns void). Signs are billboard Label3Ds. `StairLook.enabled` only applies at map build.
+- Crate: `CrateLook` + `CrateNode.name_lbl` at y 3.3, above the two-line MYSTERY CRATE sign (y 2.3); shown by `_show_name()` on reveal, hidden in `close()`.
+- Capture mode `--v1024shots=<dir>` (VOZ_PRESET, VOZ_TOUCH).
+
 ## v10.23 notes
 
 - Diner second floor: constants in `FacilityMap` (DINER_H 7.6, UPPER_Y 3.6, UPPER_Z1 -3, STAIR_Z0 3, STAIRS [-5.5, -1.4], STAIR_W 1.5); built in `_build_diner_upper()`. Each stair is one smooth ramp collider (31 deg) with visual treads and stepped colliders below it (never above the ramp), so walking is smooth and nobody walks into the underside. The railing is a collider with gaps at the stair heads.

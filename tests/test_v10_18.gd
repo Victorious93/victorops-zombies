@@ -58,8 +58,8 @@ func test_downed_plate_clears_the_info_line_by_8px():
 
 func test_downed_banners_are_short():
 	var src := FileAccess.get_file_as_string("res://scripts/game/game.gd")
-	assert_true(src.contains('hud.banner("LAST STAND", 1.8, BannerLook.Kind.DANGER)'))
-	assert_true(src.contains('hud.banner("DOWN", 1.8, BannerLook.Kind.DANGER)'))
+	assert_true(src.contains('hud.banner("LAST STAND", 1.8, BannerLook.Kind.STAND)'))
+	assert_true(src.contains('hud.banner("DOWN", 1.8, BannerLook.Kind.STAND)'))
 
 func test_short_touch_banner_stays_one_big_line():
 	var font := ThemeDB.fallback_font

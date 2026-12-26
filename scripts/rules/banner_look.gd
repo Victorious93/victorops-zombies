@@ -3,7 +3,7 @@ class_name BannerLook
 ## read on dark rooms and said nothing about the event. Now the text takes a colour by kind and sits on a dark fleet-navy
 ## band with neon edge lines. Pure functions; Hud draws the band.
 
-enum Kind { ROUND, GOOD, DANGER, INFO }
+enum Kind { ROUND, GOOD, DANGER, INFO, STAND }   ## v10.24: STAND = the downed announcement, fleet magenta
 const AUTO := -1               ## v10.17: callers pass a Kind; AUTO falls back to guessing from the text (tests keep game code explicit)
 ## v10.17 touch: the banner lives between the perk chips / tally on the left and the top-right button cluster.
 const TOUCH_X0 := 300.0        ## 1280x720 design px
@@ -30,6 +30,7 @@ const FADE := 0.4              ## seconds of fade-out at the end
 const GOOD_WORDS := ["back on your feet", "restored", "survived", "brute down", "falls", "sated", "assembled", "found", "sealed", "built"]
 const DANGER_WORDS := ["last stand", "down", "brute", "phantom", "signal", "hold the line"]
 static var enabled := true     ## capture toggle (off = the old plain dark red text)
+static var stand_split := true  ## v10.24 capture toggle (off = v10.23: LAST STAND / DOWN in the same red-pink as the downed plate)
 
 static func kind(text: String) -> int:
 	var t := text.to_lower()
@@ -49,6 +50,7 @@ static func color(text: String, k := AUTO) -> Color:
 		Kind.ROUND: return MAGENTA
 		Kind.GOOD: return CYAN
 		Kind.DANGER: return DANGER
+		Kind.STAND: return MAGENTA if stand_split else DANGER
 	return INFO
 
 static func band_width(text_w: float, touch := false) -> float:

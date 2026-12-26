@@ -545,6 +545,8 @@ func _build_diner_upper() -> void:
 			var z0 := STAIR_Z0 - run * float(i) / n; var z1 := STAIR_Z0 - run * float(i + 1) / n
 			var top := UPPER_Y * float(i + 1) / n
 			kit.box(mats.woodfloor, Vector3(STAIR_W, 0.06, z0 - z1), Vector3(x, top - 0.03 - UPPER_Y / n * 0.5, (z0 + z1) * 0.5), 0.0, Vector2.ZERO, false)
+			if StairLook.enabled:   # v10.24: neon nosing strip on the front lip of each tread
+				kit.box(StairLook.nosing_material(), Vector3(STAIR_W - 0.1, 0.025, 0.05), Vector3(x, top + 0.012, z0 - 0.025), 0.0, Vector2.ZERO, false)
 			kit.box(mats.diner_wall, Vector3(STAIR_W, top - UPPER_Y / n * 0.5 - 0.06, z0 - z1), Vector3(x, (top - UPPER_Y / n * 0.5 - 0.06) * 0.5, (z0 + z1) * 0.5), 0.0, Vector2.ZERO, false)
 			if i > 0: collider(Vector3(STAIR_W, UPPER_Y * float(i) / n, z0 - z1), Vector3(x, UPPER_Y * float(i) / n * 0.5, (z0 + z1) * 0.5))
 		for s: float in [-1.0, 1.0]:   # chrome side rails
@@ -573,7 +575,17 @@ func _build_diner_upper() -> void:
 	box(Vector3(1.2, 1.0, 0.9), Vector3(-1.6, UPPER_Y + 0.5, -8.2), mats.plank)
 	box(Vector3(0.9, 0.8, 0.9), Vector3(-0.4, UPPER_Y + 0.4, -8.6), mats.plank)
 	box(Vector3(1.6, 0.9, 0.5), Vector3(7.4, UPPER_Y + 0.45, -6.2), mats.diner_red)
-	label("UPSTAIRS", Vector3(STAIRS[0], 2.6, STAIR_Z0 + 0.3), 0.0, 40, Color(0.5, 0.9, 1.0))
+	if StairLook.enabled:
+		# v10.24: a readable UPSTAIRS sign at the foot of each staircase, and DOWNSTAIRS at each stair head up top
+		for x: float in STAIRS:
+			var up := label("UPSTAIRS", Vector3(x, 2.75, STAIR_Z0 + 0.35), 0.0, StairLook.SIGN_SIZE, StairLook.SIGN_COLOR)
+			up.outline_size = 14; up.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			StairLook.marks.append(up)
+			var dn := label("DOWNSTAIRS", Vector3(x, UPPER_Y + 2.3, UPPER_Z1 - 0.3), PI, StairLook.SIGN_SIZE, StairLook.SIGN_COLOR)
+			dn.outline_size = 14; dn.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			StairLook.marks.append(dn)
+	else:
+		label("UPSTAIRS", Vector3(STAIRS[0], 2.6, STAIR_Z0 + 0.3), 0.0, 40, Color(0.5, 0.9, 1.0))
 	# a battery lantern left on the supply pile, so the upper floor is never pitch dark before the power is back
 	kit.box(mats.amber_glow, Vector3(0.12, 0.2, 0.12), Vector3(-1.6, UPPER_Y + 1.1, -8.2), 0.0, Vector2.ZERO, false)
 	light(Vector3(-1.4, UPPER_Y + 1.6, -7.8), Color(1.0, 0.72, 0.42), 1.2, 7.0, false)
