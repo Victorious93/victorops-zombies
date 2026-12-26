@@ -38,6 +38,12 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.26 notes
+
+- Diner stairs: the floor-side DOWNSTAIRS signs moved up from `UPPER_Y + 1.2` to `UPPER_Y + StairLook.DOWN_FLOOR_Y` (1.45). Same x and z, so the separation from the UPSTAIRS signs is vertical. Lowering them (tried 0.55) drops them onto the stair opening and makes the overlap worse. Raising them to 2.05 clears the mid-distance overlap but pushes them into the objective plate at spawn. 1.45 alone still leaves the right UPSTAIRS sign crossing the bottom of the right DOWNSTAIRS sign at mid distance, so the UPSTAIRS signs also moved down from y 2.75 to `StairLook.UP_Y` (2.05). Together they leave a clear vertical gap on the walk-up, and the spawn DOWNSTAIRS signs stay readable just under the objective plate.
+- Health number: `HpLook` draws a dark plate (#0B0F1A, alpha 0.82, cyan edge) as the `normal` stylebox of `hp_lbl`. `hud.gd` `_apply_hp_look()` applies it once. `HpLook.enabled = false` restores the v10.25 look.
+- Capture mode is still `--v1025shots=<dir>` (VOZ_PRESET, VOZ_TOUCH).
+
 ## v10.25 notes
 
 - Objective line: `ObjectiveLook` (sizes 28 desktop / 32 touch, old 20; plate #0B0F1A at 0.74 alpha, cyan edge). `hud.gd` `_apply_objective_look()` runs each frame from `_process`; the plate is drawn by a separate full-rect `obj_plate` Control placed just before `obj_lbl`, so it stays behind the text. `ObjectiveLook.enabled = false` restores the v10.24 look (capture toggle).

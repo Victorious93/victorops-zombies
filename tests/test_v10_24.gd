@@ -8,8 +8,8 @@ func before_each():
 	CrateLook.enabled = true
 
 func test_version_is_10_24():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.25.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/code=35'))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.26.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/code=36'))
 
 func test_downed_banner_is_magenta_and_plate_stays_red_pink():
 	assert_eq(BannerLook.color("LAST STAND", BannerLook.Kind.STAND), BannerLook.MAGENTA)
@@ -39,7 +39,7 @@ func test_stair_nosing_material_is_neon_cyan_and_unshaded():
 
 func test_stair_signs_are_built_for_both_staircases():
 	var src := FileAccess.get_file_as_string("res://scripts/game/facility_map.gd")
-	assert_true(src.contains('label("UPSTAIRS", Vector3(x, 2.75, STAIR_Z0 + 0.35)'))
+	assert_true(src.contains('label("UPSTAIRS", Vector3(x, StairLook.UP_Y, STAIR_Z0 + 0.35)'))
 	assert_true(src.contains('label("DOWNSTAIRS", Vector3(x, UPPER_Y + 2.3, UPPER_Z1 - 0.3)'))
 	assert_true(src.contains("StairLook.nosing_material()"))
 

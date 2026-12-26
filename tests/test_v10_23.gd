@@ -2,7 +2,7 @@ extends GutTest
 ## v10.23: the Victory Diner is two storeys: an upper floor over the north part with two staircases, version.
 
 func test_version_is_10_24():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.25.0")
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.26.0")
 
 func test_upper_floor_clears_every_door_and_frame_below():
 	# door frames reach 3.0 m, shop frames 2.9 m, window frames 2.3 m; the deck's underside must sit above them
