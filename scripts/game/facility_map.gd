@@ -583,6 +583,12 @@ func _build_diner_upper() -> void:
 			StairLook.marks.append(up)
 			var dn := label("DOWNSTAIRS", Vector3(x, UPPER_Y + 2.3, UPPER_Z1 - 0.3), PI, StairLook.SIGN_SIZE, StairLook.SIGN_COLOR)
 			dn.outline_size = 14; dn.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			if StairLook.far_readable:
+				# v10.25: a larger DOWNSTAIRS sign on the diner-floor side of the stair head (faces the floor only)
+				dn.billboard = BaseMaterial3D.BILLBOARD_DISABLED   # faces the upper floor only
+				var df := label("DOWNSTAIRS", Vector3(x, UPPER_Y + 1.2, UPPER_Z1 + 0.12), 0.0, StairLook.DOWN_SIZE, StairLook.SIGN_COLOR)
+				df.outline_size = 18
+				StairLook.marks.append(df)
 			StairLook.marks.append(dn)
 	else:
 		label("UPSTAIRS", Vector3(STAIRS[0], 2.6, STAIR_Z0 + 0.3), 0.0, 40, Color(0.5, 0.9, 1.0))
