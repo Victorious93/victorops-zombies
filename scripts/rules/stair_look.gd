@@ -23,6 +23,11 @@ static func nosing_material() -> StandardMaterial3D:
 ## DOWNSTAIRS sign on its diner-floor side (not a billboard, so it is only drawn for players on the floor).
 static var far_readable := true   ## capture toggle (off = v10.24: no floor-side signs)
 const DOWN_SIZE := 110
+## v10.26: height of the floor-side DOWNSTAIRS sign above the upper floor. v10.25 used 1.2, which at mid distance
+## put the right sign across the right UPSTAIRS sign. 1.45 lifts it clear; higher values push it into the objective plate at spawn.
+const DOWN_FLOOR_Y := 1.45
+## v10.26: UPSTAIRS sign height. v10.25 used 2.75. Lowering it opens a vertical gap under the floor-side DOWNSTAIRS signs at mid distance.
+const UP_Y := 2.05
 
 ## Show or hide the floor-side DOWNSTAIRS signs already built (used by the capture toggle).
 static func apply_far() -> void:

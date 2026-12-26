@@ -752,6 +752,7 @@ func _process(dt: float) -> void:
 	hit_t = maxf(0.0, hit_t - dt)
 	set_touch_layout(game.touch != null and game.touch.visible)
 	hp_lbl.text = "%d HP" % ceili(p.health)
+	_apply_hp_look()
 	hp_lbl.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	hp_lbl.position = health_bar.position + Vector2(health_bar.size.x + 10, -6)
 	feed_t -= dt; feed_lbl.visible = feed_t > 0.0
@@ -863,3 +864,15 @@ func show_game_over(round: int, kills: int, stats: RunStats = null, best := {}, 
 ## "60 fps · 142 dc": draw calls flagged once they pass the mobile budget.
 static func perf_text(fps: int, draw_calls: int) -> String:
 	return "%d fps · %d dc%s" % [fps, draw_calls, " !" if draw_calls > Game.DRAW_CALL_BUDGET else ""]
+
+## v10.26: dark plate behind the health number so neon stair strips behind it do not cut through the text.
+var _hp_plate_on := -1
+func _apply_hp_look() -> void:
+	if hp_lbl == null: return
+	var want := 1 if HpLook.enabled else 0
+	if want == _hp_plate_on: return
+	_hp_plate_on = want
+	if HpLook.enabled:
+		hp_lbl.add_theme_stylebox_override("normal", HpLook.plate())
+	else:
+		hp_lbl.remove_theme_stylebox_override("normal")

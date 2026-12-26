@@ -10,9 +10,9 @@ func after_all():
 	StairLook.far_readable = true
 
 func test_version_is_10_25():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.25.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/code=35'))
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.25.0"'))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.26.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/code=36'))
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.26.0"'))
 
 func test_objective_line_is_larger_and_larger_still_on_touch():
 	assert_eq(ObjectiveLook.font_size(false), 28)
@@ -43,7 +43,7 @@ func test_hud_draws_the_plate_behind_the_objective_text():
 func test_floor_side_downstairs_signs_are_larger_and_face_the_floor():
 	assert_gt(StairLook.DOWN_SIZE, StairLook.SIGN_SIZE)
 	var src := FileAccess.get_file_as_string("res://scripts/game/facility_map.gd")
-	assert_true(src.contains('label("DOWNSTAIRS", Vector3(x, UPPER_Y + 1.2, UPPER_Z1 + 0.12), 0.0, StairLook.DOWN_SIZE'))
+	assert_true(src.contains('label("DOWNSTAIRS", Vector3(x, UPPER_Y + StairLook.DOWN_FLOOR_Y, UPPER_Z1 + 0.12), 0.0, StairLook.DOWN_SIZE'))
 	assert_true(src.contains("dn.billboard = BaseMaterial3D.BILLBOARD_DISABLED"))
 
 func test_manual_mentions_the_changes():
