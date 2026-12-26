@@ -17,3 +17,17 @@ static func nosing_material() -> StandardMaterial3D:
 	m.emission_enabled = true; m.emission = NOSING; m.emission_energy_multiplier = NOSING_ENERGY
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return m
+
+## v10.25: the DOWNSTAIRS signs at the stair heads face the upper floor, but they are billboards, so from the diner
+## floor they show through the gap above the stairs as tiny distant text. Each stair head now also gets a larger
+## DOWNSTAIRS sign on its diner-floor side (not a billboard, so it is only drawn for players on the floor).
+static var far_readable := true   ## capture toggle (off = v10.24: no floor-side signs)
+const DOWN_SIZE := 110
+
+## Show or hide the floor-side DOWNSTAIRS signs already built (used by the capture toggle).
+static func apply_far() -> void:
+	for m in marks:
+		if m is Label3D and (m as Label3D).text == "DOWNSTAIRS" and is_instance_valid(m):
+			var l := m as Label3D
+			if l.rotation.y == 0.0: l.visible = far_readable
+			else: l.billboard = BaseMaterial3D.BILLBOARD_DISABLED if far_readable else BaseMaterial3D.BILLBOARD_ENABLED

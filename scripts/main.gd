@@ -43,6 +43,7 @@ func _ready() -> void:
 	elif args.has("v1017shots"): _v1017shots(args["v1017shots"])
 	elif args.has("v1018shots"): _v1018shots(args["v1018shots"])
 	elif args.has("v1024shots"): _v1024shots(args["v1024shots"])
+	elif args.has("v1025shots"): _v1025shots(args["v1025shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -197,7 +198,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots", "v1017shots", "v1018shots", "v1024shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots", "v1017shots", "v1018shots", "v1024shots", "v1025shots"]:
 		if args.has(k): return true
 	return false
 
@@ -1942,3 +1943,53 @@ func _probe_blobs(tag: String) -> void:
 		print("BLOB %s %s %s d=%.2f size=%s %s" % [tag, g.get_class(), g.get_path(), d, aabb, md])
 		n += 1
 	print("BLOB %s total=%d" % [tag, n])
+
+## --v1025shots=<dir>: v10.25 review. Objective line (old small text vs new larger text on a plate) on desktop and
+## touch, the DOWNSTAIRS signs seen from the diner floor and up close on the upper floor, plus a short clip.
+func _v1025shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir.path_join("clip"))
+	if OS.get_environment("VOZ_TOUCH") != "": args["touch"] = "1"
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	var touch := OS.get_environment("VOZ_TOUCH") != ""
+	if touch: tag += "_touch"
+	game.round = 3
+	game.hud.banner("", 0.0)
+	pl.global_position = Vector3(0, 0.1, 3); pl.yaw = 0.0; pl.pitch = 0.0
+	for on in [false, true]:
+		ObjectiveLook.enabled = on
+		game.hud.banner("", 0.0)
+		await _wait(8); await _snap(dir, "v1025_%s_objective_%s.png" % [tag, "new" if on else "old"])
+	ObjectiveLook.enabled = true
+	if touch:
+		get_tree().quit(); return
+	for on in [false, true]:
+		StairLook.far_readable = on; StairLook.apply_far()
+		game.hud.banner("", 0.0)
+		await _wait(8); await _snap(dir, "v1025_%s_spawn_%s.png" % [tag, "new" if on else "old"])
+	# stairs from the floor, facing the two staircases
+	pl.global_position = Vector3(-3.4, 0.1, 6.2); pl.yaw = 0.0; pl.pitch = 0.12; pl.velocity = Vector3.ZERO
+	for on in [false, true]:
+		StairLook.far_readable = on; StairLook.apply_far()
+		game.hud.banner("", 0.0)
+		await _wait(20); await _snap(dir, "v1025_%s_stairs_floor_%s.png" % [tag, "new" if on else "old"])
+	# upper floor, looking back toward the stair heads
+	pl.global_position = Vector3(-3.4, FacilityMap.UPPER_Y + 0.1, -6.5); pl.yaw = PI; pl.pitch = -0.05; pl.velocity = Vector3.ZERO
+	for on in [false, true]:
+		StairLook.far_readable = on; StairLook.apply_far()
+		game.hud.banner("", 0.0)
+		await _wait(20); await _snap(dir, "v1025_%s_stairs_upper_%s.png" % [tag, "new" if on else "old"])
+	StairLook.far_readable = true; StairLook.apply_far()
+	# clip: walk from the spawn toward the stairs, then up
+	pl.global_position = Vector3(0, 0.1, 4.5); pl.yaw = 0.0; pl.pitch = 0.05; pl.velocity = Vector3.ZERO
+	for i in 90:
+		pl.bot_input["mv"] = Vector2(0, 1) if i < 60 else Vector2.ZERO
+		if i >= 60: pl.yaw = lerpf(pl.yaw, 0.0, 0.1)
+		await _wait(1)
+		if i % 2 == 0: await _snap(dir.path_join("clip"), "f_%03d.png" % (i / 2))
+	get_tree().quit()

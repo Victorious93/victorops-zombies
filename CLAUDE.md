@@ -38,6 +38,12 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## v10.25 notes
+
+- Objective line: `ObjectiveLook` (sizes 28 desktop / 32 touch, old 20; plate #0B0F1A at 0.74 alpha, cyan edge). `hud.gd` `_apply_objective_look()` runs each frame from `_process`; the plate is drawn by a separate full-rect `obj_plate` Control placed just before `obj_lbl`, so it stays behind the text. `ObjectiveLook.enabled = false` restores the v10.24 look (capture toggle).
+- Diner stairs: each stair head gets a second DOWNSTAIRS Label3D on the diner-floor side (`Vector3(x, UPPER_Y + 1.2, UPPER_Z1 + 0.12)`, rotation 0, size `StairLook.DOWN_SIZE` 110). It is not a billboard, so it is only seen from the floor. The original upper-floor sign is no longer a billboard when `StairLook.far_readable` is on, so its back is not drawn toward the floor. `StairLook.apply_far()` flips both for captures. The floor-side sign is only built when far_readable is true at map build (default).
+- Capture mode `--v1025shots=<dir>` (VOZ_PRESET, VOZ_TOUCH).
+
 ## v10.24 notes
 
 - Downed announcement: new `BannerLook.Kind.STAND` (magenta; `stand_split = false` restores the old red-pink). `game.gd` sends LAST STAND / DOWN with it. The BLEEDING OUT plate stays `BannerLook.DANGER`.

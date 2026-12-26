@@ -82,6 +82,7 @@ var gear: GearHud   ## v7.13 pak ring + backpack bar
 var count_lbl: Label
 var hp_lbl: Label
 var obj_lbl: Label      ## v10 objective tracker (top centre)
+var obj_plate: Control  ## v10.25 dark plate behind the objective line
 var area_lbl: Label     ## v10 "entering" call-out
 var area_t := 0.0
 var info_hold := 0.0    ## seconds an info line stays fully visible before it fades
@@ -167,11 +168,39 @@ func _ready() -> void:
 	count_lbl = _lbl(30, Color(0.85, 0.95, 1.0), HORIZONTAL_ALIGNMENT_CENTER); _place(count_lbl, Control.PRESET_CENTER_TOP, Vector2(0, 64), Vector2(500, 44))
 	hp_lbl = _lbl(18, Color(1.0, 0.8, 0.85)); _place(hp_lbl, Control.PRESET_BOTTOM_LEFT, Vector2(300, -96), Vector2(120, 26))
 	obj_lbl = _lbl(20, Color(1.0, 0.82, 0.35), HORIZONTAL_ALIGNMENT_CENTER); _place(obj_lbl, Control.PRESET_CENTER_TOP, Vector2(0, 14), Vector2(900, 30))
+	obj_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	# v10.25: dark plate behind the objective line (drawn by the label itself, under its text)
+	obj_plate = Control.new(); obj_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	obj_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	obj_plate.draw.connect(_draw_obj_plate); add_child(obj_plate)
+	move_child(obj_plate, obj_lbl.get_index())   # behind the objective text
 	area_lbl = _lbl(34, Color(0.92, 0.96, 1.0), HORIZONTAL_ALIGNMENT_CENTER); _place(area_lbl, Control.PRESET_CENTER_TOP, Vector2(0, 118), Vector2(900, 84))
 	area_lbl.modulate.a = 0.0
 	info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; info_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP; info_lbl.size.y = 90
 
 ## v10 objective tracker: one amber line at the top of the screen ("" hides it).
+## v10.25: larger objective text on a dark plate.
+func _apply_objective_look() -> void:
+	if obj_lbl == null: return
+	var fs := ObjectiveLook.font_size(touch_layout)
+	if obj_lbl.get_theme_font_size("font_size") != fs: obj_lbl.add_theme_font_size_override("font_size", fs)
+	var h := 30.0 if not ObjectiveLook.enabled else (50.0 if touch_layout else 44.0)
+	if obj_lbl.size.y != h:
+		obj_lbl.size = Vector2(900, h)
+		obj_lbl.position.y = 14.0 - (6.0 if ObjectiveLook.enabled else 0.0)
+	if obj_plate: obj_plate.visible = obj_lbl.visible; obj_plate.queue_redraw()
+
+func _draw_obj_plate() -> void:
+	if not ObjectiveLook.enabled or obj_lbl.text == "" or not obj_lbl.visible: return
+	var font := obj_lbl.get_theme_font("font")
+	var fs := obj_lbl.get_theme_font_size("font_size")
+	var tw := font.get_string_size(obj_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var r := ObjectiveLook.plate_rect(obj_lbl.size, tw, font.get_height(fs))
+	r.position += obj_lbl.position
+	var sb := StyleBoxFlat.new(); sb.bg_color = ObjectiveLook.PLATE; sb.border_color = ObjectiveLook.EDGE
+	sb.set_border_width_all(2); sb.set_corner_radius_all(int(ObjectiveLook.RADIUS))
+	obj_plate.draw_style_box(sb, r)
+
 func set_objective(text: String) -> void:
 	if obj_lbl == null: return
 	var t := ("▸ " + text) if text != "" else ""
@@ -719,6 +748,7 @@ func _process(dt: float) -> void:
 	if game.touch: game.touch.prompt_rect = prompt_chip_rect()
 	count_lbl.text = countdown_text(game.round + 1, game.intermission) if game.auto_rounds and not game.over else ""
 	obj_lbl.visible = not game.over; area_lbl.visible = not game.over
+	_apply_objective_look()
 	hit_t = maxf(0.0, hit_t - dt)
 	set_touch_layout(game.touch != null and game.touch.visible)
 	hp_lbl.text = "%d HP" % ceili(p.health)
