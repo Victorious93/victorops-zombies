@@ -44,6 +44,7 @@ func _ready() -> void:
 	elif args.has("v1018shots"): _v1018shots(args["v1018shots"])
 	elif args.has("v1024shots"): _v1024shots(args["v1024shots"])
 	elif args.has("v1025shots"): _v1025shots(args["v1025shots"])
+	elif args.has("v1027shots"): _v1027shots(args["v1027shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -198,7 +199,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots", "v1017shots", "v1018shots", "v1024shots", "v1025shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots", "v1017shots", "v1018shots", "v1024shots", "v1025shots", "v1027shots"]:
 		if args.has(k): return true
 	return false
 
@@ -1992,4 +1993,109 @@ func _v1025shots(dir: String) -> void:
 		if i >= 60: pl.yaw = lerpf(pl.yaw, 0.0, 0.1)
 		await _wait(1)
 		if i % 2 == 0: await _snap(dir.path_join("clip"), "f_%03d.png" % (i / 2))
+	get_tree().quit()
+
+
+## --v1027shots=<dir>: v10.27 varied horde review — 8-archetype lineup, before/after mixed crowd
+## (high and low presets), and a short live horde clip in the Victory Diner.
+func _v1027shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir.path_join("clip"))
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	if game.map and game.map.has_method("set_power"): game.map.set_power(true)
+	game.round = 6
+	game.to_spawn = 0
+	game.hud.banner("", 0.0)
+	# Subtle front fill + magenta rim so every outfit/accessory detail reads cleanly against the dark navy diner.
+	var fill := OmniLight3D.new()
+	fill.light_color = Color(0.76, 0.84, 0.96); fill.light_energy = 1.6; fill.omni_range = 16.0
+	fill.position = Vector3(0.0, 2.4, 7.2); game.add_child(fill)
+	var rim_l := OmniLight3D.new()
+	rim_l.light_color = HordeLook.RIM_MAGENTA; rim_l.light_energy = 1.2; rim_l.omni_range = 14.0
+	rim_l.position = Vector3(0.0, 2.6, 0.2); game.add_child(rim_l)
+	var win0: WindowBarricade = game.map.windows.values()[0]
+	var spawn_posed := func(pos: Vector3, zt: String, arch: String, sk_idx: int, yaw := PI, live := false) -> Zombie:
+		var z := Zombie.new()
+		z.archetype = arch
+		z.skin = sk_idx
+		z.setup(game, win0, 6, zt)
+		z.variant = "zombie_a"
+		z.drop_in = true
+		z.position = pos
+		game.add_child(z)
+		game.zombies.append(z)
+		z.state = Zombie.State.CHASE
+		z.model.position.y = 0.0
+		z.model.rotation.x = 0.0
+		z.rotation.y = yaw
+		if z.crawler and z.anims.has("Crawl"): z._play("Crawl", 0.0, 0.8)
+		elif z.anims.has("Idle"): z._play("Idle", 0.0, 0.8)
+		if not live: z.set_physics_process(false)
+		return z
+	var clear_zombies := func() -> void:
+		for z in game.zombies:
+			if is_instance_valid(z): z.queue_free()
+		game.zombies.clear()
+	# 1. Lineup (high preset): all 8 walker archetypes side by side + crawler/sprinter/special/brute
+	if tag == "high":
+		HordeLook.enabled = true
+		clear_zombies.call()
+		if pl.vm: pl.vm.visible = false
+		pl.global_position = Vector3(0.0, 0.1, 8.2); pl.yaw = 0.0; pl.pitch = -0.02; pl.velocity = Vector3.ZERO
+		for i in HordeLook.ARCHETYPES.size():
+			var x := -3.85 + float(i) * 1.10
+			var z_pos := 3.35 if (i % 2 == 0) else 2.75
+			spawn_posed.call(Vector3(x, 0.0, z_pos), "walker", HordeLook.ARCHETYPES[i], i, PI, false)
+		spawn_posed.call(Vector3(-3.2, 0.0, 0.6), "brute", "", 0, PI, false)
+		spawn_posed.call(Vector3(0.0, 0.0, 1.0), "special", "punk", 3, PI, false)
+		spawn_posed.call(Vector3(3.0, 0.0, 1.0), "sprinter", "laborer", 5, PI, false)
+		spawn_posed.call(Vector3(0.0, 0.0, 4.7), "crawler", "mechanic", 2, PI, false)
+		game.hud.banner("", 0.0)
+		await _wait(12); await _snap(dir, "v1027_%s_lineup.png" % tag)
+		if pl.vm: pl.vm.visible = true
+	# 2. Before / after mixed crowd in the Victory Diner (same positions, camera, and roster)
+	var crowd_spec := [
+		[Vector3(-3.0, 0.0, 3.6), "walker", "laborer", 0],
+		[Vector3(-1.9, 0.0, 2.9), "walker", "nurse", 1],
+		[Vector3(-0.9, 0.0, 3.8), "walker", "business", 2],
+		[Vector3(0.2, 0.0, 3.1), "walker", "farmer", 3],
+		[Vector3(1.2, 0.0, 3.7), "walker", "punk", 4],
+		[Vector3(2.2, 0.0, 2.8), "walker", "waitress", 5],
+		[Vector3(3.1, 0.0, 3.5), "walker", "mechanic", 6],
+		[Vector3(-2.5, 0.0, 2.0), "walker", "elderly", 7],
+		[Vector3(0.0, 0.0, 4.7), "crawler", "laborer", 1],
+		[Vector3(-0.6, 0.0, 1.9), "sprinter", "punk", 3],
+		[Vector3(1.0, 0.0, 1.9), "special", "nurse", 4],
+		[Vector3(2.6, 0.0, 1.6), "brute", "", 0],
+	]
+	pl.global_position = Vector3(0.0, 0.1, 7.6); pl.yaw = 0.0; pl.pitch = -0.02; pl.velocity = Vector3.ZERO
+	var modes := [false, true] if tag == "high" else [true]
+	for on in modes:
+		HordeLook.enabled = on
+		clear_zombies.call()
+		await _wait(3)
+		for sp in crowd_spec:
+			spawn_posed.call(sp[0], sp[1], sp[2], sp[3], PI + randf_range(-0.18, 0.18), false)
+		game.hud.banner("", 0.0)
+		await _wait(12); await _snap(dir, "v1027_%s_crowd_%s.png" % [tag, "new" if on else "old"])
+	HordeLook.enabled = true
+	# 3. Short live horde clip (high preset)
+	if tag == "high":
+		clear_zombies.call()
+		await _wait(3)
+		for sp in crowd_spec:
+			spawn_posed.call(sp[0], sp[1], sp[2], sp[3], PI, true)
+		pl.global_position = Vector3(-1.4, 0.1, 8.2); pl.yaw = -0.15; pl.pitch = -0.02; pl.velocity = Vector3.ZERO
+		for i in 90:
+			var f := float(i) / 89.0
+			pl.global_position = Vector3(lerpf(-1.4, 1.4, f), 0.1, lerpf(8.2, 7.4, f))
+			pl.yaw = lerpf(-0.16, 0.16, f)
+			game.hud.banner("", 0.0)
+			await _wait(1)
+			if i % 2 == 0: await _snap(dir.path_join("clip"), "f_%03d.png" % (i / 2))
 	get_tree().quit()

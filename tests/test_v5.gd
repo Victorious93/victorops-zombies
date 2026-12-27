@@ -33,9 +33,9 @@ func test_pick_distribution():
 	assert_eq(ZombieTypes.pick(10, 0.0), "bloater")
 	assert_eq(ZombieTypes.pick(10, ZombieTypes.bloater_chance(10) + 0.01), "sprinter")
 	assert_eq(ZombieTypes.pick(10, 0.99), "walker")
-	var n := {"walker": 0, "sprinter": 0, "bloater": 0}
+	var n := {"walker": 0, "sprinter": 0, "bloater": 0, "crawler": 0, "special": 0}
 	for i in 1000: n[ZombieTypes.pick(12, i / 1000.0)] += 1
-	assert_gt(n.walker, 500); assert_gt(n.sprinter, 100); assert_gt(n.bloater, 50)
+	assert_gt(n.walker, 300); assert_gt(n.sprinter, 100); assert_gt(n.bloater, 50)
 
 func test_health_scaling_per_type():
 	assert_eq(ZombieTypes.health("walker", 150), 150)

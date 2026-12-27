@@ -31,10 +31,23 @@ Pre-release test builds are listed on the [Releases page](https://github.com/Vic
 ## Contributor & Agent Guides
 
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
-- [`docs/ZOMBIE_ART_GUIDE.md`](docs/ZOMBIE_ART_GUIDE.md) — Approved undead art direction, palette, mixed-crowd rules, and step-by-step guide to adding new zombie archetypes and types.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
-## Status (v10.26.0 — stair signs separated, health number plate)
+## Status (v10.27.0 — varied undead horde, crawler & glowing special)
+
+**v10.27:** **Varied undead horde.** Crowds now read as a mixture of different people rather than clones (`HordeLook`): eight distinct townsfolk archetypes — **laborer/dockworker**, **nurse**, **business suit** (loose red tie), **farmer** (denim overalls + trucker cap), **punk** (spiked leather jacket + magenta mohawk), **waitress** (pink dress + apron + frilly cap), **mechanic** (navy jumpsuit + cap), and **elderly** (purple cardigan + grey hair bun) — each with varied height, build, spine hunch, grey-green decayed skin tint, accessories, and dried blood. Wave spawning avoids adjacent duplicate archetypes. **Roster:** adds legless **crawlers** (round 3+) and glowing **specials** (round 5+) alongside **walkers**, **runners/sprinters**, restyled dark-navy **Brutes**, **Bloaters**, and **Nightcoursers** — all unified with glowing cyan (`#00E5FF`) eyes and magenta (`#FF2BD6`) rim light using shared material/mesh caches for mobile low-preset performance. Version **10.27.0** (code 37). Built on v10.26.
+
+| Roster Type | Look & Silhouette | HP | Speed | Scale | Dmg | Bonus Pts | Spawn |
+|---|---|---:|---:|---:|---:|---:|---|
+| Walker | 8 mixed townsfolk archetypes, varied height/hunch, cyan eyes, magenta rim | 1.0x | 1.0x | 1.0x | 1.0x | 0 | Round 1+ |
+| Crawler *(new)* | Legless low-profile crawler in mixed torso/head outfits | 0.55x | 0.65x | 0.95x | 0.65x | +25 | Round 3+ |
+| Sprinter / Runner | Leaner, faster, hunched forward in mixed outfits | 0.60x | 1.90x | 0.90x | 0.70x | +20 | Round 3+ |
+| Bloater | Swollen toxic carrier, bursts into gas cloud on death | 1.60x | 0.70x | 1.15x | 1.0x | +60 | Round 4+ |
+| Brute *(restyled)* | Huge dark-navy armoured mini-boss, glowing magenta weak head, ground slam | 6.0x | 0.75x | 1.45x | 1.4x | +500 | Every 4 rounds |
+| Special *(new)* | Glowing anomalous infected, strong cyan/magenta rim + chest/shoulder glow | 1.35x | 1.25x | 1.06x | 1.1x | +80 | Round 5+ |
+| Nightcourser | Low four-legged pack runner (special pack rounds) | 0.45x | 1.85x | 0.72x | 0.4x | +30 | Special rounds |
+
+### v10.26.0 — stair signs separated, health number plate
 
 **v10.26:** **Polish.** In the Victory Diner, the larger DOWNSTAIRS signs on the diner-floor side of each stair head are raised, and the UPSTAIRS signs at the foot of each staircase are lowered, so as you walk toward the stairs the right DOWNSTAIRS sign sits above the right UPSTAIRS sign instead of crossing it. The signs stay in the same sideways place. The health number beside the health bar (for example "100 HP") now sits on a small dark fleet-navy plate with a thin cyan edge, so the neon cyan stair-edge strips behind it no longer cut through the number. Visual only: balance, window climb, entry gate, crate price and pool are unchanged. The How to play card mentions both. Version 10.26.0 (code 36).
 

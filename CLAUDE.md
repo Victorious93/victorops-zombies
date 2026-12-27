@@ -38,11 +38,17 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
-## Agent & Art Guides
+## Agent Guides
 
 - [`AGENTS.md`](AGENTS.md) — Repo rules, Android spec, build/test commands, and report-back format for all agents (Claude, ChatGPT, Grok Bot).
-- [`docs/ZOMBIE_ART_GUIDE.md`](docs/ZOMBIE_ART_GUIDE.md) — Approved Dec 27, 2026 undead art direction, palette, concept references, archetype/roster specs, and step-by-step instructions for adding new zombies.
 - [`TASKS.md`](TASKS.md) — Open backlog with acceptance criteria.
+
+## v10.27 notes
+
+- Varied horde (`HordeLook`): 8 distinct townsfolk walker archetypes (`laborer`, `nurse`, `business`, `farmer`, `punk`, `waitress`, `mechanic`, `elderly`) with varied height/build/hunch, grey-green decayed skin tints, hats/hair/accessories (magenta mohawk, trucker cap, nurse cap, waitress apron/cap, grey hair bun, loose red tie, shoulder spikes), and dried blood stains. `Game.spawn_zombie` tracks `_last_archetype` via `HordeLook.pick_archetype` so consecutive spawns in a wave do not duplicate archetypes.
+- Roster additions (`ZombieTypes`): added `crawler` (spawns legless/low from round 3, hp 0.55x, speed 0.65x, dmg 0.65x, +25 pts) and `special` (glowing anomalous infected from round 5, hp 1.35x, speed 1.25x, dmg 1.1x, +80 pts, boosted cyan/magenta rim + emissive chest/shoulder accents). `brute` restyled into dark navy-steel plates with cyan eyes and magenta weak-head glow.
+- Consistent neon horror palette across all types: cyan `#00E5FF` eyes + magenta `#FF2BD6` rim overlay (`zombie_rim.gdshader`), shared material/mesh caches for mobile low-preset performance. `HordeLook.enabled = false` restores the v10.26 look for before/after captures.
+- Capture mode: `--v1027shots=<dir>` (lineup, before/after crowd on high, crowd on low, 45-frame clip).
 
 ## v10.26 notes
 

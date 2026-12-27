@@ -1,6 +1,6 @@
 # AGENTS.md — VictorOps Zombies
 
-Read `CLAUDE.md` and this file first (plus [`docs/ZOMBIE_ART_GUIDE.md`](docs/ZOMBIE_ART_GUIDE.md) for undead/visual work) before making any change to `Victorious93/victorops-zombies`; `CLAUDE.md` holds the project state and history.
+Read `CLAUDE.md` and this file first before making any change to `Victorious93/victorops-zombies`; `CLAUDE.md` holds the project state and history.
 
 ## Project Summary
 - **Name:** Victor Zombies (repo: `Victorious93/victorops-zombies`, package ID: `com.victorious.zombie`)
@@ -10,7 +10,6 @@ Read `CLAUDE.md` and this file first (plus [`docs/ZOMBIE_ART_GUIDE.md`](docs/ZOM
 - **Android Spec (locked):** `minSdk 24`, `targetSdk 35`, 64-bit + 32-bit native ABIs (`arm64-v8a` + `armeabi-v7a`), APK Signature Scheme `v2` and `v3` enabled (`v1` off), own fixed debug signing key in CI (`65ddb24bef1ef8e8d7191fe82916561ae71ab77b4a00ba7204c5941332dd0766`). Never commit release keys or secrets.
 
 ## Key Docs
-- [`docs/ZOMBIE_ART_GUIDE.md`](docs/ZOMBIE_ART_GUIDE.md) — Approved undead art direction, palette, concept references, archetype/roster specs, codebase guide, and step-by-step instructions for adding new zombies.
 - [`TASKS.md`](TASKS.md) — Open backlog with concrete tasks and acceptance criteria.
 - [`CLAUDE.md`](CLAUDE.md) — Historical version notes and architecture context.
 

@@ -104,11 +104,17 @@ func setup(p_game, p_window: WindowBarricade, round: int, p_type := "walker") ->
 			if ztype == "warden": speed = Rounds.WALK_SPEED * 1.7
 		"bloater":
 			runner = false; speed = Rounds.WALK_SPEED * 0.85; variant = "zombie_b"; voice_pitch *= 0.75
+		"crawler":
+			runner = false; speed = Rounds.WALK_SPEED * 0.65; variant = "zombie_a"; voice_pitch *= 0.85; drop_in = false
+		"special":
+			runner = gait != Gait.Tier.WALK; speed *= 1.15; lean = 0.25; voice_pitch *= 1.15
 		"courser":
 			runner = true; speed = Rounds.RUN_SPEED * randf_range(0.95, 1.08); lean = 0.4; voice_pitch *= 1.45; drop_in = true
 	outfit = pick_outfit(ztype, randi())   # v7.5: fitted per variant
+	if HordeLook.uses_archetype(ztype) and archetype == "":
+		archetype = HordeLook.pick_archetype("", randi())
 	voice = UndeadEntry.voice_for(ztype, randi())   # v10.5: six original synthesized throats
-	pre_maimed = outfit != "" and randf() < 0.2
+	pre_maimed = outfit != "" and ztype != "crawler" and randf() < 0.2
 
 func _ready() -> void:
 	add_to_group("voz_zombie")
@@ -129,7 +135,8 @@ func _ready() -> void:
 		agent.radius = 0.28; agent.height = 0.7
 	var td: Dictionary = ZombieTypes.ALL[ztype]
 	var sc: float = td.scale
-	model.scale = UndeadLook.body_scale(ztype) * sc   # v10.21: gaunt walkers / spindly sprinters, wide brutes, swollen bloaters
+	var arch_sc := HordeLook.archetype_scale(archetype) if (HordeLook.enabled and HordeLook.uses_archetype(ztype) and archetype != "") else Vector3.ONE
+	model.scale = UndeadLook.body_scale(ztype) * sc * arch_sc   # v10.21 + v10.27: archetype body/height variety
 	if ZombieTypes.is_heavy(ztype):
 		cap.radius = 0.5; cap.height = HEIGHT * sc; shape.position.y = HEIGHT * sc / 2
 	elif ztype == "bloater":
@@ -160,11 +167,15 @@ func _ready() -> void:
 	var sks := model.find_children("*", "Skeleton3D", true, false)
 	if not sks.is_empty(): skel = sks[0]
 	if skel:
-		zpose = ZombiePose.new(); zpose.configure(ztype); zpose.head_scale = UndeadLook.head_scale(ztype); skel.add_child(zpose)
+		zpose = ZombiePose.new(); zpose.configure(ztype); zpose.head_scale = UndeadLook.head_scale(ztype)
+		if HordeLook.enabled and HordeLook.uses_archetype(ztype) and archetype != "":
+			zpose.hunch = HordeLook.archetype_hunch(archetype)
+		skel.add_child(zpose)
 		_eyes()
 	_dress()
 	_outfit()
 	_apply_rim()
+	if ztype == "crawler" and can_crawl(): _become_crawler(true)
 	if zpose and has_hat(): zpose.head_twitch = 0.3   # hatted heads twitch less so caps stay seated
 	if pre_maimed: _maim_silently()
 	if ztype != "courser" and UndeadLook.missing_jaw(randf()): _missing_jaw()
@@ -215,10 +226,11 @@ static func grime_tex() -> Texture2D:
 		_grime = ImageTexture.create_from_image(img)
 	return _grime
 static func _skin_mat(src: StandardMaterial3D, type: String, idx: int) -> StandardMaterial3D:
-	var key := "%d|%s|%d|%s" % [src.get_instance_id(), type, idx, UndeadLook.grim]
+	var key := "%d|%s|%d|%s|%s" % [src.get_instance_id(), type, idx, UndeadLook.grim, HordeLook.enabled]
 	if not _skin_cache.has(key):
 		var m := src.duplicate() as StandardMaterial3D
-		var tint: Color = UndeadLook.skin_tint(idx, SKINS, type) * (ZombieTypes.ALL[type].tint as Color)
+		var base_skin: Color = HordeLook.skin_tint(idx) if (HordeLook.enabled and UndeadLook.grim and not (type in ["brute", "warden", "bloater"])) else UndeadLook.skin_tint(idx, SKINS, type)
+		var tint: Color = base_skin * (ZombieTypes.ALL[type].tint as Color)
 		m.albedo_color = Color(tint.r, tint.g, tint.b)
 		if UndeadLook.grim and type != "bloater": m.albedo_texture = UndeadLook.corpse_tex(src.albedo_texture)   # v10.21
 		m.detail_enabled = true; m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
@@ -232,6 +244,8 @@ static func _skin_mat(src: StandardMaterial3D, type: String, idx: int) -> Standa
 		m.emission_enabled = true; m.emission = Color(tint.r, tint.g, tint.b) * 0.5; m.emission_energy_multiplier = UndeadLook.fill()
 		if type == "bloater":
 			m.emission = Color(0.25, 0.4, 0.05); m.emission_energy_multiplier = 0.3
+		elif type == "special":
+			m.emission = Color(0.16, 0.72, 0.92); m.emission_energy_multiplier = 0.38
 		_skin_cache[key] = m
 	return _skin_cache[key]
 
@@ -244,36 +258,76 @@ func _eyes() -> void:
 	var hb := skel.find_bone("Head")
 	if hb < 0: return
 	head_snap = HeadSnap.new(); head_snap.bone = hb; skel.add_child(head_snap)
-	var eye_mat := UndeadLook.eye_mat(UndeadLook.eye_color(spawn_round, ztype))
+	var eye_mat := HordeLook.eye_mat(ztype) if HordeLook.enabled else UndeadLook.eye_mat(UndeadLook.eye_color(spawn_round, ztype))
 	var ba := BoneAttachment3D.new(); ba.bone_name = "Head"; skel.add_child(ba)
 	var gs := skel.global_transform.basis.get_scale() if skel.is_inside_tree() else skel.basis.get_scale() * model.scale
 	var inv := Vector3(1.0 / maxf(gs.x, 0.001), 1.0 / maxf(gs.y, 0.001), 1.0 / maxf(gs.z, 0.001))
 	var head_h := HEIGHT * 0.075   # eye height above the head joint
+	var er := 0.021 if HordeLook.enabled else 0.016
+	var ez := 0.128 if HordeLook.enabled else 0.11
 	for sx in [-1.0, 1.0]:
-		var mi := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.016; sm.height = 0.032
+		var mi := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = er; sm.height = er * 2.0
 		sm.radial_segments = 6; sm.rings = 3; mi.mesh = sm; mi.material_override = eye_mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.scale = inv; mi.position = Vector3(sx * 0.045, head_h, 0.11) * inv
+		mi.scale = inv; mi.position = Vector3(sx * 0.046, head_h, ez) * inv
 		ba.add_child(mi); eyes.append(mi)
 
-## Type silhouettes: brute helmet + shoulder plates, bloater glowing pustules, sprinter bare and hunched.
+static var _dress_mats := {}
+static func _dress_mat(key: String) -> StandardMaterial3D:
+	if not _dress_mats.has(key):
+		var m := StandardMaterial3D.new()
+		match key:
+			"plate_horde":
+				m.albedo_color = Color(0.08, 0.10, 0.16); m.metallic = 0.78; m.roughness = 0.48
+				m.rim_enabled = true; m.rim = 0.65; m.rim_tint = 0.4
+			"plate_legacy":
+				m.albedo_color = Color(0.22, 0.21, 0.2); m.metallic = 0.8; m.roughness = 0.45
+				m.rim_enabled = true; m.rim = 0.5
+			"ember_horde":
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.albedo_color = Color(1.0, 0.17, 0.84, 0.28)
+			"ember_legacy":
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.albedo_color = Color(1.0, 0.42, 0.06, 0.3)
+			"bloater_glow":
+				m.albedo_color = Color(0.6, 0.95, 0.2); m.emission_enabled = true
+				m.emission = Color(0.55, 1.0, 0.15); m.emission_energy_multiplier = 1.6
+			"special_cyan":
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.albedo_color = HordeLook.EYE_CYAN * 1.6; m.emission_enabled = true
+				m.emission = HordeLook.EYE_CYAN; m.emission_energy_multiplier = 2.8
+			"special_magenta":
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.albedo_color = HordeLook.RIM_MAGENTA * 1.4; m.emission_enabled = true
+				m.emission = HordeLook.RIM_MAGENTA; m.emission_energy_multiplier = 2.4
+		_dress_mats[key] = m
+	return _dress_mats[key]
+
+## Type silhouettes: brute dark-navy armoured plates + glowing weak head, bloater pustules, glowing special accents.
 func _dress() -> void:
-	if ztype == "walker" or ztype == "sprinter" or ztype == "courser": return
+	if ztype in ["walker", "sprinter", "crawler", "courser"]: return
 	var root := model
 	var inv := Vector3.ONE
 	if skel: var gs := skel.global_transform.basis.get_scale(); inv = Vector3(1.0 / gs.x, 1.0 / gs.y, 1.0 / gs.z)
-	var plate := StandardMaterial3D.new(); plate.albedo_color = Color(0.22, 0.21, 0.2); plate.metallic = 0.8; plate.roughness = 0.45
-	plate.rim_enabled = true; plate.rim = 0.5
-	var glow := StandardMaterial3D.new(); glow.albedo_color = Color(0.6, 0.95, 0.2); glow.emission_enabled = true
-	glow.emission = Color(0.55, 1.0, 0.15); glow.emission_energy_multiplier = 1.6
+	var plate := _dress_mat("plate_horde" if HordeLook.enabled else "plate_legacy")
+	var glow := _dress_mat("bloater_glow")
 	var parts: Array = []
 	if ZombieTypes.is_heavy(ztype):
-		# v10: no helmet. The bare, ember-lit skull is the weak point; everything else is plated.
-		# The rig's head is wider than any plate, so the weak point is drawn as a hot halo around it.
-		var ember := StandardMaterial3D.new(); ember.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		ember.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; ember.albedo_color = Color(1.0, 0.42, 0.06, 0.3)
+		# v10: no helmet. The bare glowing skull is the weak point; everything else is plated.
+		var ember := _dress_mat("ember_horde" if HordeLook.enabled else "ember_legacy")
 		parts = [["Head", Vector3(1.0, 1.0, 1.0), Vector3(0, 0.3, 0.02), ember], ["Torso", Vector3(0.62, 0.36, 0.12), Vector3(0, 0.12, -0.26), plate], ["Shoulder.L", Vector3(0.3, 0.12, 0.34), Vector3(0, 0.08, 0), plate],
 			["Shoulder.R", Vector3(0.3, 0.12, 0.34), Vector3(0, 0.08, 0), plate], ["Torso", Vector3(0.62, 0.4, 0.14), Vector3(0, 0.12, 0.3), plate]]
+	elif ztype == "special":
+		var cy := _dress_mat("special_cyan")
+		var mg := _dress_mat("special_magenta")
+		var core_bone := "Torso" if (skel and skel.find_bone("Torso") >= 0) else "Body"
+		parts = [
+			[core_bone, Vector3(0.18, 0.18, 0.18), Vector3(0.0, 0.16, 0.22), cy],
+			[core_bone, Vector3(0.11, 0.11, 0.11), Vector3(-0.22, 0.26, 0.10), mg],
+			[core_bone, Vector3(0.11, 0.11, 0.11), Vector3(0.22, 0.26, 0.10), mg],
+		]
 	else:
 		for i in 6: parts.append(["Body", Vector3.ONE * randf_range(0.12, 0.2), Vector3(randf_range(-0.2, 0.2), randf_range(0.1, 0.55), randf_range(0.05, 0.22)), glow])
 	for pt in parts:
@@ -287,10 +341,8 @@ func _dress() -> void:
 			var bm := BoxMesh.new(); bm.size = pt[1]; mi.mesh = bm
 		else:
 			var sm := SphereMesh.new(); sm.radius = pt[1].x / 2; sm.height = pt[1].x; sm.radial_segments = 8; sm.rings = 4; mi.mesh = sm
-			pustules.append(mi)
+			if ztype == "bloater": pustules.append(mi)
 		mi.material_override = pt[3]
-		# v10: heavy parts are sized in model metres and grow with the model, so they stay outside the
-		# enlarged body (before, they kept their absolute size and sat hidden inside a scaled-up Brute)
 		var grow: Vector3 = model.scale if ZombieTypes.is_heavy(ztype) else Vector3.ONE
 		if holder != root: mi.scale = inv * grow; mi.position = pt[2] * inv * grow
 		else: mi.position = pt[2]
@@ -301,12 +353,13 @@ func _dress() -> void:
 		var l := OmniLight3D.new(); l.light_color = Color(0.5, 1.0, 0.2); l.light_energy = 0.8; l.omni_range = 2.5
 		l.position = Vector3(0, 1.0, 0); add_child(l)
 	if ZombieTypes.is_heavy(ztype):
-		weak_light = OmniLight3D.new(); weak_light.light_color = Color(1.0, 0.45, 0.1); weak_light.light_energy = 1.1; weak_light.omni_range = 2.6
+		weak_light = OmniLight3D.new(); weak_light.light_color = HordeLook.RIM_MAGENTA if HordeLook.enabled else Color(1.0, 0.45, 0.1); weak_light.light_energy = 1.1; weak_light.omni_range = 2.6
 		weak_light.position = Vector3(0, head_y() + 0.25, 0); add_child(weak_light)
 
 ## v7.4 variety: procedural (original) clothing on light zombies — worker hi-vis + hard hat, lab coat, guard uniform + cap, or bare rags.
 const OUTFITS := UndeadLook.OUTFITS
 var outfit := ""
+var archetype := ""       ## v10.27 HordeLook archetype id (laborer/nurse/business/farmer/punk/waitress/mechanic/elderly)
 var pre_maimed := false   ## spawns already missing a forearm
 static func pick_outfit(type: String, roll: int) -> String:
 	return UndeadLook.pick_outfit(type, roll)
@@ -362,8 +415,12 @@ static func part_mesh(shape: String) -> Mesh:
 			"shell", "brim":
 				var cm := CylinderMesh.new(); cm.top_radius = 0.5; cm.bottom_radius = 0.5 if shape == "brim" else 0.53
 				cm.height = 1.0; cm.radial_segments = 14; cm.rings = 2; m = cm
-			"dome":
+			"dome", "bun":
 				var sm := SphereMesh.new(); sm.radius = 0.5; sm.height = 1.0; sm.radial_segments = 14; sm.rings = 7; m = sm
+			"spike":
+				var sp := CylinderMesh.new(); sp.top_radius = 0.04; sp.bottom_radius = 0.5; sp.height = 1.0; sp.radial_segments = 8; sp.rings = 1; m = sp
+			"mohawk":
+				var pr := PrismMesh.new(); pr.size = Vector3.ONE; m = pr
 			_:
 				var bm := BoxMesh.new(); bm.size = Vector3.ONE; m = bm
 		_mesh_cache[shape] = m
@@ -381,21 +438,33 @@ var outfit_nodes: Array = []
 func set_outfit(o: String) -> void:
 	outfit = o; _outfit()
 	if zpose: zpose.head_twitch = 0.3 if has_hat() else 1.0
+func set_archetype(a: String) -> void:
+	archetype = a; _outfit()
+	if zpose:
+		if HordeLook.enabled and archetype != "": zpose.hunch = HordeLook.archetype_hunch(archetype)
+		zpose.head_twitch = 0.3 if has_hat() else 1.0
 func has_hat() -> bool:
+	if HordeLook.enabled and archetype != "" and HordeLook.uses_archetype(ztype):
+		return HordeLook.archetype_parts(archetype, variant).any(func(p): return p[1] in ["dome", "brim", "mohawk", "bun"])
 	return outfit_parts(outfit, variant).any(func(p): return p[1] == "dome" and UndeadLook.keeps_part(p[1]))
 func _outfit() -> void:
 	for n in outfit_nodes: if is_instance_valid(n): n.queue_free()
 	outfit_nodes.clear()
-	if outfit == "" or skel == null: return
+	if skel == null: return
+	var use_horde := HordeLook.enabled and archetype != "" and HordeLook.uses_archetype(ztype)
+	if not use_horde and outfit == "": return
+	var parts: Array = HordeLook.archetype_parts(archetype, variant) if use_horde else outfit_parts(outfit, variant)
 	var model_from_skel := model.global_transform.affine_inverse() * skel.global_transform
 	var k := model_height() / HEIGHT   # parts are authored at HEIGHT; follow the per-zombie height jitter
-	for pt in outfit_parts(outfit, variant):
-		if not UndeadLook.keeps_part(pt[1]): continue   # v10.21: no toy hats
+	for pt in parts:
+		if not use_horde and not UndeadLook.keeps_part(pt[1]): continue   # v10.21: no toy hats in legacy mode
 		var bi := skel.find_bone(pt[0])
 		if bi < 0: continue
 		var ba := BoneAttachment3D.new(); ba.bone_name = pt[0]; skel.add_child(ba); outfit_nodes.append(ba)
 		var mi := MeshInstance3D.new(); mi.mesh = part_mesh(pt[1])
-		mi.material_override = cloth_mat(UndeadLook.grim_cloth(UndeadLook.tint_cloth(pt[4], outfit, skin)), UndeadLook.cloth_glows(pt[5]))
+		var col: Color = pt[4] if use_horde else UndeadLook.grim_cloth(UndeadLook.tint_cloth(pt[4], outfit, skin))
+		var glows: bool = bool(pt[5]) if use_horde else UndeadLook.cloth_glows(pt[5])
+		mi.material_override = cloth_mat(col, glows)
 		var want := Transform3D(Basis.from_scale(pt[2] * k), pt[3] * k)   # in model space
 		# BoneAttachment applies the bone pose in skeleton space; undo the skeleton->model part too
 		mi.transform = (model_from_skel * skel.get_bone_global_rest(bi)).affine_inverse() * want
@@ -588,22 +657,28 @@ static var _rim_last: ShaderMaterial
 ## v7.14 rim/wound overlay: 4 shared materials (wound level 0..3) so it batches; lamp-independent.
 const RIM_COLOR := Color(0.55, 0.66, 0.78)
 const WOUND_LEVELS := 4
-static var _rim_mats: Array = []
+static var _rim_mats := {}
 static func wound_level(hp_frac: float) -> int:
 	if hp_frac >= 0.75: return 0
 	if hp_frac >= 0.5: return 1
 	if hp_frac >= 0.25: return 2
 	return 3
-static func rim_material(level: int) -> ShaderMaterial:
-	if _rim_mats.is_empty():
+static func rim_material(level: int, type := "walker") -> ShaderMaterial:
+	var lv := clampi(level, 0, WOUND_LEVELS - 1)
+	var bucket := ("horde_special" if type == "special" else "horde") if HordeLook.enabled else "legacy"
+	var key := "%s|%d" % [bucket, lv]
+	if not _rim_mats.has(key):
 		var sh: Shader = load("res://shaders/zombie_rim.gdshader")
-		for i in WOUND_LEVELS:
-			var m := ShaderMaterial.new(); m.shader = sh
+		var m := ShaderMaterial.new(); m.shader = sh
+		if HordeLook.enabled:
+			m.set_shader_parameter("rim_color", HordeLook.rim_color(type))
+			m.set_shader_parameter("rim_strength", HordeLook.rim_strength(type))
+		else:
 			m.set_shader_parameter("rim_color", RIM_COLOR)
-			m.set_shader_parameter("wound", float(i) / (WOUND_LEVELS - 1))
-			m.set_shader_parameter("wound_seed", float(i) * 3.7)
-			_rim_mats.append(m)
-	return _rim_mats[clampi(level, 0, WOUND_LEVELS - 1)]
+		m.set_shader_parameter("wound", float(lv) / (WOUND_LEVELS - 1))
+		m.set_shader_parameter("wound_seed", float(lv) * 3.7)
+		_rim_mats[key] = m
+	return _rim_mats[key]
 var _wound_lv := -1
 func _apply_rim() -> void:
 	if last_glow: return
@@ -611,7 +686,7 @@ func _apply_rim() -> void:
 	if crawler: lv = maxi(lv, 2)
 	if lv == _wound_lv: return
 	_wound_lv = lv
-	var mat := rim_material(lv)
+	var mat := rim_material(lv, ztype)
 	for m in meshes:
 		if m is GeometryInstance3D and is_instance_valid(m):
 			(m as GeometryInstance3D).material_overlay = mat
@@ -651,16 +726,21 @@ const CRAWL_PITCH := 1.38   ## prone: model pitched forward (rad)
 const CRAWL_LIFT := 0.16    ## chest height off the floor (m)
 const CRAWL_BACK := 0.85    ## shift so the torso, not the feet, sits on the collider
 
-func _become_crawler() -> void:
-	crawler = true; runner = false; speed *= 0.5
+func _become_crawler(silent := false) -> void:
+	crawler = true; runner = false
+	if not silent: speed *= 0.5
 	(shape.shape as CapsuleShape3D).height = 0.9; shape.position.y = 0.45
-	if anims.has("Crawl"): _pop_bone("LowerLeg.L" if randf() < 0.5 else "LowerLeg.R")
+	if anims.has("Crawl"):
+		if silent:
+			for b in ["LowerLeg.L", "LowerLeg.R"]: _pop_bone(b)
+		else:
+			_pop_bone("LowerLeg.L" if randf() < 0.5 else "LowerLeg.R")
 	else:
 		proc_crawl = true
 		for b in ["Leg.L", "Leg.R"]: _pop_bone(b)   # legless: both legs torn off at the hip
 		if zpose: zpose.crawl = true
-		_crawl_pose(1.0)
-	if game:
+		if not silent: _crawl_pose(1.0)
+	if game and not silent:
 		game.fx.gibs(global_position + Vector3.UP * 0.4, 4, self)
 		game.fx.blood_burst(global_position + Vector3.UP * 0.4, Vector3.UP, false)
 		game.sfx.play_at("gore", global_position, -6, randf_range(0.9, 1.1))
@@ -1008,7 +1088,7 @@ func _physics_process(dt: float) -> void:
 				_unstick(dt, pl.global_position)
 	stagger_t -= dt
 	_tells(dt)
-	if proc_crawl and state != State.DEAD: _crawl_pose(clampf(dt * 8.0, 0.0, 1.0))
+	if proc_crawl and state != State.DEAD and state != State.RISE: _crawl_pose(clampf(dt * 8.0, 0.0, 1.0))
 	else: model.rotation.x = lerpf(model.rotation.x, lean if state == State.CHASE else 0.0, dt * 8.0) if state != State.RISE else model.rotation.x
 	react_yaw = lerpf(react_yaw, 0.0, dt * 7.0); react_roll = lerpf(react_roll, 0.0, dt * 7.0)
 	model.rotation.y = PI + react_yaw; model.rotation.z = react_roll
