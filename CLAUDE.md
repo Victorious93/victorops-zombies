@@ -38,6 +38,12 @@ compatibility build. Its ideas are ported here as original content.
 - Result: v10.6.1 reached round 11 in 8 of 10 runs, 0 downs in all 8 (the two deaths were again round 10).
 - The sim is noisy (single runs differ a lot); compare batches, not single runs. `--sim` now prints per-round `[inst]` lines (alive/vault/chase peaks, landing clumps, a DOWN snapshot).
 
+## Agent & Art Guides
+
+- [`AGENTS.md`](AGENTS.md) — Repo rules, Android spec, build/test commands, and report-back format for all agents (Claude, ChatGPT, Grok Bot).
+- [`docs/ZOMBIE_ART_GUIDE.md`](docs/ZOMBIE_ART_GUIDE.md) — Approved Dec 27, 2026 undead art direction, palette, concept references, archetype/roster specs, and step-by-step instructions for adding new zombies.
+- [`TASKS.md`](TASKS.md) — Open backlog with acceptance criteria.
+
 ## v10.26 notes
 
 - Diner stairs: the floor-side DOWNSTAIRS signs moved up from `UPPER_Y + 1.2` to `UPPER_Y + StairLook.DOWN_FLOOR_Y` (1.45). Same x and z, so the separation from the UPSTAIRS signs is vertical. Lowering them (tried 0.55) drops them onto the stair opening and makes the overlap worse. Raising them to 2.05 clears the mid-distance overlap but pushes them into the objective plate at spawn. 1.45 alone still leaves the right UPSTAIRS sign crossing the bottom of the right DOWNSTAIRS sign at mid distance, so the UPSTAIRS signs also moved down from y 2.75 to `StairLook.UP_Y` (2.05). Together they leave a clear vertical gap on the walk-up, and the spawn DOWNSTAIRS signs stay readable just under the objective plate.
