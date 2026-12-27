@@ -1,6 +1,6 @@
 # AGENTS.md — VictorOps Zombies
 
-Read this file (and [`docs/ZOMBIE_ART_GUIDE.md`](docs/ZOMBIE_ART_GUIDE.md) for undead/visual work) before making any change to `Victorious93/victorops-zombies`.
+Read `CLAUDE.md` and this file first (plus [`docs/ZOMBIE_ART_GUIDE.md`](docs/ZOMBIE_ART_GUIDE.md) for undead/visual work) before making any change to `Victorious93/victorops-zombies`; `CLAUDE.md` holds the project state and history.
 
 ## Project Summary
 - **Name:** Victor Zombies (repo: `Victorious93/victorops-zombies`, package ID: `com.victorious.zombie`)
@@ -20,9 +20,10 @@ Read this file (and [`docs/ZOMBIE_ART_GUIDE.md`](docs/ZOMBIE_ART_GUIDE.md) for u
 3. **Review Recent Commits First:** Always `git fetch origin` and inspect `git log --oneline -10 origin/main` before starting work (multiple agents and Don may commit).
 4. **Merge Policy:** Open a PR against `main`. **NEVER merge to `main` unless CI is green AND Don has explicitly approved the merge in chat.**
 5. **Docs & Fleet Guide:** Update `README.md` (and in-game `scripts/game/help_panel.gd` when player-facing behavior changes) and notify the Fleet Guide bot on every change.
-6. **Secrets:** Never commit release keys, keystores, PATs, or secrets. Never print secret values in logs.
-7. **Evidence & Epistemic Labels:** Back every status claim with evidence (PR links, CI run IDs, test counts, APK size/sha256, screenshots) and label claims `[Certain]`, `[Likely]`, or `[Guessing]`.
-8. **Shared Box Hygiene:** Run only one heavy Godot process at a time. Watch `df -h /workspace`, `free -m`, and `uptime`.
+6. **Secrets & Build Artifacts:** Never commit release keys, keystores, passwords, PATs, secrets, built APKs/AABs, or the `android/` build template. Never print secret values in logs.
+7. **Game Edits & Verification:** Change the game only through `scripts/` and `scenes/`, then prove it with `scripts/build.sh` (or at least the GUT unit tests and the `--check` scene self-check). Report what was built and verified separately from what was tested on a phone (state clearly if a build has not run on a device yet). Keep `CLAUDE.md` current after each meaningful change.
+8. **Evidence & Epistemic Labels:** Back every status claim with evidence (PR links, CI run IDs, test counts, APK size/sha256, screenshots) and label claims `[Certain]`, `[Likely]`, or `[Guessing]`.
+9. **Shared Box Hygiene:** Run only one heavy Godot process at a time. Watch `df -h /workspace`, `free -m`, and `uptime`.
 
 ## Build & Test Commands
 ```bash
