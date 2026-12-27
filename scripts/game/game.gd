@@ -414,11 +414,15 @@ func inside_count() -> int:
 		if is_instance_valid(z) and (z.state == Zombie.State.CHASE or z.state == Zombie.State.VAULT): n += 1
 	return n
 
+var _last_archetype := ""
 func spawn_zombie(win_id := "", ztype := "walker") -> Zombie:
 	var ids := facility.active_windows()
 	if win_id == "": win_id = ids[rng.randi() % ids.size()]
 	var w: WindowBarricade = map.windows[win_id]
 	var z := Zombie.new()
+	if HordeLook.uses_archetype(ztype):
+		z.archetype = HordeLook.pick_archetype(_last_archetype, rng.randi())
+		_last_archetype = z.archetype
 	z.setup(self, w, maxi(round, 1), ztype)
 	type_counts[ztype] = type_counts.get(ztype, 0) + 1
 	if ztype == "warden": sfx.play_at("boss_roar_v7", w.spawn_point + Vector3.UP * 2, 6)

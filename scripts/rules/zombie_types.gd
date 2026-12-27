@@ -1,8 +1,11 @@
 class_name ZombieTypes
 ## Special zombie archetypes (original designs). Pure data + spawn rules so they can be unit tested.
+##  walker:   standard townsfolk horde fodder (8 mixed archetypes via HordeLook).
+##  crawler:  v10.27 legless low-profile crawler; slower, lower HP, harder to spot in crowds.
 ##  sprinter: lean, fast, low HP, hunched; panting chatter is its tell.
 ##  brute:    armoured mini-boss every BRUTE_EVERY rounds; slow, huge, chain rattle + roar; drops RESTOCK.
 ##  bloater:  swollen, slow; gurgles when close, bursts into a lingering gas cloud on death or when it reaches you.
+##  special:  v10.27 glowing anomalous infected; stronger cyan/magenta glow, slightly tougher and brisker.
 ##  courser:  v10.4 original Nightcourser pack runner (special rounds only); low, fast, ends in a RESTOCK drop.
 
 const BRUTE_EVERY := 4        ## v10: the elite arrives on rounds 4, 8, 12, ... (was every 8)
@@ -19,14 +22,18 @@ const SLAM_WINDED := 2.0
 const HEAVY_SWING_WINDUP := 0.5   ## a Brute's ordinary swing is slower than a walker's 0.22 s
 const BRUTE_HINT := "BRUTE  ·  armour shrugs off body shots  ·  shoot the glowing head, or unload while it is winded after a slam"
 const SPRINTER_FROM := 3
+const CRAWLER_FROM := 3
 const BLOATER_FROM := 4
+const SPECIAL_FROM := 5
 
 const ALL := {
 	"walker":   {"hp": 1.0, "speed": 1.0, "scale": 1.0, "dmg": 1.0, "armor": 0.0, "tint": Color(1, 1, 1), "points": 0},
+	"crawler":  {"hp": 0.55, "speed": 0.65, "scale": 0.95, "dmg": 0.65, "armor": 0.0, "tint": Color(0.92, 0.96, 0.92), "points": 25},
 	"sprinter": {"hp": 0.6, "speed": 1.9, "scale": 0.9, "dmg": 0.7, "armor": 0.0, "tint": Color(1.0, 1.02, 0.86), "points": 20},
 	"brute":    {"hp": 6.0, "speed": 0.75, "scale": 1.45, "dmg": 1.4, "armor": 0.5, "tint": Color(0.78, 0.7, 0.66), "points": 500},
 	"warden":   {"hp": 30.0, "speed": 0.9, "scale": 1.85, "dmg": 1.9, "armor": 0.6, "tint": Color(0.66, 0.54, 0.8), "points": 2500},
 	"bloater":  {"hp": 1.6, "speed": 0.7, "scale": 1.15, "dmg": 1.0, "armor": 0.0, "tint": Color(0.75, 0.9, 0.45), "points": 60},
+	"special":  {"hp": 1.35, "speed": 1.25, "scale": 1.06, "dmg": 1.1, "armor": 0.0, "tint": Color(0.88, 0.98, 1.0), "points": 80},
 	"courser":  {"hp": 0.45, "speed": 1.85, "scale": 0.72, "dmg": 0.4, "armor": 0.0, "tint": Color(0.55, 0.7, 0.62), "points": 30},
 }
 const BLOATER_RADIUS := 3.2      ## burst damage radius (m)
@@ -43,18 +50,28 @@ static func brute_count(round: int) -> int:
 	if not is_brute_round(round): return 0
 	return 2 if round >= BRUTE_PAIR_FROM else 1
 
-## Share of normal spawns that become sprinters / bloaters for a round.
+## Share of normal spawns that become sprinters / bloaters / crawlers / glowing specials for a round.
 static func sprinter_chance(round: int) -> float:
 	return 0.0 if round < SPRINTER_FROM else clampf(0.08 + (round - SPRINTER_FROM) * 0.03, 0.0, 0.3)
 
 static func bloater_chance(round: int) -> float:
 	return 0.0 if round < BLOATER_FROM else clampf(0.05 + (round - BLOATER_FROM) * 0.02, 0.0, 0.18)
 
+static func crawler_chance(round: int) -> float:
+	return 0.0 if round < CRAWLER_FROM else clampf(0.04 + (round - CRAWLER_FROM) * 0.01, 0.0, 0.10)
+
+static func special_chance(round: int) -> float:
+	return 0.0 if round < SPECIAL_FROM else clampf(0.03 + (round - SPECIAL_FROM) * 0.01, 0.0, 0.08)
+
 ## Picks a type for one spawn. [roll] in 0..1. The brute is placed separately (one per brute round).
 static func pick(round: int, roll: float) -> String:
 	var b := bloater_chance(round)
 	if roll < b: return "bloater"
-	if roll < b + sprinter_chance(round): return "sprinter"
+	var s := b + sprinter_chance(round)
+	if roll < s: return "sprinter"
+	var c := s + crawler_chance(round)
+	if roll < c: return "crawler"
+	if roll < c + special_chance(round): return "special"
 	return "walker"
 
 ## v10.8: the Nightcourser is a low four-legged runner. Its collision capsule is COURSER_BODY_H tall and its

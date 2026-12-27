@@ -1,17 +1,8 @@
 # TASKS.md — VictorOps Zombies Open Backlog
 
-Concrete, self-contained tasks any contributor or agent (Claude, ChatGPT, Grok Bot) can pick up. Follow `AGENTS.md` and `docs/ZOMBIE_ART_GUIDE.md` on every PR.
+Concrete, self-contained tasks to pick up next. Follow `AGENTS.md` on every PR.
 
-## Undead Horde & Visual Polish
-- [ ] **More townsfolk walker archetypes (expand beyond 8)**
-  - Add 2–4 additional original archetypes to `HordeLook.ARCHETYPES` (e.g., cowboy/fedora townsfolk, night-shift paramedic, letterman-jacket teen, diner cook) using shared unit meshes and cached materials.
-  - **Acceptance criteria:** `HordeLook.ARCHETYPES.size() >= 10`, every new archetype renders cleanly on `zombie_a` and `zombie_b`, no per-zombie unique materials, GUT tests updated and green, lineup screenshot reviewed on High & Low.
-- [ ] **Zombie animation & idle/lurch variety**
-  - Expand `ZombiePose` with per-archetype arm posture/limp asymmetry and staggered attack windup variations so mixed crowds move as unevenly as they look.
-  - **Acceptance criteria:** Distinct gait/arm profiles per archetype, no skating or navmesh regressions in 20-game `--sim=10`, GUT tests pass.
-- [ ] **Death & dismemberment visual effects**
-  - Add dark-neon hit/death burst tuning per roster type (e.g., cyan-magenta rift dissipation burst when a `special` dies, heavier dust/sparks when a `brute` falls) while keeping mobile low-preset draw calls within budget.
-  - **Acceptance criteria:** Shared particle/material pool, zero FPS/draw-call regressions on low preset, before/after clip verified.
+## Visual & UI Polish
 - [ ] **Far-side diner UPSTAIRS sign readability on Low preset**
   - Verify whether the v10.26 lowered `UPSTAIRS` signs (`StairLook.UP_Y = 2.05`) remain crisp from the far side of the Victory Diner on the Low preset; adjust outline/font size if needed without reintroducing the mid-distance overlap.
   - **Acceptance criteria:** Low-preset far-diner and mid-distance comparisons both clear, `test_v10_26.gd` passes.
@@ -20,8 +11,8 @@ Concrete, self-contained tasks any contributor or agent (Claude, ChatGPT, Grok B
   - **Acceptance criteria:** Touch screenshot verified on High and Low presets; layout tweak + GUT test if any overlap is found.
 
 ## Audio
-- [ ] **Voice & audio variants for new roster types and archetypes**
-  - Synthesize original procedural vocal tells for `crawler` (low raspy drag/hiss), `special` (subtle resonant neon hum/shriek), and higher/lower throat variants across townsfolk archetypes in `scripts/game/sfx.gd` / `UndeadEntry`.
+- [ ] **Audio variants for crawler and special roster types**
+  - Synthesize original procedural vocal tells for `crawler` (low raspy drag/hiss) and `special` (subtle resonant neon hum/shriek) in `scripts/game/sfx.gd` / `UndeadEntry`.
   - **Acceptance criteria:** 100% original synthesized audio (no external copyrighted samples), distinct tells audible in gameplay, GUT audio tests pass.
 
 ## Docs & Cleanup
