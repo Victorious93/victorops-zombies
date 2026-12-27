@@ -23,4 +23,4 @@ Concrete, self-contained tasks to pick up next. Follow `AGENTS.md` on every PR.
 ## Roadmap (Larger Milestones)
 - [ ] **Multiplayer co-op scoping (v11+)**
   - Draft an architecture design doc (`docs/coop_scope.md`) for local LAN / online co-op (lobby, authoritative host vs client sync for wave state, doors, revives, and horde archetype seeds) without blocking single-player polish.
-  - **Acceptance criteria:** Written scope doc with network message budget, revive/spectate loop, and milestone breakdown approved by Don before implementation.
+  - **Acceptance criteria:** Written scope doc with network message budget, revive/spectate loop, and milestone breakdown approved by the owner before implementation.

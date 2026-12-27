@@ -4,7 +4,7 @@ Read `CLAUDE.md` and this file first before making any change to `Victorious93/v
 
 ## Project Summary
 - **Name:** Victor Zombies (repo: `Victorious93/victorops-zombies`, package ID: `com.victorious.zombie`)
-- **Attribution:** Victorious / Victorious93 (Don Victor).
+- **Attribution:** Victorious / Victorious93.
 - **Genre:** Original offline, single-player, first-person, round-based zombie survival for Android (round-based survival, barricades, wall buys, mystery crate, perks, Overcharge Forge upgrades, Victory Diner two-storey map + districts).
 - **Stack:** Godot 4.7.2 (GDScript, Mobile / GL Compatibility renderer) exported to Android APK.
 - **Android Spec (locked):** `minSdk 24`, `targetSdk 35`, 64-bit + 32-bit native ABIs (`arm64-v8a` + `armeabi-v7a`), APK Signature Scheme `v2` and `v3` enabled (`v1` off), own fixed debug signing key in CI (`65ddb24bef1ef8e8d7191fe82916561ae71ab77b4a00ba7204c5941332dd0766`). Never commit release keys or secrets.
@@ -16,8 +16,8 @@ Read `CLAUDE.md` and this file first before making any change to `Victorious93/v
 ## Hard Rules
 1. **100% Original IP:** Clean-room original assets, audio, maps, names, and code only. NEVER copy, decompile, re-sign, or reuse any Activision / Call of Duty assets, audio, maps, or trademarked names.
 2. **Visual Brand & Theme:** Dark neon horror palette — base fleet navy `#0B0F1A`, neon cyan `#00E5FF` (zombie eyes / UI accents), neon magenta `#FF2BD6` (zombie rim light / threat / brand accents), grey-green decayed skin. **No white backgrounds. English only.**
-3. **Review Recent Commits First:** Always `git fetch origin` and inspect `git log --oneline -10 origin/main` before starting work (multiple agents and Don may commit).
-4. **Merge Policy:** Open a PR against `main`. **NEVER merge to `main` unless CI is green AND Don has explicitly approved the merge in chat.**
+3. **Review Recent Commits First:** Always `git fetch origin` and inspect `git log --oneline -10 origin/main` before starting work (multiple agents and the owner may commit).
+4. **Merge Policy:** Open a PR against `main`. **NEVER merge to `main` unless CI is green AND the owner has explicitly approved the merge in chat.**
 5. **Docs & Fleet Guide:** Update `README.md` (and in-game `scripts/game/help_panel.gd` when player-facing behavior changes) and notify the Fleet Guide bot on every change.
 6. **Secrets & Build Artifacts:** Never commit release keys, keystores, passwords, PATs, secrets, built APKs/AABs, or the `android/` build template. Never print secret values in logs.
 7. **Game Edits & Verification:** Change the game only through `scripts/` and `scenes/`, then prove it with `scripts/build.sh` (or at least the GUT unit tests and the `--check` scene self-check). Report what was built and verified separately from what was tested on a phone (state clearly if a build has not run on a device yet). Keep `CLAUDE.md` current after each meaningful change.
@@ -46,7 +46,7 @@ VOZ_PRESET=low  godot --rendering-driver opengl3 -- --v1027shots=/tmp/voz-v1027/
 ## Report-Back Format
 Every completed PR / milestone report must include:
 1. **Summary of changes** (files changed, key behavior/visual deltas).
-2. **PR link** (number, URL, head SHA, `mergeStateStatus`, merge commit if merged with Don's OK).
+2. **PR link** (number, URL, head SHA, `mergeStateStatus`, merge commit if merged with the owner's OK).
 3. **CI run IDs & conclusions** (push, `pull_request`, and tag runs if a prerelease was published).
 4. **Local test counts** (GUT passed/total, script count, assert count, `--check` passed/failed).
 5. **Prerelease & APK verification** (URL, tag, filename, exact byte size, sha256, cert SHA-256, v2/v3/v1 flags, `minSdk`, `targetSdk`, `versionName`, `versionCode`, native ABIs).
