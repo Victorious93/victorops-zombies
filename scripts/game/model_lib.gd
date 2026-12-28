@@ -72,6 +72,7 @@ static func gun(name: String) -> Node3D:
 
 ## Animated character with its AnimationPlayer; returns [root, AnimationPlayer].
 static func character(name: String, height: float) -> Array:
+	if HumanModel.is_human(name): return HumanModel.build(name, height, randi())   # v10.28
 	var root := Node3D.new()
 	var m := raw(name); root.add_child(m)
 	var a := aabb_of(name, m)

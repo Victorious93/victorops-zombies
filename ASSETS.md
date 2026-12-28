@@ -35,6 +35,19 @@ VICTOR ZOMBIES (by Victorious Framework; repository name `victorops-zombies`) is
 | `gas_tank.glb` | Gas Tank | Quaternius | CC0 1.0 | https://poly.pizza/m/RoCvKBGkoC | https://static.poly.pizza/d9365b08-bd46-4f01-9c60-697bcacf784d.glb |
 | `bricks.glb` | Bricks | Quaternius | CC0 1.0 | https://poly.pizza/m/Tvlvh8AAbs | https://static.poly.pizza/664edd5c-2799-4b04-adb4-1485950f3743.glb |
 
+## Human undead (`assets/models/humans/`, v10.28)
+
+Walkers and sprinters. All four packs are Quaternius's free "Standard" versions, CC0 1.0 (the licence text from each pack is in the folder: `License_*.txt`). Quaternius's own site lists them as CC0 (quaternius.com, source of quaternius.github.io `packs/*.html`). The files were taken from a public GitHub copy of the unmodified packs (kirbycope/godot-3d-player-controller-v2, `assets/universal_*` and `assets/modular_character_outfits`), because the pack download hosts are not reachable from the build environment.
+
+| Files | Pack | Author | License | Source page |
+|---|---|---|---|---|
+| `Superhero_Male_FullBody.*`, `Superhero_Female_FullBody.*`, `Hair_*.gltf/.bin`, `T_Superhero_*`, `T_Hair_*`, `T_Eye_*` | Universal Base Characters [Standard] | Quaternius | CC0 1.0 | https://quaternius.com/packs/universalbasecharacters.html |
+| `Male_Peasant.*`, `Female_Peasant.*`, `T_Peasant_*`, `T_Regular_Male_*` | Modular Character Outfits - Fantasy [Standard] | Quaternius | CC0 1.0 | https://quaternius.com/packs/modularcharacteroutfitsfantasy.html |
+| clips in `human_anims.res` (Zombie_Walk_Fwd, Zombie_Idle, Zombie_Scratch, LayToIdle) | Universal Animation Library 2 [Standard] | Quaternius | CC0 1.0 | https://quaternius.com/packs/universalanimationlibrary2.html |
+| clips in `human_anims.res` (Jog_Fwd, Sprint, Hit_Chest, Death01, Punch_Cross) | Universal Animation Library [Standard] | Quaternius | CC0 1.0 | https://quaternius.com/packs/universalanimationlibrary.html |
+
+Derived files (original work on top of the CC0 sources): `*_Rot.png` (rot, wounds, grime and blood baked by `tools/gen_human_rot.py`), `human_m.scn` / `human_f.scn` (one skeleton per body, bones renamed to the game's rig names, skin under the clothes removed) and `human_anims.res` (the clips above with bone tracks renamed), all written by `tools/build_humans.gd`. The UAL `.glb` files are not committed; `tools/build_humans.gd` reads them from a folder you pass it (SHA-256 of the copies used: UAL1.glb `5e7f0efca238924037fd9659e56ef1c4aebde269d8b1f1800b330887907c198c`, UAL2.glb `9a0ffda4931f934f13fb584002c51673723b03f9655a581167e7e5dae744f086`).
+
 ## PBR textures (`assets/textures/`, 1K JPG, albedo/normal/roughness)
 
 | File prefix | ambientCG material | License | Source |

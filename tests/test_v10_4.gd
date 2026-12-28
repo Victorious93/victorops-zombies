@@ -85,8 +85,10 @@ func test_outfit_and_variant_selection():
 	assert_eq(Zombie.pick_outfit("courser", 3), "")
 	assert_eq(UndeadLook.pick_variant("brute", 0.9), "zombie_a")
 	assert_eq(UndeadLook.pick_variant("courser", 0.9), "zombie_a")
+	UndeadLook.humans = false   # v10.27: the cartoon pair is the fallback with humans off
 	assert_eq(UndeadLook.pick_variant("walker", 0.1), "zombie_b")
 	assert_eq(UndeadLook.pick_variant("walker", 0.8), "zombie_a")
+	UndeadLook.humans = true
 
 func test_new_outfits_use_real_bones():
 	var m = load("res://assets/models/zombie_a.glb").instantiate()

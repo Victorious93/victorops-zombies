@@ -92,7 +92,7 @@ func setup(p_game, p_window: WindowBarricade, round: int, p_type := "walker") ->
 	spawn_round = round; lean = Gait.lean(gait)
 	variant = UndeadLook.pick_variant(ztype, randf())
 	voice = randi() % 5 + 1
-	voice_pitch = randf_range(0.78, 1.22) * (0.88 if variant == "zombie_b" else 1.0)
+	voice_pitch = randf_range(0.78, 1.22) * (0.88 if variant == "zombie_b" else (1.16 if variant == "human_f" else 1.0))
 	drop_in = randf() < 0.35
 	var td: Dictionary = ZombieTypes.ALL[ztype]
 	dmg_mult = td.dmg
@@ -154,9 +154,14 @@ func _ready() -> void:
 		var zr := ZombieRunClip.install(ap, anims.Run)
 		if zr != "": anims.Run = zr
 	_collect_meshes(model)
+	var human := HumanModel.is_human(variant)
 	for mi in meshes:
 		(mi as GeometryInstance3D).visibility_range_end = 48.0
 		for si in (mi as MeshInstance3D).mesh.get_surface_count():
+			if human:
+				var hm := (mi as MeshInstance3D).get_active_material(si)
+				if hm is StandardMaterial3D: (mi as MeshInstance3D).set_surface_override_material(si, _human_mat(hm, ztype, skin))
+				continue
 			var m := (mi as MeshInstance3D).mesh.surface_get_material(si)
 			if m is StandardMaterial3D: (mi as MeshInstance3D).set_surface_override_material(si, _skin_mat(m, ztype, skin))
 	ModelLib.set_shadows(model, game == null or game.settings_shadows())
@@ -167,9 +172,10 @@ func _ready() -> void:
 	var sks := model.find_children("*", "Skeleton3D", true, false)
 	if not sks.is_empty(): skel = sks[0]
 	if skel:
-		zpose = ZombiePose.new(); zpose.configure(ztype); zpose.head_scale = UndeadLook.head_scale(ztype)
+		zpose = ZombiePose.new(); zpose.configure(ztype); zpose.head_scale = UndeadLook.head_scale_for(ztype, variant); zpose.arms_baked = human
 		if HordeLook.enabled and HordeLook.uses_archetype(ztype) and archetype != "":
 			zpose.hunch = HordeLook.archetype_hunch(archetype)
+		if human: zpose.hunch *= HUMAN_HUNCH
 		skel.add_child(zpose)
 		_eyes()
 	_dress()
@@ -225,6 +231,45 @@ static func grime_tex() -> Texture2D:
 				img.set_pixel(x, y, c)
 		_grime = ImageTexture.create_from_image(img)
 	return _grime
+## v10.28 human undead materials. The rot is already in the textures (tools/gen_human_rot.py), so skin only
+## gets a light per-zombie tint (the grim palette, brought up to full brightness and half strength), grime and
+## the faint self-fill; clothes and hair keep their baked dirt. Eyes are left to _eyes(). Shared per source.
+const HUMAN_HUNCH := 0.5
+const HUMAN_WOUND_SCALE := 2.6   ## finer wound patches on the metre-scale human meshes (zombie_rim wound_scale)
+## Dark, dusty hair colours (the Quaternius hair maps are light grey, meant to be tinted).
+const HUMAN_HAIR := [Color(0.22, 0.19, 0.16), Color(0.12, 0.11, 0.10), Color(0.30, 0.27, 0.22), Color(0.38, 0.37, 0.35), Color(0.20, 0.13, 0.09)]   ## the zombie clips already stoop; ZombiePose adds half its usual bend on top
+static var _human_cache := {}
+static func human_kind(mat_name: String) -> String:
+	if mat_name.contains("Eye"): return "eye"
+	if mat_name.contains("Hair"): return "hair"
+	if mat_name.contains("Superhero") or mat_name.contains("Regular"): return "skin"
+	return "cloth"
+static func human_tint(idx: int, type: String) -> Color:
+	var t: Color = HordeLook.skin_tint(idx) if HordeLook.enabled else UndeadLook.skin_tint(idx, SKINS, type)
+	var mx := maxf(t.r, maxf(t.g, t.b))
+	var full := Color(t.r / mx, t.g / mx, t.b / mx)
+	return Color.WHITE.lerp(full, 0.5)
+static func _human_mat(src: StandardMaterial3D, type: String, idx: int) -> StandardMaterial3D:
+	var kind := human_kind(String(src.resource_name))
+	if kind == "eye": return src
+	var key := "%d|%s|%d" % [src.get_instance_id(), type, idx if kind != "cloth" else 0]
+	if not _human_cache.has(key):
+		var m := src.duplicate() as StandardMaterial3D
+		m.rim_enabled = false
+		if kind == "skin":
+			var tint := human_tint(idx, type) * (ZombieTypes.ALL[type].tint as Color)
+			m.albedo_color = Color(tint.r, tint.g, tint.b)
+			m.detail_enabled = true; m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+			m.detail_albedo = grime_tex(); m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
+			m.roughness = 0.82; m.metallic_specular = 0.25
+			m.emission_enabled = true; m.emission = Color(tint.r, tint.g, tint.b) * 0.22; m.emission_energy_multiplier = UndeadLook.fill()
+		elif kind == "hair":
+			m.albedo_color = HUMAN_HAIR[posmod(idx, HUMAN_HAIR.size())]; m.roughness = 0.85
+		else:
+			m.roughness = 0.95
+		_human_cache[key] = m
+	return _human_cache[key]
+
 static func _skin_mat(src: StandardMaterial3D, type: String, idx: int) -> StandardMaterial3D:
 	var key := "%d|%s|%d|%s|%s" % [src.get_instance_id(), type, idx, UndeadLook.grim, HordeLook.enabled]
 	if not _skin_cache.has(key):
@@ -259,6 +304,10 @@ func _eyes() -> void:
 	if hb < 0: return
 	head_snap = HeadSnap.new(); head_snap.bone = hb; skel.add_child(head_snap)
 	var eye_mat := HordeLook.eye_mat(ztype) if HordeLook.enabled else UndeadLook.eye_mat(UndeadLook.eye_color(spawn_round, ztype))
+	if HumanModel.is_human(variant):
+		# v10.28: the human bodies have real eyeballs; those glow instead of two floating spheres
+		var em := skel.get_node_or_null("Eyes") as MeshInstance3D
+		if em: em.material_override = eye_mat; em.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; eyes.append(em); return
 	var ba := BoneAttachment3D.new(); ba.bone_name = "Head"; skel.add_child(ba)
 	var gs := skel.global_transform.basis.get_scale() if skel.is_inside_tree() else skel.basis.get_scale() * model.scale
 	var inv := Vector3(1.0 / maxf(gs.x, 0.001), 1.0 / maxf(gs.y, 0.001), 1.0 / maxf(gs.z, 0.001))
@@ -372,6 +421,12 @@ const FIT := {
 		"head": ["Head", Vector3(0, 1.65, 0.12), Vector3(0.64, 0.36, 0.68)], "badge_z": 0.09},
 	"zombie_b": {"chest": ["Body", Vector3(0, 0.84, 0.06), Vector3(0.5, 0.42, 0.58)], "hips": ["Body", Vector3(0, 0.58, 0.05), Vector3(0.5, 0.16, 0.36)],
 		"head": ["Head", Vector3(0, 1.62, 0.12), Vector3(0.68, 0.26, 0.62)], "badge_z": 0.37},
+	# v10.28 human bodies (measured from the rest pose of human_m/f.scn: shirt y 0.92-1.55, skull top 1.8,
+	# head about 0.18 m wide). Archetype coats, dresses, caps and badges sit over the real peasant clothes.
+	"human_m": {"chest": ["Torso", Vector3(0, 1.25, -0.02), Vector3(0.47, 0.44, 0.35)], "hips": ["Hips", Vector3(0, 0.95, -0.03), Vector3(0.42, 0.18, 0.31)],
+		"head": ["Head", Vector3(0, 1.77, -0.01), Vector3(0.22, 0.13, 0.24)], "badge_z": 0.16},
+	"human_f": {"chest": ["Torso", Vector3(0, 1.26, -0.01), Vector3(0.39, 0.40, 0.31)], "hips": ["Hips", Vector3(0, 0.96, -0.03), Vector3(0.40, 0.18, 0.31)],
+		"head": ["Head", Vector3(0, 1.76, -0.01), Vector3(0.21, 0.13, 0.23)], "badge_z": 0.15},
 }
 static func outfit_parts(o: String, v := "zombie_a") -> Array:
 	if not FIT.has(v): return []
@@ -452,8 +507,12 @@ func _outfit() -> void:
 	outfit_nodes.clear()
 	if skel == null: return
 	var use_horde := HordeLook.enabled and archetype != "" and HordeLook.uses_archetype(ztype)
-	if not use_horde and outfit == "": return
+	if not use_horde and outfit == "":
+		if HumanModel.is_human(variant): _human_dye([])   # back to the plain clothes
+		return
 	var parts: Array = HordeLook.archetype_parts(archetype, variant) if use_horde else outfit_parts(outfit, variant)
+	var human := HumanModel.is_human(variant)
+	if human: parts = _human_dye(parts)
 	var model_from_skel := model.global_transform.affine_inverse() * skel.global_transform
 	var k := model_height() / HEIGHT   # parts are authored at HEIGHT; follow the per-zombie height jitter
 	for pt in parts:
@@ -465,11 +524,57 @@ func _outfit() -> void:
 		var col: Color = pt[4] if use_horde else UndeadLook.grim_cloth(UndeadLook.tint_cloth(pt[4], outfit, skin))
 		var glows: bool = bool(pt[5]) if use_horde else UndeadLook.cloth_glows(pt[5])
 		mi.material_override = cloth_mat(col, glows)
-		var want := Transform3D(Basis.from_scale(pt[2] * k), pt[3] * k)   # in model space
+		var at: Vector3 = pt[3]
+		if human and pt[0] == "Hips" and pt[1] == "patch": at.z -= HUMAN_HIP_INSET   # aprons/stains sit on the trousers
+		var want := Transform3D(Basis.from_scale(pt[2] * k), at * k)   # in model space
 		# BoneAttachment applies the bone pose in skeleton space; undo the skeleton->model part too
 		mi.transform = (model_from_skel * skel.get_bone_global_rest(bi)).affine_inverse() * want
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ba.add_child(mi)
+## v10.28: the human bodies already wear real shirts and trousers, so the archetype's big coat/skirt
+## shells would read as humps. Drop them and dye the real clothes with the shell colours instead; the
+## small parts (caps, hair, badges, ties, aprons, belts, mohawk, spikes, blood) stay as extra detail.
+const HUMAN_HIP_INSET := 0.05
+const HUMAN_SHELL_MAX_H := 0.1   # thinner shells are belts and bands: keep them
+static var _dye_cache := {}
+func _human_dye(parts: Array) -> Array:
+	var top := Color.WHITE; var legs := Color.WHITE; var got_top := false; var got_legs := false
+	var kept := []
+	for pt in parts:
+		if pt[1] == "shell" and (pt[2] as Vector3).y >= HUMAN_SHELL_MAX_H:
+			if pt[0] == "Torso" and not got_top: top = pt[4]; got_top = true
+			elif pt[0] == "Hips" and not got_legs: legs = pt[4]; got_legs = true
+			continue
+		kept.append(pt)
+	for mi in meshes:
+		if not (mi is MeshInstance3D) or not is_instance_valid(mi): continue
+		var n := String(mi.name)
+		if not n.contains("_Peasant_"): continue
+		var col := Color.WHITE
+		if n.ends_with("_Body") or n.ends_with("_Arms"): col = top if got_top else Color.WHITE
+		elif n.ends_with("_Legs"): col = legs if got_legs else Color.WHITE
+		var m3 := mi as MeshInstance3D
+		for si in m3.mesh.get_surface_count():
+			var key := "undyed_%d" % si
+			if not m3.has_meta(key): m3.set_meta(key, m3.get_active_material(si))
+			var base: Material = m3.get_meta(key)
+			if base == null or human_kind(String(base.resource_name)) != "cloth": continue
+			m3.set_surface_override_material(si, base if col == Color.WHITE else dye_mat(base, col))
+	return kept
+## Cloth dye: the archetype colour lifted so its brightest channel is at least 0.7 (the peasant texture
+## is mid-grey cloth, so a raw near-black multiply would erase its folds and stitching).
+static func human_dye_color(c: Color) -> Color:
+	var mx := maxf(c.r, maxf(c.g, c.b))
+	var k := maxf(1.0, 0.7 / maxf(mx, 0.01))
+	return Color(minf(c.r * k, 1.0), minf(c.g * k, 1.0), minf(c.b * k, 1.0))
+static func dye_mat(src: Material, col: Color) -> Material:
+	if not (src is StandardMaterial3D): return null
+	var key := "%d|%s" % [src.get_instance_id(), col.to_html()]
+	if not _dye_cache.has(key):
+		var m := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+		m.albedo_color = human_dye_color(col)
+		_dye_cache[key] = m
+	return _dye_cache[key]
 ## Height of the character in model space (ModelLib normalises it to HEIGHT * jitter).
 func model_height() -> float:
 	return float(get_meta("char_h", HEIGHT))
@@ -682,7 +787,9 @@ static func rim_material(level: int, type := "walker") -> ShaderMaterial:
 var _wound_lv := -1
 func _apply_rim() -> void:
 	if last_glow: return
-	var lv := maxi(wound_level(float(hp) / maxf(1.0, float(max_hp))), UndeadLook.base_wound())
+	var human := HumanModel.is_human(variant)
+	# v10.28: the human bodies already carry their rot and dried blood in the textures
+	var lv := maxi(wound_level(float(hp) / maxf(1.0, float(max_hp))), 0 if human else UndeadLook.base_wound())
 	if crawler: lv = maxi(lv, 2)
 	if lv == _wound_lv: return
 	_wound_lv = lv
@@ -692,6 +799,7 @@ func _apply_rim() -> void:
 			(m as GeometryInstance3D).material_overlay = mat
 			# instance seed: same shared material (batches) but different wound placement per zombie
 			(m as GeometryInstance3D).set_instance_shader_parameter("wound_id", float(skin))
+			if human: (m as GeometryInstance3D).set_instance_shader_parameter("wound_scale", HUMAN_WOUND_SCALE)
 ## v7.14 blood trail: distance walked since the last drop.
 var trail_dist := 0.0
 func _trail(moved: float) -> void:
