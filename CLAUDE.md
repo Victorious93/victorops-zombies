@@ -43,6 +43,9 @@ compatibility build. Its ideas are ported here as original content.
 - [`AGENTS.md`](AGENTS.md) — Repo rules, Android spec, build/test commands, and report-back format for all agents (Claude, ChatGPT, Grok Bot).
 - [`TASKS.md`](TASKS.md) — Open backlog with acceptance criteria.
 
+## v10.28 notes
+Sharper zombies, softer glow (10.28.0 / code 38). `HordeLook.sharp` (default on) adds procedural face parts (brow, sockets, nose, ears, jaw, teeth), extra outfit marks per archetype, a larger head bone scale (0.94 vs 0.76), and one shared subtle skin normal. The Brute magenta head halo is smaller and lower alpha, and rim strength drops for everyone including the special. Cyan eyes stay bright. `HordeLook.sharp = false` restores the v10.27 look for captures. No balance, hitbox, speed, window-climb or entry-gate changes. No zombie guide file.
+
 ## v10.27 notes
 
 - Varied horde (`HordeLook`): 8 distinct townsfolk walker archetypes (`laborer`, `nurse`, `business`, `farmer`, `punk`, `waitress`, `mechanic`, `elderly`) with varied height/build/hunch, grey-green decayed skin tints, hats/hair/accessories (magenta mohawk, trucker cap, nurse cap, waitress apron/cap, grey hair bun, loose red tie, shoulder spikes), and dried blood stains. `Game.spawn_zombie` tracks `_last_archetype` via `HordeLook.pick_archetype` so consecutive spawns in a wave do not duplicate archetypes.

@@ -33,6 +33,10 @@ Pre-release test builds are listed on the [Releases page](https://github.com/Vic
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
+## Status (v10.28.0 — sharper zombies, softer glow)
+
+**v10.28:** Sharper undead. Faces gain a brow, dark eye sockets around the bright cyan eyes, a nose, ears, and a jaw with teeth. Each of the eight archetypes gets clearer outfit marks (collars, buttons, belts, apron trim, overall straps, tie knot, mohawk spikes, cardigan panels). Heads are a little larger so bodies read as people at gameplay distance, with one shared subtle skin normal. The magenta head halo on Brutes (the big blob in the v10.27 shots) is smaller and more transparent, and the magenta rim on every zombie, including the special, is softer. Balance, hitboxes, speeds, window climb and the entry gate are unchanged. Version **10.28.0** (code 38).
+
 ## Status (v10.27.0 — varied undead horde, crawler & glowing special)
 
 **v10.27:** **Varied undead horde.** Crowds now read as a mixture of different people rather than clones (`HordeLook`): eight distinct townsfolk archetypes — **laborer/dockworker**, **nurse**, **business suit** (loose red tie), **farmer** (denim overalls + trucker cap), **punk** (spiked leather jacket + magenta mohawk), **waitress** (pink dress + apron + frilly cap), **mechanic** (navy jumpsuit + cap), and **elderly** (purple cardigan + grey hair bun) — each with varied height, build, spine hunch, grey-green decayed skin tint, accessories, and dried blood. Wave spawning avoids adjacent duplicate archetypes. **Roster:** adds legless **crawlers** (round 3+) and glowing **specials** (round 5+) alongside **walkers**, **runners/sprinters**, restyled dark-navy **Brutes**, **Bloaters**, and **Nightcoursers** — all unified with glowing cyan (`#00E5FF`) eyes and magenta (`#FF2BD6`) rim light using shared material/mesh caches for mobile low-preset performance. Version **10.27.0** (code 37). Built on v10.26.
