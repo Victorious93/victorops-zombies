@@ -19,8 +19,10 @@ var _limp_side := 1.0 if randf() < 0.5 else -1.0
 var bones := {}
 var head_twitch := 1.0     ## 0..1 scale on the head twitch (hatted zombies keep their heads steadier)
 var crawl := false         ## procedural crawl (rigs without a Crawl clip): arms haul the prone body forward
-var head_scale := 1.0
-const HEAD_LIFT := 0.55   ## v10.28 radians the sharp look tilts the head back up      ## v10.21: < 1 shrinks the oversized cartoon head toward adult proportions (UndeadLook.head_scale)
+var arms_baked := false    ## v10.28: the rig's own zombie clips already hold the arms out (human bodies): no reach layer
+var head_scale := 1.0      ## v10.21: < 1 shrinks the oversized cartoon head toward adult proportions (UndeadLook.head_scale)
+const HEAD_LIFT := 0.55    ## v10.29 radians the sharp look tilts the bowed cartoon head back up
+var head_lift := true      ## v10.29: false for the human bodies, whose clips already hold the head up
 
 func configure(type: String) -> void:
 	match type:
@@ -60,7 +62,7 @@ func _process_modification_with_delta(dt: float) -> void:
 	var hb := _bone("Head")
 	if hb >= 0: sk.set_bone_pose_rotation(hb, sk.get_bone_pose_rotation(hb) * _tw)
 	# v10.28: lift the bowed head so the face (eyes, brow, jaw) turns toward the player and reads at distance.
-	if hb >= 0 and not crawl and HordeLook.enabled and HordeLook.sharp: _add("Head", Vector3.RIGHT, -HEAD_LIFT)
+	if hb >= 0 and head_lift and not crawl and HordeLook.enabled and HordeLook.sharp: _add("Head", Vector3.RIGHT, -HEAD_LIFT)
 	if hb >= 0 and head_scale != 1.0: sk.set_bone_pose_scale(hb, sk.get_bone_pose_scale(hb) * head_scale)
 	if crawl:
 		# prone: head lifts to look ahead; arms reach overhead and claw back in alternation
@@ -70,7 +72,7 @@ func _process_modification_with_delta(dt: float) -> void:
 		_add("Body", Vector3.FORWARD, 0.12 * sin(cph))
 		return
 	# reach: both arms swing forward/up toward the player, a little asymmetric
-	if reach > 0.01:
+	if reach > 0.01 and not arms_baked:
 		var sway := sin(_t * 3.0) * 0.12
 		for s in [["L", 1.0], ["R", -1.0]]:
 			_add("UpperArm.%s" % s[0], Vector3.RIGHT, -reach * (1.45 + sway * s[1]) - lift * 1.15)

@@ -45,7 +45,8 @@ func _ready() -> void:
 	elif args.has("v1024shots"): _v1024shots(args["v1024shots"])
 	elif args.has("v1025shots"): _v1025shots(args["v1025shots"])
 	elif args.has("v1027shots"): _v1027shots(args["v1027shots"])
-	elif args.has("v1028shots"): _v1028shots(args["v1028shots"])
+	elif args.has("v1028shots"): human_shots = true; _v1027shots(args["v1028shots"])
+	elif args.has("v1029shots"): _v1029shots(args["v1029shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -63,7 +64,7 @@ func _build_diorama() -> void:
 	fm.normal_enabled = true; fm.normal_texture = load("res://assets/textures/concrete034_normal.jpg")
 	fm.uv1_scale = Vector3(14, 14, 1); fm.albedo_color = Color(0.5, 0.5, 0.5); floor.material_override = fm; diorama.add_child(floor)
 	for i in 5:
-		var v := "zombie_b" if i % 2 == 1 else "zombie_a"
+		var v := ("human_f" if i % 2 == 1 else "human_m") if UndeadLook.humans else ("zombie_b" if i % 2 == 1 else "zombie_a")
 		var c := ModelLib.character(v, 1.8)
 		var z: Node3D = c[0]; var ap: AnimationPlayer = c[1]
 		z.position = Vector3(-3.2 + i * 1.6 + randf_range(-0.3, 0.3), 0, -4.0 - (i % 3) * 1.4)
@@ -200,7 +201,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots", "v1017shots", "v1018shots", "v1024shots", "v1025shots", "v1027shots", "v1028shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots", "v1017shots", "v1018shots", "v1024shots", "v1025shots", "v1027shots", "v1028shots", "v1029shots"]:
 		if args.has(k): return true
 	return false
 
@@ -1998,8 +1999,8 @@ func _v1025shots(dir: String) -> void:
 
 
 
-## --v1028shots=<dir>: clean one-row lineup, face close-up before/after, crowd before/after, low preset, clip.
-func _v1028shots(dir: String) -> void:
+## --v1029shots=<dir>: clean one-row lineup, face close-up before/after, crowd before/after, low preset, clip.
+func _v1029shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir.path_join("clip"))
 	start_game()
 	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
@@ -2126,6 +2127,8 @@ func _v1028shots(dir: String) -> void:
 
 ## --v1027shots=<dir>: v10.27 varied horde review — 8-archetype lineup, before/after mixed crowd
 ## (high and low presets), and a short live horde clip in the Victory Diner.
+## --v1028shots=<dir>: the same review with the v10.28 human undead (men and women alternate by skin index).
+var human_shots := false
 func _v1027shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir.path_join("clip"))
 	start_game()
@@ -2152,7 +2155,8 @@ func _v1027shots(dir: String) -> void:
 		z.archetype = arch
 		z.skin = sk_idx
 		z.setup(game, win0, 6, zt)
-		z.variant = "zombie_a"
+		if human_shots and HumanModel.is_human(z.variant): z.variant = "human_f" if sk_idx % 2 == 1 else "human_m"
+		else: z.variant = "zombie_a"
 		z.drop_in = true
 		z.position = pos
 		game.add_child(z)
@@ -2184,7 +2188,12 @@ func _v1027shots(dir: String) -> void:
 		spawn_posed.call(Vector3(3.0, 0.0, 1.0), "sprinter", "laborer", 5, PI, false)
 		spawn_posed.call(Vector3(0.0, 0.0, 4.7), "crawler", "mechanic", 2, PI, false)
 		game.hud.banner("", 0.0)
-		await _wait(12); await _snap(dir, "v1027_%s_lineup.png" % tag)
+		await _wait(12); await _snap(dir, ("v1028_%s_lineup.png" if human_shots else "v1027_%s_lineup.png") % tag)
+		if human_shots:   # v10.28: close look at four archetypes on the human bodies
+			pl.global_position = Vector3(-2.2, 0.1, 5.6); pl.pitch = -0.04
+			await _wait(6); await _snap(dir, "v1028_%s_close_left.png" % tag)
+			pl.global_position = Vector3(2.2, 0.1, 5.6)
+			await _wait(6); await _snap(dir, "v1028_%s_close_right.png" % tag)
 		if pl.vm: pl.vm.visible = true
 	# 2. Before / after mixed crowd in the Victory Diner (same positions, camera, and roster)
 	var crowd_spec := [
@@ -2210,7 +2219,7 @@ func _v1027shots(dir: String) -> void:
 		for sp in crowd_spec:
 			spawn_posed.call(sp[0], sp[1], sp[2], sp[3], PI + randf_range(-0.18, 0.18), false)
 		game.hud.banner("", 0.0)
-		await _wait(12); await _snap(dir, "v1027_%s_crowd_%s.png" % [tag, "new" if on else "old"])
+		await _wait(12); await _snap(dir, ("v1028_%s_crowd_%s.png" if human_shots else "v1027_%s_crowd_%s.png") % [tag, "new" if on else "old"])
 	HordeLook.enabled = true
 	# 3. Short live horde clip (high preset)
 	if tag == "high":
