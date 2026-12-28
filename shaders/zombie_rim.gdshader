@@ -10,8 +10,9 @@ uniform float rim_strength = 0.22;
 uniform float wound = 0.0;          // 0 healthy .. 1 near death
 uniform float wound_seed = 0.0;
 instance uniform float wound_id = 0.0;
+instance uniform float wound_scale = 1.0;   // v10.28: the human bodies are in metres, so their patches need a finer noise
 varying vec3 opos;
-void vertex() { opos = VERTEX; }
+void vertex() { opos = VERTEX * wound_scale; }
 float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float vnoise(vec3 p) {
 	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);

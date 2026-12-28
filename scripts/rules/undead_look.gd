@@ -83,10 +83,20 @@ static func corpse_tex(src: Texture2D) -> Texture2D:
 		_corpse_cache[k] = ImageTexture.create_from_image(img)
 	return _corpse_cache[k]
 
+## v10.28: walkers and sprinters are the human Quaternius bodies (HumanModel), men and women mixed.
+## Crawlers and Specials (fitted to zombie_a), Brutes, Wardens, Bloaters and Nightcoursers keep their bodies. Off = the cartoon pair.
+static var humans := true
+const WOMEN_SHARE := 0.45
+
 static func pick_variant(type: String, roll: float) -> String:
 	if type == "brute" or type == "warden" or type == "courser": return "zombie_a"
 	if type == "bloater": return "zombie_b"
+	if humans and (type == "walker" or type == "sprinter"): return "human_f" if roll < WOMEN_SHARE else "human_m"
 	return "zombie_b" if roll < 0.35 else "zombie_a"
+
+## Head bone scale for a type on a given model: the human bodies already have adult heads.
+static func head_scale_for(type: String, variant: String) -> float:
+	return 1.0 if variant.begins_with("human_") else head_scale(type)
 
 static func pick_outfit(type: String, roll: int) -> String:
 	if type == "" or ZombieTypes.is_heavy(type) or type == "bloater" or type == "courser": return ""
