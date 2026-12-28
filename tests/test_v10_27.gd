@@ -1,14 +1,14 @@
 extends GutTest
 ## v10.27: varied undead horde (8+ mixed walker archetypes, no adjacent duplicates, crawler & glowing special,
-## consistent cyan eyes + magenta rim, AGENTS.md + TASKS.md, version 10.27.0 / code 37).
+## consistent cyan eyes + magenta rim, AGENTS.md + TASKS.md, version 10.28.0 / code 37).
 
 func after_all():
 	HordeLook.enabled = true
 
 func test_version_is_10_27():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.28.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=38"))
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.28.0"'))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.29.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=39"))
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.29.0"'))
 
 func test_at_least_eight_distinct_walker_archetypes():
 	assert_gte(HordeLook.ARCHETYPES.size(), 8)

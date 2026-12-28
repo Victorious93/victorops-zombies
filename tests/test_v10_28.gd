@@ -8,10 +8,10 @@ const CLIPS := ["Walk", "Idle", "Run", "Run_Arms", "Punch", "Idle_Attack", "Run_
 func after_each():
 	UndeadLook.humans = true
 
-func test_version_is_10_28():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.28.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=38"))
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.28.0"'))
+func test_version_is_10_29_after_10_28():
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.29.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=39"))
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.29.0"'))
 
 func test_walkers_and_sprinters_are_men_and_women():
 	for t in ["walker", "sprinter"]:

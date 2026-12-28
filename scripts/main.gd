@@ -46,6 +46,7 @@ func _ready() -> void:
 	elif args.has("v1025shots"): _v1025shots(args["v1025shots"])
 	elif args.has("v1027shots"): _v1027shots(args["v1027shots"])
 	elif args.has("v1028shots"): human_shots = true; _v1027shots(args["v1028shots"])
+	elif args.has("v1029shots"): _v1029shots(args["v1029shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -200,7 +201,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots", "v1017shots", "v1018shots", "v1024shots", "v1025shots", "v1027shots", "v1028shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots", "v1017shots", "v1018shots", "v1024shots", "v1025shots", "v1027shots", "v1028shots", "v1029shots"]:
 		if args.has(k): return true
 	return false
 
@@ -1996,6 +1997,133 @@ func _v1025shots(dir: String) -> void:
 		if i % 2 == 0: await _snap(dir.path_join("clip"), "f_%03d.png" % (i / 2))
 	get_tree().quit()
 
+
+
+## --v1029shots=<dir>: clean one-row lineup, face close-up before/after, crowd before/after, low preset, clip.
+func _v1029shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir.path_join("clip"))
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if OS.get_environment("VOZ_PRESET") != "": game.settings.set_preset(OS.get_environment("VOZ_PRESET")); game.apply_settings()
+	var tag := OS.get_environment("VOZ_PRESET") if OS.get_environment("VOZ_PRESET") != "" else "high"
+	if game.map and game.map.has_method("set_power"): game.map.set_power(true)
+	game.round = 6
+	game.to_spawn = 0
+	game.hud.banner("", 0.0)
+	if game.hud: game.hud.visible = false
+	var fill := OmniLight3D.new()
+	fill.light_color = Color(0.82, 0.88, 0.96); fill.light_energy = 3.4; fill.omni_range = 18.0
+	fill.position = Vector3(0.0, 2.2, 6.4); game.add_child(fill)
+	var win0: WindowBarricade = game.map.windows.values()[0]
+	var spawn_posed := func(pos: Vector3, zt: String, arch: String, sk_idx: int, yaw := PI) -> Zombie:
+		var z := Zombie.new()
+		z.archetype = arch
+		z.skin = sk_idx
+		z.setup(game, win0, 6, zt)
+		z.variant = "zombie_a"
+		z.drop_in = true
+		z.position = pos
+		game.add_child(z)
+		game.zombies.append(z)
+		z.state = Zombie.State.CHASE
+		z.model.position.y = 0.0
+		z.model.rotation.x = 0.0
+		z.rotation.y = yaw
+		if z.crawler and z.anims.has("Crawl"): z._play("Crawl", 0.0, 0.8)
+		elif z.anims.has("Idle"): z._play("Idle", 0.0, 0.8)
+		z.set_physics_process(false)
+		# Posed stills: stop the random head twitch so faces stay toward the camera.
+		if z.zpose: z.zpose.head_twitch = 0.0
+		return z
+	var clear_zombies := func() -> void:
+		for z in game.zombies:
+			if is_instance_valid(z): z.queue_free()
+		game.zombies.clear()
+	if pl.vm: pl.vm.visible = false
+	if pl.vm_overlay: pl.vm_overlay.visible = false
+	HordeLook.enabled = true
+	# Clean lineup: one row, spread out, weapon hidden. Brute and special sit near the centre so they face the camera.
+	var board := game.find_child("Town_343", true, false)
+	if board is Node3D: (board as Node3D).visible = false
+	if tag == "high":
+		HordeLook.sharp = true
+		clear_zombies.call()
+		pl.global_position = Vector3(0.0, 0.35, 9.6); pl.yaw = 0.0; pl.pitch = -0.02; pl.velocity = Vector3.ZERO
+		var row := [
+			["walker", "laborer"], ["walker", "nurse"], ["walker", "business"], ["walker", "farmer"],
+			["brute", ""], ["special", "nurse"], ["walker", "punk"], ["walker", "waitress"],
+			["walker", "mechanic"], ["walker", "elderly"], ["crawler", "mechanic"], ["sprinter", "laborer"],
+		]
+		var xs := [-6.3, -5.25, -4.2, -3.15, -1.55, 0.35, 1.7, 2.7, 3.7, 4.7, 5.7, 6.6]
+		for i in row.size():
+			spawn_posed.call(Vector3(xs[i], 0.0, 3.2), row[i][0], row[i][1], i % 8, PI)
+		await _wait(14)
+		await _snap(dir, "lineup_clean.png")
+		if OS.get_environment("VOZ_ONLY") == "lineup":
+			get_tree().quit(); return
+	# Face close-up before (v10.27) then after (v10.28)
+	for sharp in [false, true]:
+		HordeLook.sharp = sharp
+		clear_zombies.call()
+		await _wait(2)
+		spawn_posed.call(Vector3(0.0, 0.0, 3.4), "walker", "nurse", 1, PI)
+		# Eye-level, slightly down: the old low upward camera filled the frame with the crown of a bowed head.
+		pl.global_position = Vector3(0.0, 0.05, 4.85); pl.yaw = 0.0; pl.pitch = -0.02; pl.velocity = Vector3.ZERO
+		await _wait(12); await _snap(dir, "face_%s_%s.png" % [tag, "after" if sharp else "before"])
+	# Crowd before / after
+	var crowd := [
+		[Vector3(-2.6, 0.0, 3.4), "walker", "laborer", 0],
+		[Vector3(-1.5, 0.0, 3.2), "walker", "nurse", 1],
+		[Vector3(-0.4, 0.0, 3.5), "walker", "business", 2],
+		[Vector3(0.7, 0.0, 3.2), "walker", "farmer", 3],
+		[Vector3(1.8, 0.0, 3.4), "walker", "punk", 4],
+		[Vector3(2.8, 0.0, 3.1), "walker", "waitress", 5],
+		[Vector3(-2.1, 0.0, 2.2), "walker", "mechanic", 6],
+		[Vector3(-0.8, 0.0, 2.1), "walker", "elderly", 7],
+		[Vector3(0.4, 0.0, 2.0), "crawler", "laborer", 1],
+		[Vector3(1.6, 0.0, 2.0), "sprinter", "punk", 3],
+		[Vector3(2.7, 0.0, 1.8), "brute", "", 0],
+		[Vector3(-3.0, 0.0, 1.7), "special", "nurse", 4],
+	]
+	pl.global_position = Vector3(0.0, 0.1, 7.8); pl.yaw = 0.0; pl.pitch = -0.03; pl.velocity = Vector3.ZERO
+	var modes := [false, true] if tag == "high" else [true]
+	for sharp in modes:
+		HordeLook.sharp = sharp
+		clear_zombies.call()
+		await _wait(2)
+		for sp in crowd:
+			spawn_posed.call(sp[0], sp[1], sp[2], sp[3], PI)
+		await _wait(12); await _snap(dir, "crowd_%s_%s.png" % [tag, "after" if sharp else "before"])
+	if tag == "low":
+		HordeLook.sharp = true
+		clear_zombies.call()
+		pl.global_position = Vector3(0.0, 0.1, 9.4); pl.pitch = -0.04
+		var row2 := [
+			["walker", "laborer"], ["walker", "nurse"], ["walker", "business"], ["walker", "farmer"],
+			["brute", ""], ["special", "nurse"], ["walker", "punk"], ["walker", "waitress"],
+			["walker", "mechanic"], ["walker", "elderly"], ["crawler", "mechanic"], ["sprinter", "laborer"],
+		]
+		for i in row2.size():
+			spawn_posed.call(Vector3(-6.05 + float(i) * 1.10, 0.0, 3.15), row2[i][0], row2[i][1], i % 8, PI)
+		await _wait(14); await _snap(dir, "low_lineup.png")
+	if tag == "high":
+		HordeLook.sharp = true
+		clear_zombies.call()
+		await _wait(2)
+		for sp in crowd:
+			spawn_posed.call(sp[0], sp[1], sp[2], sp[3], PI)
+		pl.global_position = Vector3(-0.6, 0.25, 8.6); pl.yaw = -0.06; pl.pitch = -0.04
+		for i in 72:
+			var f := float(i) / 71.0
+			pl.global_position = Vector3(lerpf(-0.6, 0.6, f), 0.25, lerpf(8.6, 8.2, f))
+			pl.yaw = lerpf(-0.06, 0.06, f)
+			await _wait(1)
+			if i % 2 == 0: await _snap(dir.path_join("clip"), "f_%03d.png" % (i / 2))
+	HordeLook.sharp = true
+	get_tree().quit()
 
 ## --v1027shots=<dir>: v10.27 varied horde review — 8-archetype lineup, before/after mixed crowd
 ## (high and low presets), and a short live horde clip in the Victory Diner.

@@ -7,12 +7,19 @@ class_name HordeLook
 ## Visual-only toggle: HordeLook.enabled = false restores the v10.26 look for before/after captures.
 
 static var enabled := true
+## v10.28 capture toggle: false restores the v10.27 horde (smaller heads, no face parts, stronger magenta glow).
+static var sharp := true
 
 const BASE_NAVY := Color(0.043, 0.059, 0.102)      ## #0B0F1A
 const EYE_CYAN := Color(0.0, 0.898, 1.0)           ## #00E5FF
 const RIM_MAGENTA := Color(1.0, 0.169, 0.839)      ## #FF2BD6
 const RIM_STRENGTH := 0.34
 const SPECIAL_RIM_STRENGTH := 0.72
+## v10.28 softer magenta rim so the body and outfit read through the edge light.
+const RIM_STRENGTH_SHARP := 0.18
+const SPECIAL_RIM_STRENGTH_SHARP := 0.28
+## Head bone scale when sharp: larger than the v10.21 0.76 chibi reduction, still under the raw cartoon head.
+const HEAD_SCALE_SHARP := 0.94
 
 ## 8 distinct walker archetypes matching the approved v10.27 horde art direction.
 const ARCHETYPES: Array[String] = [
@@ -93,7 +100,28 @@ static func rim_color(_ztype := "walker") -> Color:
 	return RIM_MAGENTA
 
 static func rim_strength(ztype := "walker") -> float:
+	if sharp:
+		return SPECIAL_RIM_STRENGTH_SHARP if ztype == "special" else RIM_STRENGTH_SHARP
 	return SPECIAL_RIM_STRENGTH if ztype == "special" else RIM_STRENGTH
+
+static func head_scale_for(ztype: String, base: float) -> float:
+	if not enabled or not sharp: return base
+	if base >= 0.999: return base
+	return HEAD_SCALE_SHARP
+
+
+static var _skin_normal: Texture2D
+## Subtle shared skin normal (one 32px noise map) so faces and cloth catch a little shading without extra lights.
+static func skin_normal() -> Texture2D:
+	if _skin_normal == null:
+		var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
+		for y in 32:
+			for x in 32:
+				var n := sin(float(x) * 0.7) * cos(float(y) * 0.55) * 0.5 + 0.5
+				img.set_pixel(x, y, Color(0.5 + (n - 0.5) * 0.35, 0.5 + (n - 0.5) * 0.25, 1.0))
+		img.generate_mipmaps()
+		_skin_normal = ImageTexture.create_from_image(img)
+	return _skin_normal
 
 static var _eye_mats := {}
 static func eye_mat(ztype := "walker") -> StandardMaterial3D:
@@ -207,5 +235,97 @@ static func archetype_parts(arch: String, v := "zombie_a") -> Array:
 				[hp[0], "shell", hs_hp * Vector3(1.14, 1.95, 1.14), hc - Vector3(0, hs_hp.y * 0.48, 0), Color(0.16, 0.15, 0.19), false],
 				[hd[0], "dome", hs * Vector3(1.04, 0.84, 1.04), h + Vector3(0, hs.y * 0.08, -hs.z * 0.08), Color(0.62, 0.63, 0.65), false],
 				[hd[0], "bun", Vector3(hs.x * 0.48, hs.y * 0.68, hs.z * 0.48), h + Vector3(0, hs.y * 0.06, -hs.z * 0.52), Color(0.66, 0.67, 0.70), false],
+			]
+	return []
+
+## v10.28 readable face, in Head-bone local space (same frame as the eye spheres: +Z is the face).
+## [shape, size, center, color]. Shared meshes and materials; skipped when sharp is off.
+static func face_parts() -> Array:
+	var socket := Color(0.07, 0.08, 0.08)
+	var brow := Color(0.16, 0.18, 0.15)
+	var nose := Color(0.34, 0.38, 0.32)
+	var ear := Color(0.36, 0.40, 0.34)
+	var jaw := Color(0.22, 0.24, 0.20)
+	var tooth := Color(0.78, 0.76, 0.66)
+	return [
+		["patch", Vector3(0.15, 0.028, 0.035), Vector3(0.0, 0.178, 0.155), brow],
+		# sockets sit behind the eye spheres (eyes at z 0.128, radius 0.021) so the cyan glow stays visible
+		["patch", Vector3(0.058, 0.052, 0.012), Vector3(-0.046, 0.136, 0.112), socket],
+		["patch", Vector3(0.058, 0.052, 0.012), Vector3(0.046, 0.136, 0.112), socket],
+		["spike", Vector3(0.028, 0.046, 0.034), Vector3(0.0, 0.105, 0.168), nose],
+		["dome", Vector3(0.034, 0.055, 0.028), Vector3(-0.118, 0.125, 0.02), ear],
+		["dome", Vector3(0.034, 0.055, 0.028), Vector3(0.118, 0.125, 0.02), ear],
+		["patch", Vector3(0.11, 0.036, 0.04), Vector3(0.0, 0.048, 0.150), jaw],
+		["patch", Vector3(0.072, 0.016, 0.018), Vector3(0.0, 0.068, 0.166), tooth],
+	]
+
+## Extra outfit marks added only while sharp, so the v10.27 capture stays the old silhouette.
+static func sharp_details(arch: String, v := "zombie_a") -> Array:
+	if not Zombie.FIT.has(v): return []
+	var f: Dictionary = Zombie.FIT[v]
+	var ch: Array = f.chest
+	var hp: Array = f.hips
+	var hd: Array = f.head
+	var c: Vector3 = ch[1]; var cs: Vector3 = ch[2]
+	var hc: Vector3 = hp[1]; var hs_hp: Vector3 = hp[2]
+	var h: Vector3 = hd[1]; var hs: Vector3 = hd[2]
+	var bz: float = f.badge_z
+	var top := c.y + cs.y * 0.28
+	var btn := Color(0.55, 0.52, 0.42)
+	match arch:
+		"laborer":
+			return [
+				[ch[0], "patch", Vector3(cs.x * 0.55, 0.045, 0.04), Vector3(0.0, top + 0.02, bz), Color(0.28, 0.30, 0.26), false],
+				[ch[0], "patch", Vector3(0.028, 0.028, 0.02), Vector3(0.0, c.y + 0.06, bz + 0.012), btn, false],
+				[ch[0], "patch", Vector3(0.028, 0.028, 0.02), Vector3(0.0, c.y - 0.04, bz + 0.012), btn, false],
+				[hp[0], "shell", Vector3(hs_hp.x * 1.12, 0.045, hs_hp.z * 1.12), hc + Vector3(0, hs_hp.y * 0.38, 0), Color(0.12, 0.09, 0.07), false],
+			]
+		"nurse":
+			return [
+				[ch[0], "patch", Vector3(cs.x * 0.42, 0.04, 0.035), Vector3(0.0, top, bz), Color(0.82, 0.84, 0.82), false],
+				[ch[0], "patch", Vector3(0.026, 0.026, 0.02), Vector3(0.0, c.y + 0.04, bz + 0.01), Color(0.55, 0.62, 0.62), false],
+				[ch[0], "patch", Vector3(0.026, 0.026, 0.02), Vector3(0.0, c.y - 0.06, bz + 0.01), Color(0.55, 0.62, 0.62), false],
+			]
+		"business":
+			return [
+				[ch[0], "patch", Vector3(0.07, 0.09, 0.03), Vector3(-0.045, top + 0.01, bz + 0.006), Color(0.78, 0.78, 0.74), false],
+				[ch[0], "patch", Vector3(0.07, 0.09, 0.03), Vector3(0.055, top + 0.01, bz + 0.006), Color(0.78, 0.78, 0.74), false],
+				[ch[0], "patch", Vector3(0.05, 0.04, 0.03), Vector3(0.01, top - 0.02, bz + 0.016), Color(0.55, 0.08, 0.10), false],
+				[ch[0], "patch", Vector3(0.03, 0.03, 0.02), Vector3(-cs.x * 0.22, c.y - 0.02, bz + 0.01), btn, false],
+			]
+		"farmer":
+			return [
+				[ch[0], "patch", Vector3(0.04, 0.04, 0.025), Vector3(-cs.x * 0.16, c.y + cs.y * 0.08, bz + 0.02), Color(0.62, 0.55, 0.28), false],
+				[ch[0], "patch", Vector3(0.04, 0.04, 0.025), Vector3(cs.x * 0.16, c.y + cs.y * 0.08, bz + 0.02), Color(0.62, 0.55, 0.28), false],
+				[hp[0], "shell", Vector3(hs_hp.x * 1.12, 0.04, hs_hp.z * 1.12), hc + Vector3(0, hs_hp.y * 0.36, 0), Color(0.18, 0.12, 0.08), false],
+			]
+		"punk":
+			return [
+				[hd[0], "spike", Vector3(0.045, 0.11, 0.045), h + Vector3(0, hs.y * 0.62, hs.z * 0.18), RIM_MAGENTA, true],
+				[hd[0], "spike", Vector3(0.045, 0.13, 0.045), h + Vector3(0, hs.y * 0.70, 0.0), RIM_MAGENTA, true],
+				[hd[0], "spike", Vector3(0.045, 0.10, 0.045), h + Vector3(0, hs.y * 0.58, -hs.z * 0.18), RIM_MAGENTA, true],
+				[ch[0], "patch", Vector3(cs.x * 0.5, 0.035, 0.03), Vector3(0.0, top, bz), Color(0.18, 0.16, 0.18), false],
+				[hp[0], "patch", Vector3(0.05, 0.035, 0.03), Vector3(0.0, hc.y + hs_hp.y * 0.40, bz), Color(0.7, 0.72, 0.76), false],
+			]
+		"waitress":
+			return [
+				[ch[0], "patch", Vector3(cs.x * 0.36, 0.035, 0.03), Vector3(0.0, top, bz), Color(0.86, 0.84, 0.80), false],
+				[hp[0], "shell", Vector3(hs_hp.x * 1.18, 0.035, hs_hp.z * 1.18), hc + Vector3(0, hs_hp.y * 0.42, 0), Color(0.82, 0.80, 0.76), false],
+				[hp[0], "patch", Vector3(hs_hp.x * 0.7, 0.03, 0.02), Vector3(0.0, hc.y - hs_hp.y * 0.7, bz + 0.03), Color(0.88, 0.86, 0.82), false],
+			]
+		"mechanic":
+			return [
+				[ch[0], "patch", Vector3(cs.x * 0.48, 0.04, 0.035), Vector3(0.0, top, bz), Color(0.10, 0.14, 0.22), false],
+				[ch[0], "patch", Vector3(0.03, cs.y * 0.7, 0.02), Vector3(0.0, c.y, bz + 0.008), Color(0.08, 0.10, 0.16), false],
+				[hp[0], "patch", Vector3(0.07, 0.06, 0.04), Vector3(hs_hp.x * 0.28, hc.y + hs_hp.y * 0.38, bz), Color(0.28, 0.22, 0.12), false],
+				[hp[0], "patch", Vector3(0.06, 0.05, 0.04), Vector3(-hs_hp.x * 0.30, hc.y + hs_hp.y * 0.36, bz), Color(0.22, 0.18, 0.10), false],
+			]
+		"elderly":
+			return [
+				[ch[0], "patch", Vector3(0.05, cs.y * 0.7, 0.025), Vector3(-cs.x * 0.12, c.y, bz + 0.01), Color(0.30, 0.16, 0.36), false],
+				[ch[0], "patch", Vector3(0.05, cs.y * 0.7, 0.025), Vector3(cs.x * 0.12, c.y, bz + 0.01), Color(0.30, 0.16, 0.36), false],
+				[ch[0], "patch", Vector3(0.026, 0.026, 0.02), Vector3(0.0, c.y + 0.05, bz + 0.016), Color(0.72, 0.68, 0.55), false],
+				[ch[0], "patch", Vector3(0.026, 0.026, 0.02), Vector3(0.0, c.y - 0.05, bz + 0.016), Color(0.72, 0.68, 0.55), false],
+				[ch[0], "patch", Vector3(cs.x * 0.4, 0.035, 0.03), Vector3(0.0, top, bz), Color(0.72, 0.70, 0.68), false],
 			]
 	return []

@@ -172,12 +172,14 @@ func _ready() -> void:
 	var sks := model.find_children("*", "Skeleton3D", true, false)
 	if not sks.is_empty(): skel = sks[0]
 	if skel:
-		zpose = ZombiePose.new(); zpose.configure(ztype); zpose.head_scale = UndeadLook.head_scale_for(ztype, variant); zpose.arms_baked = human
+		zpose = ZombiePose.new(); zpose.configure(ztype); zpose.head_scale = HordeLook.head_scale_for(ztype, UndeadLook.head_scale_for(ztype, variant)); zpose.arms_baked = human
+		zpose.head_lift = not human   # v10.29: the human clips already hold the head up
 		if HordeLook.enabled and HordeLook.uses_archetype(ztype) and archetype != "":
 			zpose.hunch = HordeLook.archetype_hunch(archetype)
 		if human: zpose.hunch *= HUMAN_HUNCH
 		skel.add_child(zpose)
 		_eyes()
+		_face_detail()
 	_dress()
 	_outfit()
 	_apply_rim()
@@ -271,7 +273,7 @@ static func _human_mat(src: StandardMaterial3D, type: String, idx: int) -> Stand
 	return _human_cache[key]
 
 static func _skin_mat(src: StandardMaterial3D, type: String, idx: int) -> StandardMaterial3D:
-	var key := "%d|%s|%d|%s|%s" % [src.get_instance_id(), type, idx, UndeadLook.grim, HordeLook.enabled]
+	var key := "%d|%s|%d|%s|%s|%s" % [src.get_instance_id(), type, idx, UndeadLook.grim, HordeLook.enabled, HordeLook.sharp]
 	if not _skin_cache.has(key):
 		var m := src.duplicate() as StandardMaterial3D
 		var base_skin: Color = HordeLook.skin_tint(idx) if (HordeLook.enabled and UndeadLook.grim and not (type in ["brute", "warden", "bloater"])) else UndeadLook.skin_tint(idx, SKINS, type)
@@ -285,6 +287,10 @@ static func _skin_mat(src: StandardMaterial3D, type: String, idx: int) -> Standa
 		# v7.14: uv1_scale stays 1 — scaling UV1 also shifted the albedo atlas lookups onto brown/orange
 		# cells (the real cause of "orange zombies"). Light-dependent rim off; zombie_rim overlay instead.
 		m.rim_enabled = false
+		if HordeLook.enabled and HordeLook.sharp:
+			m.normal_enabled = true
+			m.normal_texture = HordeLook.skin_normal()
+			m.normal_scale = 0.35
 		# faint self-fill (no per-zombie light): bodies keep a readable silhouette even outside lamp pools
 		m.emission_enabled = true; m.emission = Color(tint.r, tint.g, tint.b) * 0.5; m.emission_energy_multiplier = UndeadLook.fill()
 		if type == "bloater":
@@ -314,11 +320,16 @@ func _eyes() -> void:
 	var head_h := HEIGHT * 0.075   # eye height above the head joint
 	var er := 0.021 if HordeLook.enabled else 0.016
 	var ez := 0.128 if HordeLook.enabled else 0.11
+	# v10.28: the sharp face's eye sockets sit wider and further forward on the big cartoon skull,
+	# so the cyan spheres move out into them (and just past the skin) instead of hiding by the nose.
+	var ex := 0.046
+	if HordeLook.enabled and HordeLook.sharp:
+		ex = 0.150; ez = 0.255; head_h = 0.160
 	for sx in [-1.0, 1.0]:
 		var mi := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = er; sm.height = er * 2.0
 		sm.radial_segments = 6; sm.rings = 3; mi.mesh = sm; mi.material_override = eye_mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.scale = inv; mi.position = Vector3(sx * 0.046, head_h, ez) * inv
+		mi.scale = inv; mi.position = Vector3(sx * ex, head_h, ez) * inv
 		ba.add_child(mi); eyes.append(mi)
 
 static var _dress_mats := {}
@@ -336,6 +347,10 @@ static func _dress_mat(key: String) -> StandardMaterial3D:
 				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 				m.albedo_color = Color(1.0, 0.17, 0.84, 0.28)
+			"ember_horde_sharp":
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.albedo_color = Color(1.0, 0.17, 0.84, 0.06)
 			"ember_legacy":
 				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -365,8 +380,9 @@ func _dress() -> void:
 	var parts: Array = []
 	if ZombieTypes.is_heavy(ztype):
 		# v10: no helmet. The bare glowing skull is the weak point; everything else is plated.
-		var ember := _dress_mat("ember_horde" if HordeLook.enabled else "ember_legacy")
-		parts = [["Head", Vector3(1.0, 1.0, 1.0), Vector3(0, 0.3, 0.02), ember], ["Torso", Vector3(0.62, 0.36, 0.12), Vector3(0, 0.12, -0.26), plate], ["Shoulder.L", Vector3(0.3, 0.12, 0.34), Vector3(0, 0.08, 0), plate],
+		var ember := _dress_mat(("ember_horde_sharp" if HordeLook.sharp else "ember_horde") if HordeLook.enabled else "ember_legacy")
+		var halo_sz := Vector3(0.46, 0.46, 0.46) if (HordeLook.enabled and HordeLook.sharp) else Vector3(1.0, 1.0, 1.0)
+		parts = [["Head", halo_sz, Vector3(0, 0.3, 0.02), ember], ["Torso", Vector3(0.62, 0.36, 0.12), Vector3(0, 0.12, -0.26), plate], ["Shoulder.L", Vector3(0.3, 0.12, 0.34), Vector3(0, 0.08, 0), plate],
 			["Shoulder.R", Vector3(0.3, 0.12, 0.34), Vector3(0, 0.08, 0), plate], ["Torso", Vector3(0.62, 0.4, 0.14), Vector3(0, 0.12, 0.3), plate]]
 	elif ztype == "special":
 		var cy := _dress_mat("special_cyan")
@@ -404,6 +420,28 @@ func _dress() -> void:
 	if ZombieTypes.is_heavy(ztype):
 		weak_light = OmniLight3D.new(); weak_light.light_color = HordeLook.RIM_MAGENTA if HordeLook.enabled else Color(1.0, 0.45, 0.1); weak_light.light_energy = 1.1; weak_light.omni_range = 2.6
 		weak_light.position = Vector3(0, head_y() + 0.25, 0); add_child(weak_light)
+
+
+## v10.28: brow, sockets, nose, ears, jaw and teeth on the head bone. Shared meshes/materials.
+var face_nodes: Array = []
+func _face_detail() -> void:
+	for n in face_nodes:
+		if is_instance_valid(n): n.queue_free()
+	face_nodes.clear()
+	if skel == null or not HordeLook.enabled or not HordeLook.sharp: return
+	if HumanModel.is_human(variant): return   # v10.29: real faces (brows, eyes, nose, ears) are in the mesh
+	if skel.find_bone("Head") < 0: return
+	var ba := BoneAttachment3D.new(); ba.bone_name = "Head"; skel.add_child(ba); face_nodes.append(ba)
+	var gs := skel.global_transform.basis.get_scale() if skel.is_inside_tree() else skel.basis.get_scale() * model.scale
+	var inv := Vector3(1.0 / maxf(gs.x, 0.001), 1.0 / maxf(gs.y, 0.001), 1.0 / maxf(gs.z, 0.001))
+	for pt in HordeLook.face_parts():
+		var mi := MeshInstance3D.new(); mi.mesh = part_mesh(pt[0])
+		mi.material_override = cloth_mat(pt[3], false)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var sz: Vector3 = pt[1]
+		mi.scale = inv * sz
+		mi.position = (pt[2] as Vector3) * inv
+		ba.add_child(mi)
 
 ## v7.4 variety: procedural (original) clothing on light zombies — worker hi-vis + hard hat, lab coat, guard uniform + cap, or bare rags.
 const OUTFITS := UndeadLook.OUTFITS
@@ -511,6 +549,9 @@ func _outfit() -> void:
 		if HumanModel.is_human(variant): _human_dye([])   # back to the plain clothes
 		return
 	var parts: Array = HordeLook.archetype_parts(archetype, variant) if use_horde else outfit_parts(outfit, variant)
+	if use_horde and HordeLook.sharp:
+		parts = parts.duplicate()
+		parts.append_array(HordeLook.sharp_details(archetype, variant))
 	var human := HumanModel.is_human(variant)
 	if human: parts = _human_dye(parts)
 	var model_from_skel := model.global_transform.affine_inverse() * skel.global_transform
@@ -592,7 +633,10 @@ func _missing_jaw() -> void:
 	var mi := MeshInstance3D.new()
 	var sm := SphereMesh.new(); sm.radius = 0.05; sm.height = 0.07; sm.radial_segments = 8; sm.rings = 4
 	mi.mesh = sm; mi.material_override = _gore_mat()
-	mi.position = Vector3(0, -0.07, 0.08); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var gs := skel.global_transform.basis.get_scale() if skel.is_inside_tree() else Vector3.ONE
+	var inv := Vector3(1.0 / maxf(gs.x, 0.001), 1.0 / maxf(gs.y, 0.001), 1.0 / maxf(gs.z, 0.001))
+	mi.scale = inv
+	mi.position = Vector3(0, -0.07, 0.08) * inv; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ba.add_child(mi)
 
 var gore_nodes: Array = []
@@ -771,6 +815,7 @@ static func wound_level(hp_frac: float) -> int:
 static func rim_material(level: int, type := "walker") -> ShaderMaterial:
 	var lv := clampi(level, 0, WOUND_LEVELS - 1)
 	var bucket := ("horde_special" if type == "special" else "horde") if HordeLook.enabled else "legacy"
+	if HordeLook.enabled and HordeLook.sharp: bucket += "_sharp"
 	var key := "%s|%d" % [bucket, lv]
 	if not _rim_mats.has(key):
 		var sh: Shader = load("res://shaders/zombie_rim.gdshader")

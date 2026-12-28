@@ -43,6 +43,10 @@ compatibility build. Its ideas are ported here as original content.
 - [`AGENTS.md`](AGENTS.md) — Repo rules, Android spec, build/test commands, and report-back format for all agents (Claude, ChatGPT, Grok Bot).
 - [`TASKS.md`](TASKS.md) — Open backlog with acceptance criteria.
 
+## v10.29 notes
+
+Sharper zombies, softer glow (10.29.0 / code 39). `HordeLook.sharp` (default on) adds procedural face parts (brow, sockets, nose, ears, jaw, teeth), extra outfit marks per archetype, a larger head bone scale (0.94 vs 0.76), and one shared subtle skin normal. The Brute magenta head halo is smaller and lower alpha, and rim strength drops for everyone including the special. Cyan eyes stay bright. `HordeLook.sharp = false` restores the v10.27 look for captures. No balance, hitbox, speed, window-climb or entry-gate changes. No zombie guide file. Human bodies (v10.28) skip `_face_detail` (their faces are in the mesh) and the head lift (`ZombiePose.head_lift` false: their clips already hold the head up); they do get the `sharp_details` outfit marks, which pass through `_human_dye`, and the softer rim. The capture is `--v1029shots=<dir>` (cartoon bodies only, `variant = "zombie_a"`).
+
 ## v10.28 notes
 
 - Walkers and sprinters use `HumanModel` (crawlers and specials stay on zombie_a: the Crawl clip and the special accents are fitted to it) (variants `human_m`, `human_f`; `UndeadLook.pick_variant`, `WOMEN_SHARE` 0.45, toggle `UndeadLook.humans`). `ModelLib.character` hands human variants to `HumanModel.build`, which instances `assets/models/humans/human_{m,f}.scn`, keeps one hairstyle (`HAIR`, men can be bald) and adds an AnimationPlayer with `human_anims.res`.
