@@ -1250,7 +1250,8 @@ func _physics_process(dt: float) -> void:
 	groan_cd -= dt
 	if groan_cd <= 0.0:
 		groan_cd = randf_range(3.5, 9) if not runner else randf_range(2.5, 6)
-		game.sfx.play_at(UndeadEntry.groan_sound(voice), global_position + Vector3.UP * 1.5, -4, voice_pitch * randf_range(0.96, 1.04))
+		var low := crawler   # v10.32: crawlers rasp from the floor, not from head height
+		game.sfx.play_at(UndeadEntry.idle_sound(ztype, crawler, voice, randi()), global_position + Vector3.UP * (0.4 if low else 1.5), -4, voice_pitch * randf_range(0.96, 1.04))
 
 ## Each special has an audible + visible tell so players can read it before it is on top of them.
 func _tells(dt: float) -> void:

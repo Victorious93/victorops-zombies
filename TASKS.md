@@ -12,7 +12,7 @@ Concrete, self-contained tasks to pick up next. Follow `AGENTS.md` on every PR.
   - **Acceptance criteria:** Touch screenshot verified on High and Low presets; layout tweak + GUT test if any overlap is found.
 
 ## Audio
-- [ ] **Audio variants for crawler and special roster types**
+- [x] **Audio variants for crawler and special roster types** (v10.32: `crawl_v1032_*`, `special_v1032_*`; not yet heard on a phone)
   - Synthesize original procedural vocal tells for `crawler` (low raspy drag/hiss) and `special` (subtle resonant neon hum/shriek) in `scripts/game/sfx.gd` / `UndeadEntry`.
   - **Acceptance criteria:** 100% original synthesized audio (no external copyrighted samples), distinct tells audible in gameplay, GUT audio tests pass.
 

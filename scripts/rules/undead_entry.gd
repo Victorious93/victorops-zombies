@@ -5,6 +5,7 @@ class_name UndeadEntry
 
 const VOICES := 6               ## groan_v106_1..6 (tools/gen_audio_v106.py; smoother rebuild of the v10.5 throats)
 const ATTACKS := 3              ## attack_v106_1..3
+const TELLS := 3                ## v10.32 crawl_v1032_1..3 and special_v1032_1..3 (tools/gen_audio_v1032.py)
 const SCAR_LIFE := 9.0          ## seconds the churned-dirt grave scar stays after a rise
 const STUB_LEN := 0.42          ## splintered plank stub length left on each side (about 0.25 m shows inside the opening)
 
@@ -35,6 +36,13 @@ static func voice_for(type: String, roll: int) -> int:
 
 static func groan_sound(voice: int) -> String:
 	return "groan_v106_%d" % clampi(voice, 1, VOICES)
+
+## v10.32: the idle voice a zombie uses. Anything crawling (the Crawler type, or a walker after a leg shot)
+## rasps and drags across the floor; a Special hums and shrieks; everyone else groans in their own voice.
+static func idle_sound(type: String, crawling: bool, voice: int, roll: int) -> String:
+	if type == "special": return "special_v1032_%d" % (posmod(roll, TELLS) + 1)
+	if crawling: return "crawl_v1032_%d" % (posmod(roll, TELLS) + 1)
+	return groan_sound(voice)
 
 static func attack_sound(roll: int) -> String:
 	return "attack_v106_%d" % (posmod(roll, ATTACKS) + 1)
