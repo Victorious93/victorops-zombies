@@ -42,6 +42,7 @@ compatibility build. Its ideas are ported here as original content.
 
 - [`AGENTS.md`](AGENTS.md) — Repo rules, Android spec, build/test commands, and report-back format for all agents (Claude, ChatGPT, Grok Bot).
 - [`TASKS.md`](TASKS.md) — Open backlog with acceptance criteria.
+- [`docs/coop_scope.md`](docs/coop_scope.md) — Co-op (v11+) plan draft: LAN listen server over ENet, authority split, message budget, revive/spectate loop, milestones M0-M5. No co-op code until the owner approves it.
 
 ## v10.32 notes
 
