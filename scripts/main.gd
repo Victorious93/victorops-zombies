@@ -47,6 +47,7 @@ func _ready() -> void:
 	elif args.has("v1027shots"): _v1027shots(args["v1027shots"])
 	elif args.has("v1028shots"): human_shots = true; _v1027shots(args["v1028shots"])
 	elif args.has("v1029shots"): _v1029shots(args["v1029shots"])
+	elif args.has("v1030shots"): _v1030shots(args["v1030shots"])
 
 var diorama: Node3D
 var settings := GameSettings.new()
@@ -201,7 +202,7 @@ func start_game() -> void:
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
-	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots", "v1017shots", "v1018shots", "v1024shots", "v1025shots", "v1027shots", "v1028shots", "v1029shots"]:
+	for k in ["shots", "sim", "probe", "clip", "views", "hud", "check", "v8shots", "town", "v10shots", "v103shots", "v104shots", "v105shots", "v106shots", "v109shots", "v1010shots", "v1011shots", "v1012shots", "v1013shots", "v1014shots", "v1015shots", "v1016shots", "v1017shots", "v1018shots", "v1024shots", "v1025shots", "v1027shots", "v1028shots", "v1029shots", "v1030shots"]:
 		if args.has(k): return true
 	return false
 
@@ -2235,4 +2236,52 @@ func _v1027shots(dir: String) -> void:
 			game.hud.banner("", 0.0)
 			await _wait(1)
 			if i % 2 == 0: await _snap(dir.path_join("clip"), "f_%03d.png" % (i / 2))
+	get_tree().quit()
+
+
+## --v1030shots=<dir>: v10.30 crawl review. Human men and women drop to the procedural crawl beside a
+## cartoon crawler, seen from the front and the side, plus a short live clip of them hauling forward.
+func _v1030shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir.path_join("clip"))
+	start_game()
+	game.allow_tutorial = false; game.god_mode = true; game.auto_rounds = false
+	var pl := game.player
+	pl.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	await _wait(24)
+	if game.map and game.map.has_method("set_power"): game.map.set_power(true)
+	game.round = 6; game.to_spawn = 0
+	var fill := OmniLight3D.new(); fill.light_color = Color(0.76, 0.84, 0.96); fill.light_energy = 1.6; fill.omni_range = 16.0
+	fill.position = Vector3(0.0, 2.4, 7.2); game.add_child(fill)
+	var win0: WindowBarricade = game.map.windows.values()[0]
+	var spec := [["human_m", -1.8], ["human_f", -0.6], ["human_m", 0.6], ["zombie_a", 1.8]]
+	var zs := []
+	for i in spec.size():
+		var z := Zombie.new()
+		z.archetype = HordeLook.ARCHETYPES[i * 2]
+		z.skin = i
+		z.setup(game, win0, 6, "walker")
+		z.variant = spec[i][0]
+		z.drop_in = true
+		z.position = Vector3(spec[i][1], 0.0, 3.6)
+		game.add_child(z); game.zombies.append(z)
+		z.state = Zombie.State.CHASE
+		z.model.position.y = 0.0; z.rotation.y = PI
+		z._become_crawler(true)
+		z.set_physics_process(false)
+		zs.append(z)
+	if pl.vm: pl.vm.visible = false
+	pl.global_position = Vector3(0.0, 0.1, 5.6); pl.yaw = 0.0; pl.pitch = -0.42; pl.velocity = Vector3.ZERO
+	for i in 20:
+		for z in zs: z._crawl_pose(0.4)
+		await _wait(1)
+	game.hud.banner("", 0.0)
+	await _snap(dir, "v1030_crawl_front.png")
+	pl.global_position = Vector3(3.0, 0.1, 1.4); pl.yaw = atan2(0.8, -0.6); pl.pitch = -0.38
+	await _wait(4); await _snap(dir, "v1030_crawl_side.png")
+	for z in zs: z.set_physics_process(true)
+	pl.global_position = Vector3(0.0, 0.1, 8.5); pl.yaw = 0.0; pl.pitch = -0.15
+	for i in 60:
+		game.hud.banner("", 0.0)
+		await _wait(1)
+		if i % 3 == 0: await _snap(dir.path_join("clip"), "f_%03d.png" % (i / 3))
 	get_tree().quit()
