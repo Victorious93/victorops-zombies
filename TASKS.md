@@ -17,7 +17,7 @@ Concrete, self-contained tasks to pick up next. Follow `AGENTS.md` on every PR.
   - **Acceptance criteria:** 100% original synthesized audio (no external copyrighted samples), distinct tells audible in gameplay, GUT audio tests pass.
 
 ## Docs & Cleanup
-- [ ] **README release-history paragraph cleanup**
+- [x] **README release-history paragraph cleanup** (v10.32: one line per tagged v10 pre-release, every tag checked against the Releases list)
   - Clean up the long legacy inline paragraph in `README.md` (including the stale `This source is 10.23.0` sentence and duplicated `v10.14-polish-test` link) into a concise versioned list.
   - **Acceptance criteria:** Accurate version references, valid GitHub release links, no broken tests.
 
