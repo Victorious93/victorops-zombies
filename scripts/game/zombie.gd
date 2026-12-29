@@ -689,10 +689,26 @@ func _climb_cue(ph: String) -> void:
 			game.sfx.play_at("land_thud", global_position, -5, randf_range(0.8, 1.0))
 			game.fx.dirt_burst(global_position)
 
+## v11.0 co-op: whom to chase. Solo: always the local player. Co-op: the nearest standing player
+## (Coop.pick_target), re-picked every Coop.RETARGET seconds so it doesn't flip between two.
+var _chase_tgt = null
+var _chase_t := 0.0
+func _chase_target(dt: float):
+	if game == null: return null
+	if not game.has_method("target_player") or game.players.size() <= 1: return game.player
+	_chase_t -= dt
+	if _chase_t <= 0.0 or not is_instance_valid(_chase_tgt) or _chase_tgt.spectating:
+		_chase_tgt = game.target_player(global_position); _chase_t = Coop.RETARGET
+	return _chase_tgt
+func _nearest_player(at: Vector3):
+	if game == null: return null
+	if not game.has_method("target_player") or game.players.size() <= 1: return game.player
+	return game.target_player(at)
+
 ## v10.6.1: an undead waiting its turn at an open window still claws at anyone standing in reach of it.
 func _window_swipe(dt: float) -> void:
 	swipe_cd -= dt
-	var pl = game.player
+	var pl = _nearest_player(window.inside_point)
 	if pl and swipe_cd <= 0.0 and not pl.is_downed and _flat_dist(pl.global_position) < SWIPE_REACH + 0.6 \
 			and pl.global_position.distance_to(window.inside_point) < SWIPE_REACH:
 		swipe_cd = 1.3
@@ -988,9 +1004,10 @@ func _burst() -> void:
 	game.sfx.play_at("bloater_pop", at, 3)
 	game.sfx.play_at("gas_hiss", at, -2)
 	if game.has_method("gas_cloud"): game.gas_cloud(at)
-	if game.player:
-		var dmg := ZombieTypes.burst_damage(game.player.global_position.distance_to(at))
-		if dmg > 0: game.player.take_damage(dmg, at); game.player.add_trauma(0.5)
+	for q in (game.players if "players" in game and not game.players.is_empty() else [game.player]):
+		if q == null or not is_instance_valid(q) or q.spectating: continue
+		var dmg := ZombieTypes.burst_damage(q.global_position.distance_to(at))
+		if dmg > 0: q.take_damage(dmg, at); q.add_trauma(0.5)
 	for z in game.zombies:
 		if z != self and is_instance_valid(z) and z.state != State.DEAD and z.global_position.distance_to(at) < ZombieTypes.BLOATER_RADIUS:
 			z.take_damage(60, false, null, "body", (z.global_position - at).normalized() * 5)
@@ -1144,7 +1161,7 @@ func _physics_process(dt: float) -> void:
 				if zpose: zpose.reach_target = UndeadEntry.tear_reach(window.bar.planks(), window.bar.max_planks)   # v10.5 arms through the gap
 				# reach through the gap and swipe anyone standing at the window
 				swipe_cd -= dt
-				var pl = game.player
+				var pl = _nearest_player(window.inside_point)
 				if pl and swipe_cd <= 0.0 and window.bar.planks() < window.bar.max_planks and not pl.is_downed \
 						and _flat_dist(pl.global_position) < SWIPE_REACH + 0.6 and pl.global_position.distance_to(window.inside_point) < SWIPE_REACH:
 					swipe_cd = 1.3
@@ -1183,7 +1200,7 @@ func _physics_process(dt: float) -> void:
 				_climb_cue("land")
 				state = State.CHASE; repath = 0.0; watch.reset()
 		State.CHASE:
-			var pl = game.player
+			var pl = _chase_target(dt)
 			if pl == null: return
 			_ramp(dt)
 			var d := _flat_dist(pl.global_position)

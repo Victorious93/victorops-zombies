@@ -22,6 +22,10 @@ Concrete, self-contained tasks to pick up next. Follow `AGENTS.md` on every PR.
   - **Acceptance criteria:** Accurate version references, valid GitHub release links, no broken tests.
 
 ## Roadmap (Larger Milestones)
-- [ ] **Multiplayer co-op scoping (v11+)** (draft: [`docs/coop_scope.md`](docs/coop_scope.md); waiting on the owner's approval and the six choices in its section 9)
+- [x] **Multiplayer co-op scoping (v11+)** ([`docs/coop_scope.md`](docs/coop_scope.md), approved 2026-12-29 with the six recommended choices)
+- [x] **Co-op M1: player list, teammate revive and spectate, 2-bot sim** (v10.33)
+- [ ] **Co-op M2: LAN transport (ENet listen server, lobby, join by IP or QR)**
+  - Needs the owner's yes to turn on the Android INTERNET permission first.
+  - **Acceptance criteria:** two headless instances play 10 bot rounds over localhost in CI; measured bandwidth against `docs/coop_scope.md` section 4.
   - Draft an architecture design doc (`docs/coop_scope.md`) for local LAN / online co-op (lobby, authoritative host vs client sync for wave state, doors, revives, and horde archetype seeds) without blocking single-player polish.
   - **Acceptance criteria:** Written scope doc with network message budget, revive/spectate loop, and milestone breakdown approved by the owner before implementation.
