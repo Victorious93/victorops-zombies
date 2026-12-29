@@ -43,6 +43,12 @@ compatibility build. Its ideas are ported here as original content.
 - [`AGENTS.md`](AGENTS.md) — Repo rules, Android spec, build/test commands, and report-back format for all agents (Claude, ChatGPT, Grok Bot).
 - [`TASKS.md`](TASKS.md) — Open backlog with acceptance criteria.
 
+## v10.31 notes
+
+- Touch pause button: `TouchLayout.PAUSE_AT` (470, 157 in 720p HUD units) puts it just right of the touch health plate, clamped into the safe area. It used to sit in the top-left corner on top of the painted round tally (`hud._draw_deco`, x 24-250, y 14-100). A position the player dragged in Settings > Controls still wins.
+- Touch ability line reads "READY" (no "[Q]" key hint) when `hud.touch_layout` is on.
+- TASKS.md checks done: the far-side UPSTAIRS signs read clearly from the south wall of the diner on Low and High (temporary capture from x -3.5, z 9.4; seen from the east side the Pact Stone and the stair rails hide them, which is geometry, not the sign). The touch HP plate (16:9 High and 20:9 Low, `VOZ_TOUCH=1 --v1025shots`) overlaps no button; perk chips start at y 196, below the armour bar.
+
 ## v10.30 notes
 
 - Human walkers and sprinters now crawl after a leg shot. `Zombie.can_crawl()` is true for `human_m`/`human_f`; `_become_crawler` uses the procedural crawl (no Crawl clip on the human rig): both `UpperLeg` bones are popped (torn off at the hip, as `Leg.L/R` on zombie_b), `proc_crawl` lays the model prone with `_crawl_pose`, and `ZombiePose.crawl` lifts the head. Because the human Walk clip already holds the arms forward (`arms_baked`), the pose only adds an alternating claw on `UpperArm.L/R` (`CRAWL_ARM_AXIS` / `CRAWL_ARM_BASE` / `CRAWL_ARM_SWING`, 0.45 rad) and a small `Torso` roll.

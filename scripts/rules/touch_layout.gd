@@ -1,13 +1,16 @@
 class_name TouchLayout
 ## v7 touch HUD layout. A big FIRE button bottom-right with ADS / reload / jump / crouch / grenade /
 ## swap / knife / skill on a thumb-reachable arc around it, the contextual USE (buy/interact) above
-## the arc, optional left-side FIRE, sprint above the move zone, pause top-centre. Everything is laid
+## the arc, optional left-side FIRE, sprint above the move zone, pause beside the health plate. Everything is laid
 ## out inside the device safe area (notches, rounded corners, gesture bar) and scales with
 ## [code]scale[/code]. Players can drag any button in Settings > Controls; those positions are stored
 ## as fractions of the safe area and re-clamped/de-overlapped on every layout.
 
 const HIT_PAD := 1.15  ## touch hit area is a bit bigger than the drawn circle
 const MARGIN := 10.0   ## px (at 720p) kept clear of the safe-area edge
+## v10.31 pause centre (720p HUD units): right of the touch health plate (ends x 418, y 144-170)
+## and below the objective plate, so it no longer covers the round tally (x 24-250, y 14-100).
+const PAUSE_AT := Vector2(470.0, 157.0)
 ## name: [ring, angle in degrees (0 = right, 90 = up), radius @720p]
 ## v10.22 layout: fewer, bigger buttons on the right thumb. Ring 1 holds the four you press mid-fight, bigger than before;
 ## ring 2 puts USE first (upper-left of the cluster, where the thumb rests, instead of down by the ammo counter), then
@@ -81,7 +84,14 @@ static func _arc(s: Vector2, safe: Rect2, k: float, fire_scale: float, left_fire
 	for n in LEFT:
 		var l: Array = LEFT[n]
 		out[n] = [Vector2(safe.position.x + l[0] * k, safe.end.y - l[1] * k), l[2] * k]
-	out["pause"] = [safe.position + Vector2.ONE * (26.0 * k * HIT_PAD + m + 6.0 * k), 26.0 * k]
+	# v10.31: pause sits just right of the health plate (HUD units), clear of the painted round tally
+	# in the top-left corner, which it used to cover.
+	var u := s.y / 720.0
+	var pr := 26.0 * k
+	var pc := PAUSE_AT * u
+	pc.x = clampf(pc.x, safe.position.x + pr * HIT_PAD + m, safe.end.x - pr * HIT_PAD - m)
+	pc.y = clampf(pc.y, safe.position.y + pr * HIT_PAD + m, safe.end.y - pr * HIT_PAD - m)
+	out["pause"] = [pc, pr]
 	if left_fire:
 		out["fire_l"] = [Vector2(safe.position.x + 52.0 * k * HIT_PAD + m + 40.0 * k, safe.position.y + safe.size.y * 0.4), 52.0 * k]
 	return out

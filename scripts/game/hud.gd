@@ -737,7 +737,8 @@ func _process(dt: float) -> void:
 	health_bar.max_value = p.max_health; health_bar.value = p.health
 	armor_bar.max_value = p.armor.max_value; armor_bar.value = p.armor.value; armor_bar.visible = p.armor.value > 0
 	var cd: float = p.ability_cd
-	ability_lbl.text = "%s %s" % [p.cdef.ability_name, "READY [Q]" if cd <= 0 else "%ds" % ceili(cd)]
+	# v10.31: no keyboard key on a touch screen (the skill button is the lightning bolt)
+	ability_lbl.text = "%s %s" % [p.cdef.ability_name, ("READY" if touch_layout else "READY [Q]") if cd <= 0 else "%ds" % ceili(cd)]
 	var pr: String = game.current_prompt
 	var touch_on: bool = game.touch != null and game.touch.visible
 	prompt_lbl.text = PromptLook.label_text(pr, touch_on)
