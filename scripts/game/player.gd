@@ -95,6 +95,13 @@ var heartbeat_t := 0.0
 var flashlight: SpotLight3D
 ## Bot/sim driver: when set, {mv: Vector2, fire, ads, use, sprint: bool} replaces device input.
 var bot_input = null
+## v11.0 co-op (M1, no network): a teammate is a second Player that is not `local`: it never takes the camera,
+## device input, the HUD or the screen shake, and its sounds play where it stands.
+var local := true
+var spectating := false   ## bled out in co-op: out until the next round starts
+var revive_t := 0.0       ## seconds a teammate has held USE on this downed player
+var use_held := false     ## USE held this frame (a teammate revive reads it)
+var body: MeshInstance3D  ## what the others see of a teammate (a simple original figure for M1)
 
 func _ready() -> void:
 	collision_layer = 4
@@ -110,7 +117,7 @@ func _ready() -> void:
 	cs.shape = cap; cs.position.y = 0.9; add_child(cs)
 	head = Node3D.new(); head.position.y = 1.62; add_child(head)
 	cam = Camera3D.new(); cam.fov = 75; cam.near = 0.03; cam.far = 240; head.add_child(cam)
-	cam.current = true
+	cam.current = local
 	vm = Viewmodel.new(); vm.setup(cdef.get("color", Color(0.4, 0.4, 0.45))); cam.add_child(vm)
 	# gun-mounted flashlight: rides the viewmodel so the beam sways, kicks and dips on reload
 	flashlight = SpotLight3D.new(); flashlight.light_energy = 1.5; flashlight.spot_range = 22; flashlight.spot_angle = 31
@@ -121,7 +128,12 @@ func _ready() -> void:
 	cam.add_child(vm.knife); cam.add_child(vm.grenade_hand); cam.add_child(vm.bottle)
 	fps_arms = FpsArms.new(); cam.add_child(fps_arms); vm.fps_arms = fps_arms
 	vm.set_weapon(weapon())
-	if game and DisplayServer.get_name() != "headless":
+	if not local:
+		vm.visible = false; flashlight.visible = false; fps_arms.visible = false
+		body = MeshInstance3D.new(); var cm := CapsuleMesh.new(); cm.radius = 0.32; cm.height = 1.75; body.mesh = cm
+		var bm := StandardMaterial3D.new(); bm.albedo_color = cdef.get("color", Color(0.4, 0.4, 0.45)); bm.emission_enabled = true
+		bm.emission = HordeLook.EYE_CYAN * 0.25; body.material_override = bm; body.position.y = 0.9; add_child(body)
+	if game and local and DisplayServer.get_name() != "headless":
 		ViewmodelOverlay.to_layer(fps_arms); ViewmodelOverlay.to_layer(vm.knife); ViewmodelOverlay.to_layer(vm.grenade_hand); ViewmodelOverlay.to_layer(vm.bottle)
 		vm_overlay = ViewmodelOverlay.new(); add_child(vm_overlay); vm_overlay.setup(cam, game.env)
 		vm.overlay = true; ViewmodelOverlay.to_layer(vm)
@@ -137,6 +149,7 @@ func _look(d: Vector2, base: float) -> void:
 	vm.add_sway(Vector2(d.x, -dy) * k)
 
 func _unhandled_input(e: InputEvent) -> void:
+	if not local: return
 	if touch and touch.visible: return
 	if game.paused:
 		if e is InputEventKey and e.pressed and e.physical_keycode == KEY_ESCAPE: game.toggle_pause()
@@ -163,7 +176,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func swap() -> void:
 	if loadout.slots.size() < 2 or vm.knife_t > 0.0 or vm.throw_t > 0.0 or vm.drinking(): return
 	loadout.cycle(); fire_cd = SWAP_TIME; reload_beats = {}; spin = 0.0
-	game.sfx.play("bolt", -10)
+	_sfx("bolt", -10)
 
 func reload() -> void:
 	if is_downed and ammo().is_empty(): return
@@ -171,10 +184,10 @@ func reload() -> void:
 
 func _start_reload_sfx() -> void:
 	reload_beats = {out = false, ins = false, bolt = false, shell = ammo().by_shell(), rounds = ammo().rounds}
-	game.sfx.play("mag_release", -8)
-	if weapon().id == Weapons.ALIEN: game.sfx.play("reload_reaper_v12", -3)
-	game.sfx.play("mag_out", -6)
-	game.sfx.play("mag_out_v6", -3, randf_range(0.95, 1.05))
+	_sfx("mag_release", -8)
+	if weapon().id == Weapons.ALIEN: _sfx("reload_reaper_v12", -3)
+	_sfx("mag_out", -6)
+	_sfx("mag_out_v6", -3, randf_range(0.95, 1.05))
 	reload_beats.out = true
 
 func reload01() -> float:
@@ -185,7 +198,13 @@ func reload01() -> float:
 
 func _key(k: Key) -> bool: return Input.is_physical_key_pressed(k)
 
+## v11.0: the local player hears its own sounds in the head; a teammate's come from where it stands.
+func _sfx(sound: String, db := 0.0, pitch := 1.0) -> void:
+	if local: game.sfx.play(sound, db, pitch)
+	else: game.sfx.play_at(sound, global_position + Vector3.UP * 1.2, db, pitch)
+
 func add_trauma(a: float) -> void:
+	if not local: return
 	trauma = clampf(trauma + a, 0.0, 1.0)
 
 ## Gamepad (first connected pad): left stick move, right stick look, RT fire, LT aim, A jump, B crouch,
@@ -224,6 +243,8 @@ func _physics_process(dt: float) -> void:
 	if game.paused and touch and touch.visible and touch.take("pause"): game.toggle_pause()
 	if game.paused or game.over: _read_pad(dt)   # Start still toggles the pause menu
 	if game.over or game.paused: return
+	if spectating:
+		_spectate(dt); return
 	if is_downed: _downed_tick(dt)
 	since_hit += dt
 	var mv := Vector2.ZERO
@@ -244,6 +265,9 @@ func _physics_process(dt: float) -> void:
 		sprint_key = sprint_key or pad.sprint; jump = jump or pad.jump; crouch = crouch or pad.crouch
 	if bot_input != null:
 		mv = bot_input.mv; fire = bot_input.fire; want_ads = bot_input.ads; use = bot_input.use; sprint_key = bot_input.sprint
+	use_held = use
+	if not local:   # a teammate takes no keyboard (jump and crouch are read straight from the keys above)
+		crouch = false; jump = false
 	elif on_touch:
 		mv += touch.move
 		var targets := _assist_targets()
@@ -288,7 +312,7 @@ func _physics_process(dt: float) -> void:
 	# slide: crouch while sprinting
 	if crouch and not crouch_key_prev and sprinting and slide_t <= 0.0 and is_on_floor():
 		slide_t = SLIDE_TIME; slide_dir = (transform.basis * Vector3(mv.x, 0, mv.y)).normalized()
-		game.sfx.play("slide", -6, randf_range(0.95, 1.05)); add_trauma(0.1)
+		_sfx("slide", -6, randf_range(0.95, 1.05)); add_trauma(0.1)
 	elif crouch and not crouch_key_prev and not sprinting and not on_touch:
 		crouched = not crouched
 	crouch_key_prev = crouch
@@ -318,14 +342,14 @@ func _physics_process(dt: float) -> void:
 		# landing: camera dips and springs back, harder the further you fell
 		if fall_speed > 2.0:
 			land_bob = clampf(fall_speed * 0.025, 0.04, 0.22); add_trauma(clampf(fall_speed * 0.02, 0.0, 0.25))
-			game.sfx.play("step1", -8, 0.7)
+			_sfx("step1", -8, 0.7)
 		fall_speed = 0.0
 	# footsteps
 	if is_on_floor() and mv.length() > 0.2:
 		step_t -= dt * spd / WALK
 		if step_t <= 0.0:
 			step_t = 0.42
-			game.sfx.play("step%d" % (randi() % 3 + 1), -16 if not sprinting else -12, randf_range(1.1, 1.3))
+			_sfx("step%d" % (randi() % 3 + 1), -16 if not sprinting else -12, randf_range(1.1, 1.3))
 	# aim assist (touch, or when enabled): slow pull toward the nearest zombie in a small cone
 	# magnetism: full pull while aiming/firing, a gentle one while just looking around
 	if aim_assist and on_touch:
@@ -370,14 +394,14 @@ func _physics_process(dt: float) -> void:
 		if not reload_beats.get("out", false): _start_reload_sfx()
 		if ammo().rounds != int(reload_beats.get("rounds", -1)):
 			reload_beats.rounds = ammo().rounds
-			game.sfx.play("mag_in", -5, randf_range(1.25, 1.4)); vm.kick += 0.18
+			_sfx("mag_in", -5, randf_range(1.25, 1.4)); vm.kick += 0.18
 	elif r01 >= 0.0:
 		if not reload_beats.get("out", false): _start_reload_sfx()
 		# layered reload: release click -> mag out -> handling -> mag seat -> rack
-		if r01 > 0.08 and not reload_beats.get("cloth", false): reload_beats.cloth = true; game.sfx.play("reload_cloth", -12, randf_range(0.9, 1.1))
-		if r01 > 0.55 and not reload_beats.ins: reload_beats.ins = true; game.sfx.play("mag_in", -4); game.sfx.play("mag_in_v6", -1); vm.kick += 0.25
+		if r01 > 0.08 and not reload_beats.get("cloth", false): reload_beats.cloth = true; _sfx("reload_cloth", -12, randf_range(0.9, 1.1))
+		if r01 > 0.55 and not reload_beats.ins: reload_beats.ins = true; _sfx("mag_in", -4); _sfx("mag_in_v6", -1); vm.kick += 0.25
 		if r01 > 0.85 and not reload_beats.bolt:
-			reload_beats.bolt = true; game.sfx.play("rack", -4, 1.15 - weapon().weight * 0.15); game.sfx.play("bolt_v6", -2, 1.1 - weapon().weight * 0.12); vm.kick += 0.35; add_trauma(0.04)
+			reload_beats.bolt = true; _sfx("rack", -4, 1.15 - weapon().weight * 0.15); _sfx("bolt_v6", -2, 1.1 - weapon().weight * 0.12); vm.kick += 0.35; add_trauma(0.04)
 	else:
 		if reload_beats.get("shell", false): _pump()
 		reload_beats = {}
@@ -401,7 +425,7 @@ func _physics_process(dt: float) -> void:
 
 ## Racks the pump: after each shot and when a shell reload ends.
 func _pump() -> void:
-	game.sfx.play("rack", -3, 0.92); game.sfx.play("bolt_v6", -5, 0.85); vm.kick += 0.4; add_trauma(0.03)
+	_sfx("rack", -3, 0.92); _sfx("bolt_v6", -5, 0.85); vm.kick += 0.4; add_trauma(0.03)
 
 func try_fire(moving: bool) -> void:
 	var a := ammo()
@@ -411,7 +435,7 @@ func try_fire(moving: bool) -> void:
 	if not a.can_fire():
 		if not a.reloading(): reload()
 		else: return
-		game.sfx.play("deny", -18, 2.0)
+		_sfx("deny", -18, 2.0)
 		return
 	var w := weapon()
 	fire_cd = w.fire_interval * cdef.fire_interval_mult * game.paks.fire_mult()
@@ -441,12 +465,12 @@ func try_fire(moving: bool) -> void:
 	vm.fire((0.5 + w.recoil * 0.15) * w.kick_mult() * first)
 	add_trauma((0.06 + w.recoil * 0.025 * (0.5 if ads else 1.0)) * w.kick_mult() * first)
 	fov_kick = minf(fov_kick + (0.8 + w.weight * 1.2) * first, 5.0)
-	if (first > 1.2 or w.weight >= 1.2) and w.id != Weapons.ALIEN: game.sfx.play("shot_punch", -8.0 + w.weight * 3.0, randf_range(0.9, 1.05) / sqrt(w.weight))
+	if (first > 1.2 or w.weight >= 1.2) and w.id != Weapons.ALIEN: _sfx("shot_punch", -8.0 + w.weight * 3.0, randf_range(0.9, 1.05) / sqrt(w.weight))
 	var model: String = vm.model_name
-	if w.id == Weapons.ALIEN: game.sfx.play("shot_reaper_v12", -6.0, randf_range(0.92, 1.08) * lerpf(0.85, 1.05, spin))
-	else: game.sfx.play(ShotSounds.pick(model, randi()), -7.0 if w.automatic else -4.0, randf_range(0.97, 1.03) * (0.88 if w.tier > 0 else 1.0))   # v10.20 variants
-	if w.tier > 0: game.sfx.play("shot_energy", -16, 1.6)
-	if w.id == Weapons.QUEST_WONDER: game.sfx.play("gloam_fire_v7", -2, randf_range(0.95, 1.05))
+	if w.id == Weapons.ALIEN: _sfx("shot_reaper_v12", -6.0, randf_range(0.92, 1.08) * lerpf(0.85, 1.05, spin))
+	else: _sfx(ShotSounds.pick(model, randi()), -7.0 if w.automatic else -4.0, randf_range(0.97, 1.03) * (0.88 if w.tier > 0 else 1.0))   # v10.20 variants
+	if w.tier > 0: _sfx("shot_energy", -16, 1.6)
+	if w.id == Weapons.QUEST_WONDER: _sfx("gloam_fire_v7", -2, randf_range(0.95, 1.05))
 	if model != "raygun" and model != "launcher":
 		var b := cam.global_basis
 		game.fx.shell(vm.gun.global_position + b.x * 0.03 + b.y * 0.03, b.x, b.y, model == "shotgun")
@@ -455,7 +479,7 @@ func melee() -> void:
 	if knife_cd > 0.0 or game.over: return
 	knife_cd = Equipment.KNIFE_COOLDOWN
 	vm.knife_t = 1.0
-	game.sfx.play("knife_swing", -4, randf_range(0.9, 1.1))
+	_sfx("knife_swing", -4, randf_range(0.9, 1.1))
 	# lunge: snap toward a zombie in front within LUNGE_RANGE before the stab lands
 	var tgt = game.knife_target(self, LUNGE_RANGE)
 	if tgt and not is_downed:
@@ -469,7 +493,8 @@ func melee() -> void:
 func throw_grenade() -> void:
 	if vm.throw_t > 0.0 or game.over: return
 	if not equipment.throw_one():
-		game.hud.info("No grenades"); return
+		if local: game.hud.info("No grenades")
+		return
 	vm.throw_t = 1.0
 	var dir := (-cam.global_basis.z + Vector3.UP * 0.25).normalized()
 	game.throw_grenade(self, cam.global_position + dir * 0.5, dir * 14.0 + velocity * 0.5)
@@ -492,7 +517,7 @@ func _heartbeat(dt: float) -> void:
 	heartbeat_t -= dt
 	if heartbeat_t <= 0.0:
 		heartbeat_t = lerpf(0.55, 1.1, frac / 0.45)
-		game.sfx.play("heartbeat", lerpf(-2.0, -12.0, frac / 0.45))
+		_sfx("heartbeat", lerpf(-2.0, -12.0, frac / 0.45))
 
 func take_damage(d: float, from := Vector3.INF) -> void:
 	if is_downed or game.over: return
@@ -503,12 +528,14 @@ func take_damage(d: float, from := Vector3.INF) -> void:
 	var had := armor.value
 	health -= armor.absorb(d)
 	if had > 0.0:   # v7.12 armor hit / break sounds
-		if armor.value <= 0.0: game.sfx.play("armor_break_v12", -2); game.hud.info("Armor broken")
-		else: game.sfx.play("armor_hit_v12", -6, randf_range(0.9, 1.1))
+		if armor.value <= 0.0:
+			_sfx("armor_break_v12", -2)
+			if local: game.hud.info("Armor broken")
+		else: _sfx("armor_hit_v12", -6, randf_range(0.9, 1.1))
 	since_hit = 0.0
 	add_trauma(0.35)
-	game.hud.damage_flash(_dir_angle(from), from)
-	game.sfx.play("hurt", -3)
+	if local: game.hud.damage_flash(_dir_angle(from), from)
+	_sfx("hurt", -3)
 	if low_trigger.check(health, max_health): game.bark(Barks.DANGER)
 	if health <= 0.0:
 		health = 0.0
@@ -518,7 +545,7 @@ func take_damage(d: float, from := Vector3.INF) -> void:
 func go_down() -> void:
 	is_downed = true; slide_t = 0.0; ads = false
 	var has_laz: bool = perks.get("lazarus", false)
-	last_stand.start(has_laz)
+	last_stand.start(has_laz, Coop.bleed_out(game.standing_teammates(self)))
 	saved_loadout = loadout
 	var i := loadout.has("sidearm")
 	var pistol: WeaponDef = loadout.slots[i].weapon if i >= 0 else Weapons.make("sidearm")
@@ -539,6 +566,34 @@ func revive() -> void:
 	set_max_health_from_perks(); apply_reload_perk()
 	health = max_health; since_hit = 99.0
 	game.on_player_revived(self)
+
+## v11.0 co-op: a teammate held USE on you for Coop.REVIVE_TIME. You keep your perks and guns.
+func revive_by_teammate() -> void:
+	is_downed = false; last_stand.active = false; revive_t = 0.0
+	if saved_loadout: loadout = saved_loadout
+	apply_reload_perk()
+	health = max_health; since_hit = 99.0
+	game.on_player_revived(self)
+
+## v11.0 co-op: bled out. Out of play (no body, no collision) until the next round, then back with a pistol.
+func start_spectating() -> void:
+	spectating = true; is_downed = false; last_stand.active = false; revive_t = 0.0
+	visible = false; collision_layer = 0
+	perks = {}; set_max_health_from_perks(); apply_reload_perk()
+	saved_loadout = null; loadout = Loadout.new(Weapons.make(Weapons.STARTER))
+
+func respawn(at: Vector3) -> void:
+	spectating = false; visible = true; collision_layer = 4
+	global_position = at; velocity = Vector3.ZERO
+	health = max_health; since_hit = 99.0
+	if vm: vm.set_weapon(weapon())
+
+## A local spectator watches through a standing teammate's eyes.
+func _spectate(_dt: float) -> void:
+	if not local: return
+	var t: Player = game.spectate_target(self)
+	if t == null: return
+	cam.global_transform = t.cam.global_transform
 
 ## Screen-space angle (radians, 0 = ahead, +right) of a world position, or NAN.
 func _dir_angle(from: Vector3) -> float:

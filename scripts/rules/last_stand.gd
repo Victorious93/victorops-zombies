@@ -11,9 +11,10 @@ var active := false
 var left := 0.0
 var will_revive := false
 
-func start(has_self_revive: bool) -> void:
+## bleed: how long until bleed-out without a self-revive (v11.0: longer in co-op while a teammate stands).
+func start(has_self_revive: bool, bleed := BLEED_OUT) -> void:
 	active = true; will_revive = has_self_revive
-	left = SELF_REVIVE if has_self_revive else BLEED_OUT
+	left = SELF_REVIVE if has_self_revive else bleed
 
 ## Returns "", "revive" or "dead" when the timer ends.
 func update(dt: float) -> String:

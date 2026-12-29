@@ -44,6 +44,7 @@ func _ready() -> void:
 	await _t_damage_and_pause()
 	await _t_touch()
 	await _t_diner_upper()
+	await _t_coop()
 	await _t_death_and_restart()
 	print("[check] %d passed, %d failed" % [passes, fails])
 	get_tree().quit(0 if fails == 0 else 1)
@@ -713,6 +714,43 @@ func _t_diner_upper() -> void:
 	await frames(5)
 
 # ---------------------------------------------------------------- death, records, restart
+# ---------------------------------------------------------------- v11.0 co-op M1 (one process, no network)
+func _t_coop() -> void:
+	for z in game.zombies.duplicate():
+		if is_instance_valid(z): z.queue_free()
+	game.zombies.clear(); game.to_spawn = 0
+	pl.global_position = Vector3(0, 0.1, 3); pl.perks.erase("lazarus"); pl.health = pl.max_health
+	var mate := game.add_teammate(Vector3(4.0, 0.1, 3.0))
+	await frames(5)
+	ok(game.coop() and game.players.size() == 2 and not mate.cam.current and pl.cam.current, "a teammate joins without taking the camera")
+	ok(game.target_player(Vector3(4.5, 0.0, 3.0)) == mate and game.target_player(Vector3(-1.0, 0.0, 3.0)) == pl, "zombies go for the nearest player")
+	# the local player goes down: the team is not out while the teammate stands
+	pl.since_hit = 99.0; pl.take_damage(pl.health + 500.0, pl.global_position + Vector3(0, 0, 2))
+	ok(pl.is_downed and not game.over, "going down in co-op does not end the match")
+	ok(is_equal_approx(pl.last_stand.left, Coop.BLEED_OUT), "co-op bleed-out is %d s" % int(Coop.BLEED_OUT), "%.1f s" % pl.last_stand.left)
+	ok(game.target_player(Vector3(0.5, 0.0, 3.0)) == mate, "zombies leave a downed player for a standing one")
+	# the teammate walks over and holds USE
+	mate.global_position = pl.global_position + Vector3(0.8, 0.0, 0.0); mate.since_hit = 99.0
+	mate.bot_input.use = true
+	await frames(int(Coop.REVIVE_TIME * 60) + 20)
+	mate.bot_input.use = false
+	ok(not pl.is_downed and pl.health == pl.max_health and not game.over, "a teammate holding USE revives you in %d s" % int(Coop.REVIVE_TIME))
+	# the teammate goes down and nobody helps: it bleeds out and watches until the next round
+	mate.since_hit = 99.0; mate.take_damage(mate.health + 500.0, mate.global_position)
+	ok(mate.is_downed and not game.over, "a downed teammate waits for help")
+	await frames(int(Coop.BLEED_OUT * 60) + 30)
+	ok(mate.spectating and not mate.is_downed and not mate.visible and not game.over, "a teammate who bleeds out spectates and the match goes on")
+	ok(game.target_player(mate.global_position) == pl, "zombies ignore spectators")
+	game._respawn_spectators()
+	ok(not mate.spectating and mate.visible and mate.loadout.weapon().id == Weapons.STARTER, "spectators come back at the next round with the starting pistol")
+	# everyone down: game over (checked without waiting on the results screen)
+	mate.since_hit = 99.0; mate.take_damage(mate.health + 500.0, mate.global_position)
+	ok(not game._team_out(), "one player down is not the team out")
+	# leave solo exactly as it was for the last check
+	game.players.erase(mate); mate.queue_free()
+	await frames(5)
+	ok(not game.coop() and game.players == [pl] and pl.cam.current, "removing the teammate restores solo")
+
 func _t_death_and_restart() -> void:
 	var hs_path := "user://check_highscore.cfg"
 	if FileAccess.file_exists(hs_path): DirAccess.remove_absolute(ProjectSettings.globalize_path(hs_path))

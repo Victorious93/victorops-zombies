@@ -18,6 +18,11 @@ const HEARTBEAT := 30.0      ## v10.9: progress line every 30 s of game time, fo
 var round_t := 0.0
 var hb_t := 0.0
 var stalled := false
+## v11.0 co-op M1 (`--sim=10 --players=2`): one driver per bot. The lead drives the local player and owns the
+## report; a teammate driver drives its own Player, shops with its own points and revives downed teammates.
+var pl: Player = null
+var lead := true
+func me() -> Player: return pl if pl != null else game.player
 
 ## v10.9: the sim runs on the fixed physics step (--fixed-fps 60), so rounds cost game time, not wall time.
 static func stalled_round(game_secs: float) -> bool:
@@ -49,13 +54,15 @@ static func want_locker(points: int, round_n: int, bag_full: bool) -> bool:
 
 func _ready() -> void:
 	started_ms = Time.get_ticks_msec()
-	game.player.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	me().bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
 	# VOZ_SIM_GEAR=1 starts the bot with one of each gadget (evidence clips / quick gear checks)
 	if OS.has_environment("VOZ_SIM_GEAR"):
-		for g in ["sentry", "aegis", "pulse"]: game.player.backpack.add(g)
+		for g in ["sentry", "aegis", "pulse"]: me().backpack.add(g)
 
 func _physics_process(dt: float) -> void:
-	var p := game.player
+	var p := me()
+	if not lead:
+		_teammate_tick(p, dt); return
 	t += dt
 	round_t += dt; hb_t += dt
 	if hb_t >= HEARTBEAT:
@@ -74,6 +81,8 @@ func _physics_process(dt: float) -> void:
 	if game.over or game.round > max_rounds or t > 60.0 * 40:
 		_finish(); return
 	var bi: Dictionary = p.bot_input
+	bi.use = false
+	if _revive_mate(p): return
 	if OS.has_environment("VOZ_SIM_DEBUG") and Engine.get_physics_frames() % 300 == 0 and game.to_spawn == 0:
 		var zs := []
 		for z in game.zombies: zs.append("%s@%s hp%d" % [Zombie.State.keys()[z.state], str(z.global_position.snapped(Vector3.ONE * 0.1)), z.hp])
@@ -124,6 +133,56 @@ func _physics_process(dt: float) -> void:
 		bi.sprint = crowd >= 3
 	elif bi.mv == Vector2.ZERO:
 		_go_pickup(p, bd)
+
+## A teammate bot: the same fight logic as the lead, without the report, stall check or quit.
+var _mate_round := 0
+func _teammate_tick(p: Player, dt: float) -> void:
+	if game.over or p.spectating: return
+	if game.round != _mate_round: _mate_round = game.round; _shop()
+	var bi: Dictionary = p.bot_input
+	bi.fire = false; bi.mv = Vector2.ZERO; bi.ads = false; bi.sprint = false; bi.use = false
+	if _revive_mate(p): return
+	var target: Zombie = null; var bd := 1e9
+	var eye0 := p.cam.global_position
+	for z in game.zombies:
+		if not is_instance_valid(z) or z.state == Zombie.State.DEAD: continue
+		var d: float = z.global_position.distance_to(p.global_position)
+		if d < bd and game.shot_clear(p, eye0, z.global_position + Vector3(0, z.head_y() if not z.crawler else 0.35, 0), z): bd = d; target = z
+	if target == null:
+		if game.intermission > 0.0 and game.intermission < 8.0: _shop()
+		return
+	var v := target.global_position + Vector3(0, target.head_y() if not target.crawler else 0.35, 0) - eye0
+	p.yaw = atan2(-v.x, -v.z); p.pitch = atan2(v.y, Vector2(v.x, v.z).length())
+	if bd < 2.2 and p.knife_cd <= 0.0: p.melee()
+	elif p.ammo().rounds > 0: bi.fire = Engine.get_physics_frames() % 2 == 0 or p.weapon().automatic; bi.ads = bd > 6.0
+	elif not p.ammo().is_empty(): p.reload()
+	else: _shop()
+	if bd < 2.6:
+		var away := p.global_position - target.global_position; away.y = 0
+		var local := away.normalized().rotated(Vector3.UP, -p.yaw)
+		bi.mv = Vector2(local.x, local.z)
+
+## Walk to a downed teammate and hold USE on them when no zombie is right on top of us.
+## Returns true while it is busy reviving.
+func _revive_mate(p: Player) -> bool:
+	if not game.coop() or p.is_downed or p.spectating: return false
+	var mate: Player = null; var md := 1e9
+	for q in game.players:
+		if q == p or not is_instance_valid(q) or not q.is_downed or q.spectating: continue
+		var d: float = q.global_position.distance_to(p.global_position)
+		if d < md: md = d; mate = q
+	if mate == null: return false
+	for z in game.zombies:
+		if is_instance_valid(z) and z.state == Zombie.State.CHASE and z.global_position.distance_to(p.global_position) < 2.0: return false
+	var bi: Dictionary = p.bot_input
+	var go := mate.global_position - p.global_position; go.y = 0
+	if go.length() > Coop.REVIVE_RANGE * 0.7:
+		var local := go.normalized().rotated(Vector3.UP, -p.yaw)
+		bi.mv = Vector2(local.x, local.z); bi.use = false
+	else:
+		bi.mv = Vector2.ZERO; bi.use = true
+	bi.fire = false
+	return true
 
 func _instrument(p: Player, dt: float) -> void:
 	if game.intermission > 0.0: return
@@ -212,10 +271,10 @@ func _go_pickup(p: Player, nearest: float) -> void:
 	p.bot_input.mv = Vector2(local.x, local.z)
 
 func _shop() -> void:
-	var p := game.player
-	if p.is_downed: return
+	var p := me()
+	if p.is_downed or p.spectating: return
 	# a typical first game: open the lab around round 4 and throw the power for perks
-	if game.round >= 4 and not game.facility.power_on and p.economy.points >= 1300:
+	if lead and game.round >= 4 and not game.facility.power_on and p.economy.points >= 1300:
 		if not game.facility.open_doors.has("east"):
 			game.buy_door(p, "east")
 		game.throw_power(Node3D.new()); print("[sim] r%d power on" % game.round)
@@ -255,6 +314,7 @@ func _finish() -> void:
 	lines.append("reached round %d · kills %d · downs %d · stuck respawns %d · hits taken %d · game over %s · points %d · sim time %.0f s (+%d s breaks) · wall clock %.1f s" % [
 		game.round, game.kills, game.downs, game.stuck_respawns, hits_taken, str(game.over), game.player.economy.points, total, int(Rounds.INTERMISSION) * game.round_times.size(), (Time.get_ticks_msec() - started_ms) / 1000.0])
 	lines.append("zombie types spawned: %s" % str(game.type_counts))
+	if game.coop(): lines.append("co-op: %d players · revives %d · bled out %d" % [game.players.size(), game.coop_revives, game.coop_bleedouts])
 	lines.append("gear used: %s" % str(game.gear_stats))
 	for l in lines: print(l)
 	var f := FileAccess.open("user://sim_report.txt", FileAccess.WRITE)

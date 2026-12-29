@@ -1390,6 +1390,11 @@ func _sim(n: int) -> void:
 		game.player.economy.points = 1500
 	var b := BotDriver.new(); b.game = game; b.max_rounds = n
 	game.add_child(b)
+	# v11.0 co-op M1: --players=N adds N-1 bot teammates (one process, no network)
+	for i in range(1, clampi(int(args.get("players", "1")), 1, Coop.MAX_PLAYERS)):
+		var mate := game.add_teammate(Vector3(1.2 * i, 0.1, 3.0))
+		var mb := BotDriver.new(); mb.game = game; mb.pl = mate; mb.lead = false; mb.max_rounds = n
+		game.add_child(mb)
 	if args.has("simquit"):   # movie/clip mode: stop after N seconds of game time
 		await get_tree().create_timer(float(args["simquit"]), true, true).timeout
 		get_tree().quit()

@@ -44,6 +44,14 @@ compatibility build. Its ideas are ported here as original content.
 - [`TASKS.md`](TASKS.md) — Open backlog with acceptance criteria.
 - [`docs/coop_scope.md`](docs/coop_scope.md) — Co-op (v11+) plan draft: LAN listen server over ENet, authority split, message budget, revive/spectate loop, milestones M0-M5. No co-op code until the owner approves it.
 
+## v10.33 notes
+
+- Co-op stage M1 (`docs/coop_scope.md`, approved 2026-12-29). No networking and nothing new for a solo player: with one player every path is the old one. `Game.players` holds every player, the local one first (`Game.player` stays the local player for camera, HUD and input). `Game.add_teammate()` adds a non-`local` `Player`: no camera, no viewmodel overlay, no device input, no HUD calls or screen shake, sounds via `Player._sfx` at its position, and a simple capsule body others can see.
+- Rules are in `scripts/rules/coop.gd` (`Coop`): zombies per round +50 % per extra player (`zombie_count`, alive cap unchanged), bleed-out 30 s while a teammate stands (`bleed_out`, solo keeps 10 s), revive by a standing teammate within 1.5 m holding USE for 4 s (`Game._update_revives`, a hit on the helper restarts it), bleed-out to spectate (`Player.start_spectating`, perks and guns lost) and back at the next round start with the pistol (`Game._respawn_spectators`), team out when nobody stands and no self-revive is coming (`all_out` -> `Game._game_over`).
+- Zombies chase `Game.target_player()` (nearest standing, else nearest downed, never spectators), re-picked every 2 s (`Zombie._chase_target`); window swipes and the Bloater burst use the nearest / every player; gas clouds, power-up drops, armour and gear pickups work for every player; Restock, Blackout and Handyman reach every player; points stay per player (kills pay the shooter).
+- Sim: `--sim=10 --players=2` adds bot teammates (`BotDriver.lead = false`, own shopping, revives downed teammates). Self-check `_t_coop` covers join, targeting, down, revive, bleed-out, spectate, respawn, and back to solo.
+- Checked: GUT, `--check` 197/0, `--sim=10` solo round 11 / 0 downs, `--sim=10 --players=2` round 11 / 0 downs / 371 kills (solo 245). The revive path is covered by the self-check only, because the bots never went down in the sims run.
+
 ## v10.32 notes
 
 - Crawler and special tells (TASKS.md audio item). `UndeadEntry.idle_sound(type, crawling, voice, roll)` picks the idle voice: a Special plays `special_v1032_1..3` (a resonant hum of beating partials 1/2/3/5 with a slow tremolo, torn by a short rising shriek); anything crawling, the Crawler type or a walker after a leg shot, plays `crawl_v1032_1..3` (a deep fry-heavy rattle, a hiss on the out-breath and a floor drag per arm pull), emitted at 0.4 m instead of head height; everyone else keeps `groan_v106_*`. `zombie.gd` uses it for the periodic idle voice only (sprint calls, attacks and rises are unchanged).

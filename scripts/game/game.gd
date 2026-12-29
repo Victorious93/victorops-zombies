@@ -8,7 +8,8 @@ signal restart_requested
 var character_id := Characters.DEFAULT
 var force_touch := false
 var map: FacilityMap
-var player: Player
+var player: Player            ## the local player (camera, HUD, input)
+var players: Array = []       ## v11.0 co-op M1: every player in this game, the local one first
 var hud: Hud
 var touch: TouchControls
 var sfx: Sfx
@@ -79,6 +80,76 @@ var boss: Zombie = null
 var stuck_respawns := 0
 
 func on_zombie_stuck(_z) -> void: stuck_respawns += 1
+
+# ---------------------------------------------------------------- v11.0 co-op (M1: one process, no network)
+func coop() -> bool: return players.size() > 1
+var coop_revives := 0      ## sim/test stats
+var coop_bleedouts := 0
+
+## Add a teammate (not local: no camera, HUD or device input). In M1 teammates are bots (bot_input).
+func add_teammate(at := Vector3(1.2, 0.1, 3.0), char_id := "") -> Player:
+	if players.size() >= Coop.MAX_PLAYERS: return null
+	var p := Player.new(); p.game = self; p.local = false
+	p.char_id = char_id if char_id != "" else character_id
+	p.bot_input = {"mv": Vector2.ZERO, "fire": false, "ads": false, "use": false, "sprint": false}
+	p.position = at; add_child(p); p.process_mode = Node.PROCESS_MODE_ALWAYS
+	players.append(p)
+	return p
+
+func _alive(p) -> bool: return is_instance_valid(p) and not p.spectating
+
+## Standing players other than p (not downed, not out).
+func standing_teammates(p: Player) -> int:
+	var n := 0
+	for q in players:
+		if q != p and _alive(q) and not q.is_downed: n += 1
+	return n
+
+## Whom a zombie at `from` should chase (Coop.pick_target); the local player when it is solo.
+func target_player(from: Vector3) -> Player:
+	if players.size() <= 1: return player
+	var pos := []; var dn := []; var sp := []
+	for q in players: pos.append(q.global_position); dn.append(q.is_downed); sp.append(q.spectating)
+	var i := Coop.pick_target(from, pos, dn, sp)
+	return players[i] if i >= 0 else player
+
+## A standing teammate for a spectator to watch.
+func spectate_target(p: Player) -> Player:
+	for q in players:
+		if q != p and _alive(q) and not q.is_downed: return q
+	for q in players:
+		if q != p and _alive(q): return q
+	return null
+
+## Teammate revive: a standing player within Coop.REVIVE_RANGE holding USE for Coop.REVIVE_TIME.
+## Taking a hit while reviving restarts it.
+func _update_revives(dt: float) -> void:
+	if not coop(): return
+	for p in players:
+		if not _alive(p) or not p.is_downed: continue
+		var helper: Player = null
+		for q in players:
+			if q == p or not _alive(q) or q.is_downed or not q.use_held: continue
+			var off: Vector3 = q.global_position - p.global_position; off.y = 0
+			if off.length() <= Coop.REVIVE_RANGE and q.since_hit > 0.3: helper = q; break
+		if helper == null:
+			p.revive_t = 0.0; continue
+		p.revive_t += dt
+		if p.revive_t >= Coop.REVIVE_TIME: coop_revives += 1; p.revive_by_teammate()
+
+## Is everyone down for good (nobody standing, no self-revive coming)?
+func _team_out() -> bool:
+	var dn := []; var sp := []; var sr := []
+	for q in players:
+		dn.append(q.is_downed); sp.append(q.spectating); sr.append(q.is_downed and q.last_stand.will_revive)
+	return Coop.all_out(dn, sp, sr)
+
+## Round start: players who bled out come back next to a standing teammate (or at the start spot).
+func _respawn_spectators() -> void:
+	for p in players:
+		if not is_instance_valid(p) or not p.spectating: continue
+		var mate := spectate_target(p)
+		p.respawn((mate.global_position + Vector3(0.8, 0.0, 0.0)) if mate else Vector3(0, 0.1, 3))
 const SETTINGS_PATH := "user://settings.cfg"
 const BASE_FOG := DuskLook.FOG_COLOR   ## v10.1 dusk pass (v10: 0.24, 0.28, 0.36)
 const AMBIENT_OFF := 0.5    ## before the generator runs
@@ -96,6 +167,7 @@ func _ready() -> void:
 	map.bake_navigation_mesh(false)
 	player = Player.new(); player.game = self; player.char_id = character_id
 	player.position = Vector3(0, 0.1, 3); add_child(player)
+	players = [player]
 	hud = Hud.new(); hud.game = self; hud.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(hud)
 	player.process_mode = Node.PROCESS_MODE_ALWAYS
 	touch = TouchControls.new()
@@ -286,7 +358,8 @@ func _process(dt: float) -> void:
 	for id in power.update(dt):
 		hud.info("%s wore off" % PowerUps.ALL[id].name); sfx.play("pu_end", -6)
 	_update_gear(dt)
-	player.economy.mult = 2 if power.active("doublepay") else 1
+	_update_revives(dt)
+	for q in players: q.economy.mult = 2 if power.active("doublepay") else 1
 	hud.set_objective(facility.objective() if tutorial == null else "")
 	round_clock += dt
 	stats.time += dt
@@ -340,8 +413,10 @@ func _update_rounds(dt: float) -> void:
 		if intermission <= 0.0:
 			round += 1
 			round_clock = 0.0
-			player.economy.on_round_start(); power.on_round_start()
-			to_spawn = Rounds.zombie_count(round)
+			for q in players: q.economy.on_round_start()
+			power.on_round_start()
+			_respawn_spectators()
+			to_spawn = Coop.zombie_count(Rounds.zombie_count(round), players.size())
 			spawn_cd = 1.0
 			pact.on_round_start(round)
 			boss_pending = Rounds.is_boss(round)
@@ -367,7 +442,7 @@ func _update_rounds(dt: float) -> void:
 			tint = 1.0
 			hud.round_flash(); hud.tally_flip(round); hud.round_slam(round); hud.round_transition(true)
 			if round > 1:
-				player.equipment.on_round_start()
+				for q in players: q.equipment.on_round_start()
 	elif to_spawn > 0:
 		spawn_cd -= dt
 		if spawn_cd <= 0.0 and zombies.size() < WaveSequence.max_alive(round):
@@ -396,7 +471,8 @@ func _update_rounds(dt: float) -> void:
 		duck_music(4.0)
 		hud.round_transition(false)
 		tint = 0.6
-		player.health = player.max_health
+		for q in players:
+			if _alive(q) and not q.is_downed: q.health = q.max_health
 
 ## Window a stuck zombie should re-enter from: the one nearest the player.
 func respawn_window_for(z: Zombie) -> WindowBarricade:
@@ -741,13 +817,18 @@ func _update_gas(dt: float) -> void:
 		if g.life <= 0.0:
 			(g.node as Node3D).queue_free(); gas_clouds.erase(g); continue
 		if g.life < 1.0: ((g.node as Node3D).get_child(0) as CPUParticles3D).emitting = false
-		var off: Vector3 = player.global_position - g.pos; off.y = 0
-		if off.length() < ZombieTypes.BLOATER_RADIUS * 0.85:
-			g.tick -= dt
-			if g.tick <= 0.0:
-				g.tick = 0.5
-				player.take_damage(int(ZombieTypes.GAS_DPS * 0.5), g.pos)
-				hud.gas_flash()
+		var inside := []
+		for q in players:
+			if not _alive(q): continue
+			var off: Vector3 = q.global_position - g.pos; off.y = 0
+			if off.length() < ZombieTypes.BLOATER_RADIUS * 0.85: inside.append(q)
+		if inside.is_empty(): continue
+		g.tick -= dt
+		if g.tick <= 0.0:
+			g.tick = 0.5
+			for q in inside:
+				q.take_damage(int(ZombieTypes.GAS_DPS * 0.5), g.pos)
+				if q == player: hud.gas_flash()
 
 func _drop_armor(at: Vector3) -> void:
 	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.4, 0.5, 0.15)
@@ -763,11 +844,14 @@ func _update_pickups(dt: float) -> void:
 		n.rotation.y += dt * 2.0
 		if pk.life <= 0.0:
 			n.queue_free(); pickups.erase(pk); continue
-		var off := n.global_position - player.global_position; off.y = 0
-		if off.length() < 1.0 and not player.armor.is_full():
-			player.armor.add(ArmorState.PACKS.light.armor)
-			hud.info("+%d armor" % ArmorState.PACKS.light.armor); sfx.play("buy", -6)
-			n.queue_free(); pickups.erase(pk)
+		for q in players:
+			if not _alive(q): continue
+			var off: Vector3 = n.global_position - q.global_position; off.y = 0
+			if off.length() < 1.0 and not q.armor.is_full():
+				q.armor.add(ArmorState.PACKS.light.armor)
+				if q == player: hud.info("+%d armor" % ArmorState.PACKS.light.armor); sfx.play("buy", -6)
+				n.queue_free(); pickups.erase(pk)
+				break
 
 func _outside_map(z: Zombie) -> bool:
 	return z.state == Zombie.State.RISE or z.state == Zombie.State.TO_WINDOW or z.state == Zombie.State.TEAR
@@ -822,10 +906,13 @@ func _update_drops(dt: float) -> void:
 		n.position.y += sin(Time.get_ticks_msec() * 0.004) * dt * 0.15
 		n.visible = d.life > 6.0 or fmod(d.life, 0.4) > 0.15   # blink before it vanishes
 		if d.life <= 0.0: n.queue_free(); drops.erase(d); continue
-		var off := n.global_position - player.global_position; off.y = 0
-		if off.length() < 1.2 and not player.is_downed:
-			if fx: fx.pickup_burst(n.global_position, DropLook.pillar_color(d.id, PowerUps.ALL[d.id].color))
-			n.queue_free(); drops.erase(d); collect_power(d.id)
+		for q in players:
+			if not _alive(q) or q.is_downed: continue
+			var off: Vector3 = n.global_position - q.global_position; off.y = 0
+			if off.length() < 1.2:
+				if fx: fx.pickup_burst(n.global_position, DropLook.pillar_color(d.id, PowerUps.ALL[d.id].color))
+				n.queue_free(); drops.erase(d); collect_power(d.id)
+				break
 
 ## v7.11 announcer call-out for each drop (original formant-synth voice, tools/gen_audio_v11.py).
 const PICKUP_CALLOUTS := {"restock": "ann_pu_restock_v11", "onetouch": "ann_pu_onetouch_v11",
@@ -854,22 +941,30 @@ func collect_power(id: String) -> void:
 	hud.pickup_flash(d.color)
 	tint = maxf(tint, 0.3)
 	match id:
-		"restock":
-			for s in player.loadout.slots: s.refill()
-			player.equipment.grenades = Equipment.GRENADE_MAX
+		"restock":   # v11.0: power-ups reach every player
+			for q in players:
+				if not _alive(q): continue
+				for s in q.loadout.slots: s.refill()
+				q.equipment.grenades = Equipment.GRENADE_MAX
 		"blackout":
 			for z in zombies.duplicate():
 				if is_instance_valid(z) and z.state != Zombie.State.DEAD:
 					z.take_damage(z.hp + 1, false, null, "body", Vector3.UP * 3.0)
-			player.economy.earn(PowerUps.BLACKOUT_POINTS)
+			for q in players: q.economy.earn(PowerUps.BLACKOUT_POINTS)
 			player.add_trauma(0.6); fx.explosion(player.global_position + Vector3.UP * 3.0, 2.0)
 		"handyman":
 			for w in map.windows.values(): w.bar.repair_all(); w.refresh()
-			player.economy.earn(PowerUps.HANDYMAN_POINTS)
+			for q in players: q.economy.earn(PowerUps.HANDYMAN_POINTS)
 			sfx.play("plank_place")
 
 # ---------------------------------------------------------------- last stand
 func on_player_downed(p: Player) -> void:
+	if coop() and p != player:   # a teammate went down: no banner on your screen, a call-out instead
+		downs += 1; stats.downs = downs
+		hud.info("Teammate down: hold USE next to them to revive")
+		sfx.play_at("downed", p.global_position + Vector3.UP, -2)
+		if _team_out(): _game_over()
+		return
 	downs += 1
 	stats.downs = downs
 	pact.on_down()
@@ -880,15 +975,28 @@ func on_player_downed(p: Player) -> void:
 		hud.banner("DOWN", 1.8, BannerLook.Kind.STAND)
 	else:
 		hud.banner("LAST STAND", 1.8, BannerLook.Kind.STAND)
+	if coop():
+		if standing_teammates(p) > 0 and not p.last_stand.will_revive: hud.info("Hold on: a teammate can revive you")
+		if _team_out(): _game_over()
 
 func on_player_revived(p: Player) -> void:
-	hud.banner("Back on your feet", 2.0, BannerLook.Kind.GOOD); sfx.play("perk", -4)
+	if p == player: hud.banner("Back on your feet", 2.0, BannerLook.Kind.GOOD); sfx.play("perk", -4)
+	else: hud.info("Teammate back up")
 	# clear space so you're not swarmed the instant you rise
 	for z in zombies:
 		if is_instance_valid(z) and z.global_position.distance_to(p.global_position) < 3.0:
 			z.push((z.global_position - p.global_position).normalized() * 12.0)
 
 func on_player_bled_out(p: Player) -> void:
+	if over: return
+	if coop():
+		p.start_spectating(); coop_bleedouts += 1
+		if p == player: hud.banner("Bled out: back next round", 2.5, BannerLook.Kind.DANGER)
+		else: hud.info("Teammate bled out: back next round")
+		if not _team_out(): return
+	_game_over()
+
+func _game_over() -> void:
 	if over: return
 	over = true
 	Engine.time_scale = 1.0; slowmo_t = 0.0
@@ -1446,12 +1554,16 @@ func _update_gear(dt: float) -> void:
 		n.rotation.y += dt * 2.0
 		n.visible = d.life > 6.0 or fmod(d.life, 0.4) > 0.15
 		if d.life <= 0.0: n.queue_free(); gear_drops.erase(d); continue
-		var off := n.global_position - player.global_position; off.y = 0
-		if off.length() < 1.2 and not player.is_downed:
-			if d.kind == "pak": activate_pak(d.id)
-			elif not give_gadget(player, d.id): continue   # bag full: leave it on the floor
-			else: _stat("pickup:gadget")
-			n.queue_free(); gear_drops.erase(d)
+		var taker: Player = null
+		for q in players:
+			if not _alive(q) or q.is_downed: continue
+			var off: Vector3 = n.global_position - q.global_position; off.y = 0
+			if off.length() >= 1.2: continue
+			if d.kind == "pak" or give_gadget(q, d.id): taker = q; break
+		if taker == null: continue   # nobody close (or every close bag is full): leave it on the floor
+		if d.kind == "pak": activate_pak(d.id)
+		else: _stat("pickup:gadget")
+		n.queue_free(); gear_drops.erase(d)
 
 func _tick_sentry(e: Dictionary, dt: float) -> void:
 	var st: Backpack.Sentry = e.s

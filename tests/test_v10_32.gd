@@ -2,8 +2,8 @@ extends GutTest
 ## v10.32: original tells for crawlers and specials.
 
 func test_version_is_10_32():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.32.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=42"))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.33.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=43"))
 
 func test_idle_sound_by_type():
 	assert_true(UndeadEntry.idle_sound("special", false, 2, 0).begins_with("special_v1032_"))

@@ -59,6 +59,10 @@ Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Re
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
+## Status (v10.33.0 — co-op groundwork, solo unchanged)
+
+**v10.33:** Groundwork for two-phone co-op (the plan in [`docs/coop_scope.md`](docs/coop_scope.md), approved Dec 29). The game now runs with a list of players: zombies go for the nearest player who is still standing, a downed teammate can be revived by holding USE next to them for 4 seconds, and a teammate who bleeds out watches until the next round and comes back with the pistol. There is no way to join a second phone yet (that is the next stage); for now only the bot playtest can add a teammate. Solo play is unchanged. Version **10.33.0** (code 43). Built on v10.32.
+
 ## Status (v10.32.0 — crawler and special sounds)
 
 **v10.32:** Crawlers (and any walker that has lost its legs) now rasp and hiss low to the floor with the drag of a body over tile, and Specials hum with a resonant neon drone that breaks into a short shriek, so you can tell both apart by ear. All six sounds are synthesized from scratch (`tools/gen_audio_v1032.py`, no samples). Version **10.32.0** (code 42). Built on v10.31.

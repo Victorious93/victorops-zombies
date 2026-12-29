@@ -1,7 +1,9 @@
 # Co-op scope (v11+): VictorOps Zombies
 
-Status: **draft for the owner's approval**. No co-op code starts until the owner approves this plan
-(TASKS.md, "Multiplayer co-op scoping"). Single-player polish continues in parallel and is never blocked by it.
+Status: **approved by the owner on 2026-12-29 with all six recommended choices** (section 9): local Wi-Fi
+first, one phone hosts, 2 players first, join by IP or QR code, per-player points, teammate revive plus
+spectate. **M1 is done in v10.33** (one process, no network). M2 adds the Android INTERNET permission, which
+waits for the owner's separate yes. Single-player polish continues in parallel and is never blocked by it.
 
 Confidence labels: **[Certain]** read in the repo or a Godot fact I'm sure of, **[Likely]** strong inference,
 **[Guessing]** an estimate to be measured.
@@ -82,8 +84,8 @@ Clients interpolate zombies about 100 ms behind the newest snapshot, so motion s
 
 | Milestone | Work | Done when |
 |---|---|---|
-| **M0** | This plan | Owner approves it (and picks the open choices below). |
-| **M1** | Refactor to `Game.players` with a local player, no network. Zombie targeting, Bloater burst, HUD and bot driver use the player list. Bot sim runs 2 bot players in one game. | GUT and `--check` pass; `--sim=10` with 1 player matches today; `--sim=10 --players=2` clears 10 rounds. |
+| **M0** | This plan | Done 2026-12-29: approved with the six recommended choices. |
+| **M1** (done, v10.33) | Refactor to `Game.players` with a local player, no network. Zombie targeting, Bloater burst, HUD and bot driver use the player list. Bot sim runs 2 bot players in one game. | GUT and `--check` pass; `--sim=10` with 1 player matches today; `--sim=10 --players=2` clears 10 rounds. |
 | **M2** | LAN transport: ENet listen server, lobby screen (Host / Join by IP or QR), join and leave, player and zombie snapshots, spawn-look sync. Adds the Android INTERNET permission (owner's yes needed, it is off today). | Two headless instances on one machine play 10 bot rounds over localhost in CI; measured bandwidth logged against section 4. |
 | **M3** | Gameplay sync: purchases and per-player points, doors, crate, perks, power-ups, round state, revive and spectate. | Two-instance CI test covers buy, door, revive, bleed-out, game over. |
 | **M4** | Phone pass: two real phones on one Wi-Fi network, frame rate with human zombies, latency smoothing, reconnect after a short drop. Optional automatic discovery (needs the multicast permission). | Owner plays a full match on two phones. |
