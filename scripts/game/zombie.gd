@@ -873,6 +873,7 @@ func make_crawler() -> void:
 ## zombie_a has a keyframed Crawl clip; zombie_b (simple rig) crawls procedurally: prone body, arms dragging.
 func can_crawl() -> bool:
 	if ztype == "courser": return false
+	if HumanModel.is_human(variant): return skel != null   # v10.30: procedural crawl on the human rig
 	return anims.has("Crawl") or (skel != null and skel.find_bone("Body") >= 0)
 var proc_crawl := false
 const CRAWL_PITCH := 1.38   ## prone: model pitched forward (rad)
@@ -890,7 +891,8 @@ func _become_crawler(silent := false) -> void:
 			_pop_bone("LowerLeg.L" if randf() < 0.5 else "LowerLeg.R")
 	else:
 		proc_crawl = true
-		for b in ["Leg.L", "Leg.R"]: _pop_bone(b)   # legless: both legs torn off at the hip
+		# legless: both legs torn off at the hip (zombie_b "Leg", human rig "UpperLeg")
+		for b in (["UpperLeg.L", "UpperLeg.R"] if HumanModel.is_human(variant) else ["Leg.L", "Leg.R"]): _pop_bone(b)
 		if zpose: zpose.crawl = true
 		if not silent: _crawl_pose(1.0)
 	if game and not silent:

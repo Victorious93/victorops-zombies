@@ -22,6 +22,10 @@ var crawl := false         ## procedural crawl (rigs without a Crawl clip): arms
 var arms_baked := false    ## v10.28: the rig's own zombie clips already hold the arms out (human bodies): no reach layer
 var head_scale := 1.0      ## v10.21: < 1 shrinks the oversized cartoon head toward adult proportions (UndeadLook.head_scale)
 const HEAD_LIFT := 0.55    ## v10.29 radians the sharp look tilts the bowed cartoon head back up
+## v10.30 human crawl claw (bone-local axis of the renamed UE-style upper arm, tuned from renders)
+var CRAWL_ARM_AXIS := Vector3.RIGHT
+var CRAWL_ARM_BASE := 0.0
+var CRAWL_ARM_SWING := 0.45
 var head_lift := true      ## v10.29: false for the human bodies, whose clips already hold the head up
 
 func configure(type: String) -> void:
@@ -70,6 +74,10 @@ func _process_modification_with_delta(dt: float) -> void:
 		var cph := _t * gait_hz * TAU * 0.5
 		_add("Arm.L", Vector3.RIGHT, -(2.3 + 0.55 * sin(cph))); _add("Arm.R", Vector3.RIGHT, -(2.3 - 0.55 * sin(cph)))
 		_add("Body", Vector3.FORWARD, 0.12 * sin(cph))
+		if arms_baked:   # v10.30 human rig: the walk clip already holds the arms forward; add the alternating claw
+			_add("UpperArm.L", CRAWL_ARM_AXIS, CRAWL_ARM_BASE + CRAWL_ARM_SWING * sin(cph))
+			_add("UpperArm.R", CRAWL_ARM_AXIS, CRAWL_ARM_BASE - CRAWL_ARM_SWING * sin(cph))
+			_add("Torso", Vector3.FORWARD, 0.10 * sin(cph))
 		return
 	# reach: both arms swing forward/up toward the player, a little asymmetric
 	if reach > 0.01 and not arms_baked:

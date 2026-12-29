@@ -6,9 +6,9 @@ func after_all():
 	HordeLook.enabled = true
 
 func test_version_is_10_27():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.29.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=39"))
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.29.0"'))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.30.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=40"))
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.30.0"'))
 
 func test_at_least_eight_distinct_walker_archetypes():
 	assert_gte(HordeLook.ARCHETYPES.size(), 8)
