@@ -33,6 +33,10 @@ Pre-release test builds are listed on the [Releases page](https://github.com/Vic
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
+## Status (v10.32.0 — crawler and special sounds)
+
+**v10.32:** Crawlers (and any walker that has lost its legs) now rasp and hiss low to the floor with the drag of a body over tile, and Specials hum with a resonant neon drone that breaks into a short shriek, so you can tell both apart by ear. All six sounds are synthesized from scratch (`tools/gen_audio_v1032.py`, no samples). Version **10.32.0** (code 42). Built on v10.31.
+
 ## Status (v10.31.0 — touch pause clear of the round tally)
 
 **v10.31:** On a touch screen the pause button now sits just right of the health number instead of on top of the round tally in the top-left corner, and the ability line reads "READY" without the keyboard key. Version **10.31.0** (code 41). Built on v10.30.

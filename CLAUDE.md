@@ -43,6 +43,11 @@ compatibility build. Its ideas are ported here as original content.
 - [`AGENTS.md`](AGENTS.md) — Repo rules, Android spec, build/test commands, and report-back format for all agents (Claude, ChatGPT, Grok Bot).
 - [`TASKS.md`](TASKS.md) — Open backlog with acceptance criteria.
 
+## v10.32 notes
+
+- Crawler and special tells (TASKS.md audio item). `UndeadEntry.idle_sound(type, crawling, voice, roll)` picks the idle voice: a Special plays `special_v1032_1..3` (a resonant hum of beating partials 1/2/3/5 with a slow tremolo, torn by a short rising shriek); anything crawling, the Crawler type or a walker after a leg shot, plays `crawl_v1032_1..3` (a deep fry-heavy rattle, a hiss on the out-breath and a floor drag per arm pull), emitted at 0.4 m instead of head height; everyone else keeps `groan_v106_*`. `zombie.gd` uses it for the periodic idle voice only (sprint calls, attacks and rises are unchanged).
+- `tools/gen_audio_v1032.py` writes them. It reuses the v10.6 voice helpers but carries numpy-only `lfilter`/`butter` (RBJ biquads) so it runs without scipy. Measured here: RMS 0.15, peaks 0.70-0.87, spectral centroid about 1.2 kHz (crawl) and 1.0 kHz (special) against 0.55-0.65 kHz for the walker groans. Not listened to by a person yet.
+
 ## v10.31 notes
 
 - Touch pause button: `TouchLayout.PAUSE_AT` (470, 157 in 720p HUD units) puts it just right of the touch health plate, clamped into the safe area. It used to sit in the top-left corner on top of the painted round tally (`hud._draw_deco`, x 24-250, y 14-100). A position the player dragged in Settings > Controls still wins.
