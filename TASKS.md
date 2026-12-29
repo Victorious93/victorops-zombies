@@ -4,10 +4,10 @@ Concrete, self-contained tasks to pick up next. Follow `AGENTS.md` on every PR.
 
 ## Visual & UI Polish
 - [x] v10.28 sharper faces and outfit marks, larger head read, softer magenta halo/rim (merged in #59).
-- [ ] **Far-side diner UPSTAIRS sign readability on Low preset**
+- [x] **Far-side diner UPSTAIRS sign readability on Low preset** (v10.31 check: clear from the diner's far wall on Low and High, no change needed)
   - Verify whether the v10.26 lowered `UPSTAIRS` signs (`StairLook.UP_Y = 2.05`) remain crisp from the far side of the Victory Diner on the Low preset; adjust outline/font size if needed without reintroducing the mid-distance overlap.
   - **Acceptance criteria:** Low-preset far-diner and mid-distance comparisons both clear, `test_v10_26.gd` passes.
-- [ ] **HP plate on touch layouts**
+- [x] **HP plate on touch layouts** (v10.31 check: no overlap at 16:9 High and 20:9 Low; the pause button that covered the round tally moved beside the health plate)
   - Capture and inspect the v10.26 `HpLook` plate on `VOZ_TOUCH=1` (phone portrait/landscape safe margins) to verify zero overlap with touch controls or perk chips.
   - **Acceptance criteria:** Touch screenshot verified on High and Low presets; layout tweak + GUT test if any overlap is found.
 

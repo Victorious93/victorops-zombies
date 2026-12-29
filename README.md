@@ -33,6 +33,10 @@ Pre-release test builds are listed on the [Releases page](https://github.com/Vic
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
+## Status (v10.31.0 — touch pause clear of the round tally)
+
+**v10.31:** On a touch screen the pause button now sits just right of the health number instead of on top of the round tally in the top-left corner, and the ability line reads "READY" without the keyboard key. Version **10.31.0** (code 41). Built on v10.30.
+
 ## Status (v10.30.0 — human zombies crawl)
 
 **v10.30:** Shoot a human walker or runner in the legs and it now drops to a crawl like the other undead: its legs tear off at the hip and it hauls itself along the floor with its arms. Version **10.30.0** (code 40). Built on v10.29.
