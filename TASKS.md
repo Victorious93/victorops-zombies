@@ -3,7 +3,7 @@
 Concrete, self-contained tasks to pick up next. Follow `AGENTS.md` on every PR.
 
 ## Visual & UI Polish
-- [x] v10.28 sharper faces and outfit marks, larger head read, softer magenta halo/rim (PR pending Don OK).
+- [x] v10.28 sharper faces and outfit marks, larger head read, softer magenta halo/rim (merged in #59).
 - [ ] **Far-side diner UPSTAIRS sign readability on Low preset**
   - Verify whether the v10.26 lowered `UPSTAIRS` signs (`StairLook.UP_Y = 2.05`) remain crisp from the far side of the Victory Diner on the Low preset; adjust outline/font size if needed without reintroducing the mid-distance overlap.
   - **Acceptance criteria:** Low-preset far-diner and mid-distance comparisons both clear, `test_v10_26.gd` passes.
