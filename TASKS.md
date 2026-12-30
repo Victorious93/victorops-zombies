@@ -33,7 +33,7 @@ Concrete, self-contained tasks to pick up next. Follow `AGENTS.md` on every PR.
 - [x] **Co-op M1: player list, teammate revive and spectate, 2-bot sim** (v10.33)
 - [x] **Co-op M2: LAN transport (ENet listen server, lobby, join by IP)** (v10.35; INTERNET approved by the owner 2026-12-30; `tools/net_sim.sh` runs in CI: 10 bot rounds over localhost, about 2.1 KB/s down, 0.5 KB/s up)
 - [x] **Co-op M3: gameplay sync** (v10.36: buying, doors, the generator, windows, the crate and power-ups from the joining phone; `tools/net_sim.sh` covers a buy, a door, a revive, a bleed-out and game over)
-- [ ] **Co-op follow-ups:** the Workbench quest, the Pact Stone, the Pulse stun, the Aegis shield, Fortify repairs and Upgrade Pak / gadget floor drops for the joining phone (all host-only today).
+- [x] **Co-op follow-ups** (v10.38): the Workbench quest, the Pact Stone, the Pulse stun, the Aegis shield, Fortify repairs and Upgrade Pak / gadget floor drops work from the joining phone; `tools/net_sim.sh` covers the Aegis, the Pulse and gear drops.
 - [ ] **Co-op M4: phone pass** (two real phones, frame rate, latency smoothing, reconnect, join by QR code)
   - **Acceptance criteria:** the owner plays a full match on two phones.
   - Draft an architecture design doc (`docs/coop_scope.md`) for local LAN / online co-op (lobby, authoritative host vs client sync for wave state, doors, revives, and horde archetype seeds) without blocking single-player polish.

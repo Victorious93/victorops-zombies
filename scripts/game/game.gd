@@ -291,7 +291,11 @@ func net_world() -> Dictionary:
 	doors.sort()
 	return {"doors": doors, "power": facility.power_on, "cranks": facility.cranks, "annex": annex.revealed,
 		"crate_state": int(crate_node.state) if crate_node else 0, "crate_result": crate_node.result if crate_node and crate_node.state != CrateNode.State.IDLE else "",
-		"crate_move": crate_node.move_after if crate_node else false, "crate_spot": crate_mover.current if crate_mover else 0}
+		"crate_move": crate_node.move_after if crate_node else false, "crate_spot": crate_mover.current if crate_mover else 0,
+		"quest_found": _sorted_keys(quest.found), "quest_built": quest.built, "quest_taken": quest.taken, "pact_step": pact.step, "pact_done": pact.done}
+
+static func _sorted_keys(d: Dictionary) -> Array:
+	var k: Array = d.keys(); k.sort(); return k
 
 ## Joining phone: bring the shared world in line with the host's (doors, power, the vault, the crate).
 var net_doors_opened := 0   ## sim report
@@ -311,6 +315,18 @@ func net_apply_world(d: Dictionary) -> void:
 		var lever := map.find_child("Lever", true, false) as Node3D
 		_power_restored(lever if lever else Node3D.new())
 	if d.annex and not annex.revealed: reveal_annex()
+	for part in d.get("quest_found", []):   # v10.38: the Workbench quest and the Pact Stone
+		if quest.found.has(part): continue
+		quest.collect(part); quest_nodes.part_taken(part)
+		hud.banner("%s found  ·  %d / 3" % [WonderQuest.PART_NAMES[part], quest.count()], 2.5, BannerLook.Kind.GOOD)
+	if d.get("quest_built", false) and not quest.built:
+		quest.built = true; quest_nodes.bench_built(); hud.banner("The Gloam Harp is assembled", 3.0, BannerLook.Kind.GOOD)
+	if d.get("quest_taken", false) and not quest.taken:
+		quest.taken = true; quest_nodes.bench_taken()
+	if int(d.get("pact_step", 0)) != pact.step or bool(d.get("pact_done", false)) != pact.done:
+		pact.step = int(d.get("pact_step", 0)); pact.done = bool(d.get("pact_done", false))
+		quest_nodes.stone_step(pact.step, pact.done)
+		if pact.done: hud.banner("PACT SEALED", 4.0, BannerLook.Kind.GOOD)
 	if crate_node == null: return
 	if int(d.crate_spot) != crate_mover.current and int(d.crate_spot) < map.crate_spots.size() and crate_node.state == CrateNode.State.IDLE:
 		_move_crate_to(int(d.crate_spot))
@@ -323,6 +339,30 @@ func net_apply_world(d: Dictionary) -> void:
 	elif hs == CrateNode.State.IDLE and crate_node.state == CrateNode.State.READY:
 		crate_node.close()   # someone took it, or it timed out on the host
 
+## Host: the joining phone's Pulse, Fortify or Aegis, done here where the zombies, boards and health live.
+func net_effect(id: int, kind: int, at: Vector3) -> bool:
+	var p := net_player(id)
+	if p == null or not p.net_driven or p.spectating or over: return false
+	if at.distance_to(p.global_position) > 8.0: return false
+	match kind:
+		NetCodec.Fx.PULSE: emp_blast(at)
+		NetCodec.Fx.FORTIFY: _fortify(p)
+		NetCodec.Fx.AEGIS: p.net_aegis.start()
+	return true
+
+## Joining phone: an Upgrade Pak or gadget case the host dropped, and who took it.
+func net_gear_drop(gid: int, kind: String, id: String, at: Vector3) -> void:
+	spawn_gear_drop(kind, id, at, gid)
+
+func net_gear_pickup(gid: int, taker: int) -> void:
+	for d in gear_drops.duplicate():
+		if int(d.get("gid", 0)) != gid: continue
+		(d.node as Node3D).queue_free(); gear_drops.erase(d)
+		if taker == NetCodec.NO_PLAYER: return
+		if d.kind == "pak": activate_pak(d.id)   # a pak boosts everyone, as on the host
+		elif taker == player.net_id: give_gadget(player, d.id)
+		return
+
 ## Joining phone: a power-up the host dropped, and what became of it.
 func net_drop(did: int, power_id: String, at: Vector3) -> void:
 	_spawn_drop(power_id, at, did)
@@ -334,8 +374,18 @@ func net_pickup(did: int, power_id: String) -> void:
 		(d.node as Node3D).queue_free(); drops.erase(d)
 	if power_id != "": collect_power(power_id)   # timers, ammo and the call-out here; points and kills come from the host
 
-## Joining phone: the host handed this player a weapon (the crate).
+## Joining phone: the host handed this player a weapon (the crate, the Workbench) or a Pact Stone reward.
 func net_give(weapon_id: String) -> void:
+	if weapon_id == "*refill":
+		for s in player.loadout.slots: s.refill()
+		return
+	if weapon_id.begins_with("*perk:"):
+		var pk := weapon_id.trim_prefix("*perk:")
+		if Perks.ALL.has(pk):
+			player.perks[pk] = true; player.set_max_health_from_perks(); player.apply_reload_perk()
+			hud.info("The stone grants %s" % Perks.ALL[pk].name)
+			net.send_inv(player)
+		return
 	var w := Weapons.make(weapon_id)
 	if w == null: return
 	player.loadout.give(w); player.apply_reload_perk()
@@ -601,6 +651,7 @@ func _client_process(dt: float) -> void:
 	_update_grenades(dt)
 	_update_gas(dt)
 	_update_drops(dt)
+	_update_gear(dt)
 	for id in power.update(dt):
 		hud.info("%s wore off" % PowerUps.ALL[id].name); sfx.play("pu_end", -6)
 	round_clock += dt
@@ -1004,6 +1055,7 @@ func on_zombie_killed(z: Zombie, p: Player, headshot: bool, knife := false) -> v
 	if net_client():   # v10.34: the host counted, paid and rolled drops; this phone shows it
 		zombies.erase(z); kills += 1; stats.kills = kills
 		if headshot: stats.headshots += 1
+		paks.on_kill(headshot)   # v10.38: kills keep a running Upgrade Pak going here as on the host
 		if z.ztype == "brute": stats.elites += 1
 		if p == player:
 			hud.kill_feed(headshot); hud.hitmarker(true, headshot, false); sfx.play("kill_confirm", -10)
@@ -1398,7 +1450,9 @@ func use_bench(p: Player) -> void:
 	elif quest.take():
 		quest_nodes.bench_taken()
 		var w := Weapons.make(Weapons.QUEST_WONDER)
-		p.loadout.give(w); p.apply_reload_perk(); sfx.play("buy", -4); hud.info("Got the Gloam Harp!")
+		p.loadout.give(w); p.apply_reload_perk()
+		if p.net_driven and net_host(): net.send_give(p.net_id, w.id)   # v10.38: the Harp goes to that phone
+		else: sfx.play("buy", -4); hud.info("Got the Gloam Harp!")
 	elif not quest.has_all():
 		_deny("Find the missing parts")
 
@@ -1415,12 +1469,17 @@ func use_pact(p: Player) -> void:
 func _seal_pact() -> void:
 	quest_nodes.stone_step(pact.step, true)
 	hud.banner("PACT SEALED", 4.0, BannerLook.Kind.GOOD); announce("ann_sealed_v7", 0.8)
-	player.economy.points += PactStone.REWARD_POINTS
-	for s in player.loadout.slots: s.refill()
-	for id in ["ironhide", "quickhand", "marksman", "lazarus"]:
-		if not player.perks.has(id) and Perks.ALL.has(id):
-			player.perks[id] = true; player.set_max_health_from_perks(); player.apply_reload_perk()
-			hud.info("The stone grants %s" % Perks.ALL[id].name); break
+	for q in players:   # v10.38: every player in the match is rewarded (it was the local player only)
+		if not is_instance_valid(q) or q.spectating: continue
+		q.economy.points += PactStone.REWARD_POINTS
+		for s in q.loadout.slots: s.refill()
+		if q.net_driven and net_host(): net.send_give(q.net_id, "*refill")
+		for id in ["ironhide", "quickhand", "marksman", "lazarus"]:
+			if not q.perks.has(id) and Perks.ALL.has(id):
+				q.perks[id] = true; q.set_max_health_from_perks(); q.apply_reload_perk()
+				if q.net_driven and net_host(): net.send_give(q.net_id, "*perk:" + id)
+				elif q == player: hud.info("The stone grants %s" % Perks.ALL[id].name)
+				break
 
 func bark(text: String) -> void:
 	hud.bark(text)
@@ -1440,15 +1499,24 @@ func use_ability(p: Player) -> void:
 			sfx.play("bass_drop")
 			hud.info("%s!" % p.cdef.ability_name)
 		"fortify":
-			var total := 0
-			for w in map.windows.values(): total += w.bar.repair_all(); w.refresh()
-			if total == 0:
-				hud.info("Nothing to repair"); return
-			p.economy.on_repair(total)
-			sfx.play("plank_place")
-			hud.info("%s: +%d planks" % [p.cdef.ability_name, total])
+			if net_client():   # v10.38: the host owns the boards (and pays for them)
+				net.send_effect(NetCodec.Fx.FORTIFY, p.global_position)
+				sfx.play("plank_place"); hud.info("%s!" % p.cdef.ability_name)
+			else:
+				var total := _fortify(p)
+				if total == 0:
+					hud.info("Nothing to repair"); return
+				sfx.play("plank_place")
+				hud.info("%s: +%d planks" % [p.cdef.ability_name, total])
 	p.ability_cd = p.cdef.ability_cooldown
 	p.add_trauma(0.4)
+
+## Fortify: every window fully boarded, paid as repairs to the player who used it. Returns boards added.
+func _fortify(p: Player) -> int:
+	var total := 0
+	for w in map.windows.values(): total += w.bar.repair_all(); w.refresh()
+	if total > 0: p.economy.on_repair(total)
+	return total
 
 # ---------------------------------------------------------------- interactions
 func _deny(msg: String) -> void:
@@ -1750,7 +1818,11 @@ func status_lines() -> Array:
 	return out
 
 # ---------------------------------------------------------------- v7.13 upgrade paks + backpack gadgets
-func spawn_gear_drop(kind: String, id: String, at: Vector3) -> void:
+var _next_gid := 1
+func spawn_gear_drop(kind: String, id: String, at: Vector3, gid := 0) -> void:
+	if gid == 0:
+		gid = _next_gid; _next_gid = _next_gid % 65535 + 1
+		if net_host(): net.send_gear_drop(gid, kind, id, at)   # v10.38: the joining phone sees it too
 	var d: Dictionary = UpgradePaks.ALL[id] if kind == "pak" else Backpack.GADGETS[id]
 	var root := Node3D.new(); add_child(root); root.global_position = at + Vector3.UP * 0.9
 	var mi := MeshInstance3D.new()
@@ -1763,7 +1835,7 @@ func spawn_gear_drop(kind: String, id: String, at: Vector3) -> void:
 	var icon := Label3D.new(); icon.text = d.icon; icon.font_size = 80; icon.pixel_size = 0.004; icon.position.y = 0.45
 	icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED; icon.modulate = d.color; icon.outline_size = 14; root.add_child(icon)
 	var gl := OmniLight3D.new(); gl.light_color = d.color; gl.light_energy = 1.2; gl.omni_range = 2.5; root.add_child(gl)
-	gear_drops.append({node = root, kind = kind, id = id, life = PowerUps.PICKUP_LIFE}); _stat("drop:" + kind)
+	gear_drops.append({node = root, kind = kind, id = id, life = PowerUps.PICKUP_LIFE, gid = gid}); _stat("drop:" + kind)
 	sfx.play_at("pu_spawn", root.global_position, -6, 1.3)
 
 func activate_pak(id: String) -> void:
@@ -1791,8 +1863,12 @@ func use_gadget(p: Player, slot := -1) -> void:
 	var fwd := -p.cam.global_basis.z; fwd.y = 0; fwd = fwd.normalized()
 	match id:
 		"sentry": deploy_sentry(p.global_position + fwd * 2.6)
-		"aegis": raise_aegis()
-		"pulse": emp_blast(p.global_position + fwd * 3.0)
+		"aegis":
+			raise_aegis()
+			if net_client(): net.send_effect(NetCodec.Fx.AEGIS, p.global_position)   # v10.38: the host's copy is shielded too
+		"pulse":
+			emp_blast(p.global_position + fwd * 3.0)
+			if net_client(): net.send_effect(NetCodec.Fx.PULSE, p.global_position + fwd * 3.0)   # v10.38: stuns the host's zombies
 
 func deploy_sentry(at: Vector3) -> Dictionary:
 	# v7.14: bigger, readable pod (SentryModel): tripod, armoured twin-barrel head, status bar, beacon, ring
@@ -1815,8 +1891,12 @@ func raise_aegis() -> void:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		dome.mesh = sm; dome.material_override = m; dome.position.y = 0.9; player.add_child(dome)
 
-## Damage after the Aegis Bubble (0 while it holds).
-func aegis_filter(d: float) -> float:
+## Damage after the Aegis Bubble (0 while it holds). v10.38: the shield is the local player's; a player on
+## another phone has their own (`Player.net_aegis`, raised by their EFFECT), and bot teammates have none.
+func aegis_filter(d: float, p = null) -> float:
+	if p != null and p != player:
+		if not p.net_driven or not p.net_aegis.up() or d <= 0.0: return d
+		return p.net_aegis.absorb(d)
 	if not aegis.up() or d <= 0.0: return d
 	var out := aegis.absorb(d)
 	if sfx: sfx.play("shield_hit_v13", -4, randf_range(0.95, 1.05))
@@ -1862,13 +1942,19 @@ func _update_gear(dt: float) -> void:
 		var sec := ceili(paks.time_left)
 		if sec != _pak_warn_s: _pak_warn_s = sec; sfx.play("pak_warn_v13", -6)
 	if aegis.update(dt): _drop_aegis()
+	for q in players:
+		if q != player and q.net_driven: q.net_aegis.update(dt)
 	for e in sentries.duplicate(): _tick_sentry(e, dt)
 	for d in gear_drops.duplicate():
 		d.life -= dt
 		var n: Node3D = d.node
 		n.rotation.y += dt * 2.0
 		n.visible = d.life > 6.0 or fmod(d.life, 0.4) > 0.15
-		if d.life <= 0.0: n.queue_free(); gear_drops.erase(d); continue
+		if d.life <= 0.0:
+			n.queue_free(); gear_drops.erase(d)
+			if net_host(): net.send_gear_pickup(int(d.get("gid", 0)), NetCodec.NO_PLAYER)
+			continue
+		if net_client(): continue   # v10.38: the host decides who picks it up
 		var taker: Player = null
 		for q in players:
 			if not _alive(q) or q.is_downed: continue
@@ -1879,6 +1965,7 @@ func _update_gear(dt: float) -> void:
 		if d.kind == "pak": activate_pak(d.id)
 		else: _stat("pickup:gadget")
 		n.queue_free(); gear_drops.erase(d)
+		if net_host(): net.send_gear_pickup(int(d.get("gid", 0)), taker.net_id)
 
 func _tick_sentry(e: Dictionary, dt: float) -> void:
 	var st: Backpack.Sentry = e.s

@@ -110,6 +110,7 @@ var net_interp := NetInterp.new()
 var net_clock := NetInterp.Clock.new()   ## host only: that phone's clock, from its moves
 var net_pitch := 0.0
 var net_flags := 0
+var net_aegis := Backpack.Aegis.new()   ## v10.38 host: the shield a player on another phone raised
 var times := {"down": 0, "revived": 0, "bled_out": 0}   ## v10.35 sim report: what happened to this player
 
 func _ready() -> void:
@@ -536,7 +537,7 @@ func take_damage(d: float, from := Vector3.INF) -> void:
 	if game.has_method("net_client") and game.net_client(): return   # v10.34: the host owns everyone's health
 	if game.god_mode: d = 0.0
 	if d > 0.0 and since_hit < HIT_GRACE: return
-	d = game.aegis_filter(d)
+	d = game.aegis_filter(d, self)
 	if d <= 0.0: return
 	var had := armor.value
 	health -= armor.absorb(d)

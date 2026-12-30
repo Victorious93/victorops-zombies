@@ -8,6 +8,21 @@ the INTERNET permission on 2026-12-30, and two phones on one Wi-Fi can now play 
 host's address; the QR code moves to M4 because scanning needs the camera). Single-player polish continues in
 parallel and is never blocked by it.
 
+### Follow-ups as built (v10.38)
+
+- The Workbench parts, the bench and the Pact Stone are shared machines now (the host runs them for the
+  joining phone's player); WORLD also carries the parts found, built and taken, and the Pact step. The Gloam
+  Harp goes to whoever takes it (GIVE). A sealed Pact now rewards every player in play (points, full ammo and
+  the first missing perk); it used to reward only the host's player.
+- A joining phone's Pulse, Fortify and Aegis are sent as EFFECT and done on the host: the Pulse stuns the
+  host's zombies, Fortify boards every window and pays that player, the Aegis shields the host's copy of
+  that player (`Player.net_aegis`). The Aegis is now per player: before, the host's shield also covered bot
+  teammates.
+- Upgrade Pak and gadget cases appear on both phones (GEAR_DROP / GEAR_PICKUP). The host decides who takes
+  one; a pak boosts everyone, a gadget goes to the taker's bag. Kills keep a pak running on both phones.
+- `NetCodec.PROTOCOL` is 3. Nothing is host-only any more. Not tested by the bots: the Workbench quest and the
+  Pact Stone from the joining phone, and Fortify (the bots' character has a different ability).
+
 ### M3 as built (v10.36)
 
 - Every machine is marked in `Game.add_interactable(..., net_kind)`. **Personal** ones (wall guns and ammo,
@@ -18,9 +33,8 @@ parallel and is never blocked by it.
   for something to offer); the host sends the shared world back (WORLD: open doors, power, the Sealed Annex,
   the crate's state and spot) and the crate's gun to whoever took it (GIVE). Power-ups appear on both phones
   (DROP / PICKUP); the host decides who picks one up and both play its effect.
-- **Still host-only:** the Workbench quest and the Pact Stone (not offered on a joining phone), the Pulse
-  gadget's stun and the Aegis shield (they only act on the host's copy), the Fortify ability's repairs, and
-  the Upgrade Pak and gadget floor drops.
+- **Still host-only in v10.36** (moved over in v10.38, below): the Workbench quest, the Pact Stone, the Pulse
+  stun, the Aegis shield, Fortify repairs, and the Upgrade Pak and gadget floor drops.
 - A Phantom crate refund now goes to whoever paid for the roll (it always went to the host before).
 - Checked by `tools/net_sim.sh`: the joining bot opens a door through the host and buys its own rifle (the
   host takes the points), and a second short run knocks both players down so both phones end the match.

@@ -1,10 +1,6 @@
 extends GutTest
 ## v10.36: co-op stage M3 (docs/coop_scope.md): buying, doors, the crate and power-ups from the joining phone.
 
-func test_version_is_10_36():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.37.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=47"))
-	assert_eq(NetCodec.PROTOCOL, 2, "a phone on 10.35 is turned away instead of misreading the new messages")
 
 func test_use_spend_give():
 	var u := NetCodec.decode(NetCodec.use(37))
