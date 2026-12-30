@@ -315,7 +315,7 @@ func _make_window(p: Vector2, along_x: bool, g: Dictionary) -> void:
 	collider(Vector3(g.w, 1.4, T) if along_x else Vector3(T, 1.4, g.w), Vector3(p.x, 1.65, p.y), 0.0, 8)
 	game.add_interactable(w.center() - Vector3(outv.x, 0, outv.y) * 0.6, 2.0,
 		func(pl): return "Hold to rebuild barricade (+%d points)" % Economy.REPAIR if w.bar.hp < w.bar.max_hp() else "",
-		func(pl): game.repair_window(pl, w), true)
+		func(pl): game.repair_window(pl, w), true, "shared")
 	# a dim cool light outside to silhouette whatever is climbing in
 	var ol := OmniLight3D.new(); ol.light_color = Color(0.45, 0.55, 0.75); ol.light_energy = 0.8; ol.omni_range = 6
 	ol.position = Vector3(p.x + outv.x * 3, 2.5, p.y + outv.y * 3); add_child(ol)
@@ -356,9 +356,9 @@ func _make_door(p: Vector2, along_x: bool, g: Dictionary) -> void:
 		l.position = (Vector3(0, 0.7, 0.18 * side) if along_x else Vector3(0.18 * side, 0.7, 0))
 		l.rotation.y = rot + (0.0 if side > 0 else PI)
 		body.add_child(l)
-	game.add_interactable(Vector3(p.x, 1.0, p.y), 2.4,
+	game.door_its[g.id] = game.add_interactable(Vector3(p.x, 1.0, p.y), 2.4,
 		func(pl): return "" if facility_open(g.id) else Game.price_text(pl.economy.points, "Open %s" % d.label, d.cost),
-		func(pl): game.buy_door(pl, g.id))
+		func(pl): game.buy_door(pl, g.id), false, "shared")
 
 ## Shattered shop window: you can see through it but not pass or shoot through (jagged glass, bars and
 ## plywood). Purely scenery: zombies only enter through the boarded WindowBarricade openings.
@@ -1133,7 +1133,7 @@ func _place_machines() -> void:
 	# v10 power objective: hold USE to crank the starter (Facility.POWER_CRANKS pulls)
 	game.add_interactable(Vector3(3, 1.0, -23.3), 2.2,
 		func(pl): return game.crank_prompt(pl),
-		func(pl): game.crank_power(lever), true)
+		func(pl): game.crank_power(lever), true, "shared")
 	_power_cues()
 	_generator_fx()
 	# Mystery Crate: starts in the Lab, relocates between these spots
@@ -1149,7 +1149,7 @@ func _place_machines() -> void:
 	var marker := label("MYSTERY CRATE\n%d  ·  random weapon" % game.crate.cost, Vector3(0, 2.3, 0), 0.0, 40, Color(0.5, 0.9, 1.0))
 	marker.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	remove_child(marker); crate.add_child(marker)
-	game.crate_it = game.add_interactable(Vector3.ZERO, 2.2, func(pl): return game.crate_prompt(pl), func(pl): game.use_crate(pl))
+	game.crate_it = game.add_interactable(Vector3.ZERO, 2.2, func(pl): return game.crate_prompt(pl), func(pl): game.use_crate(pl), false, "shared")
 	move_crate(crate_spots[0][0], crate_spots[0][1])
 	# Wall-buys
 	# Armory (menu): the chosen starter gun hangs in the spawn room; the others take the remaining spots.

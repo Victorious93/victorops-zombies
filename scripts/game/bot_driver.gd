@@ -139,6 +139,7 @@ func _physics_process(dt: float) -> void:
 var _mate_round := 0
 func _teammate_tick(p: Player, dt: float) -> void:
 	if game.over or p.spectating: return
+	if game.net_client() and _client_door(p, dt): return
 	if game.round != _mate_round: _mate_round = game.round; _shop()
 	var bi: Dictionary = p.bot_input
 	bi.fire = false; bi.mv = Vector2.ZERO; bi.ads = false; bi.sprint = false; bi.use = false
@@ -186,18 +187,45 @@ func _revive_mate(p: Player) -> bool:
 	bi.fire = false
 	return true
 
-## v10.34 CI (VOZ_NET_DOWNS="2:revive,4:bleed"): at the start of those rounds the host knocks the other phone's
+## v10.36 CI (VOZ_NET_CLIENT_DOOR=<round>): in that round the joining bot walks up to a closed door it can
+## afford and asks the host to open it (a shared machine), then goes back to the start room.
+var _door_state := 0      ## 0 waiting, 1 standing at the door, 2 done
+var _door_t := 0.0
+var _door_id := ""
+func _client_door(p: Player, dt: float) -> bool:
+	if _door_state == 2 or not OS.has_environment("VOZ_NET_CLIENT_DOOR"): return false
+	if game.round < int(OS.get_environment("VOZ_NET_CLIENT_DOOR")) or p.is_downed: return false
+	if _door_state == 0:
+		for id in game.door_its:
+			if id != "east" and not game.facility.open_doors.get(id, false) and p.economy.points >= int(Facility.DOORS[id].cost):
+				_door_id = id; break
+		if _door_id == "": return false   # nothing affordable yet: try again next frame
+		var it: Dictionary = game.door_its[_door_id]
+		p.global_position = Vector3(it.pos.x, 0.1, it.pos.z) + Vector3(0.6, 0, 0.6); p.velocity = Vector3.ZERO
+		_door_state = 1; _door_t = 0.0
+		print("[net] r%d joining bot walks to the %s door" % [game.round, _door_id])
+	_door_t += dt
+	var bi: Dictionary = p.bot_input
+	bi.mv = Vector2.ZERO; bi.fire = false; bi.use = false
+	if _door_t > 1.0 and _door_t - dt <= 1.0: game.net.send_use(game.door_its[_door_id].idx)
+	if _door_t > 2.5:
+		print("[net] door %s open on this phone: %s" % [_door_id, str(game.facility.open_doors.get(_door_id, false))])
+		p.global_position = Vector3(1.2, 0.1, 3.0); _door_state = 2
+	return true
+
+## v10.35 CI (VOZ_NET_DOWNS="2:revive,4:bleed"): at the start of those rounds the host knocks the other phone's
 ## player down; "revive" lets this bot revive them, "bleed" keeps it away so they bleed out, spectate and
-## come back next round. Both phones then report what they saw.
+## come back next round; "wipe" (v10.36) knocks both players down with no help, so the match ends for both.
 var _no_revive_until := 0
 func _net_scripted_down(r: int) -> void:
 	for item in OS.get_environment("VOZ_NET_DOWNS").split(",", false):
 		var kv := item.split(":")
 		if kv.size() != 2 or int(kv[0]) != r: continue
 		for q in game.players:
-			if q.net_driven and not q.spectating and not q.is_downed:
-				q.since_hit = 99.0; q.take_damage(1e6); print("[net] r%d knocked the other phone's player down (%s)" % [r, kv[1]])
+			if (q.net_driven or kv[1] == "wipe") and not q.spectating and not q.is_downed:
+				q.since_hit = 99.0; q.take_damage(1e6); print("[net] r%d knocked %s down (%s)" % [r, "the other phone's player" if q.net_driven else "this bot", kv[1]])
 		if kv[1] == "bleed": _no_revive_until = r + 1
+		if kv[1] == "wipe": _no_revive_until = 9999   # everyone down, nobody helps: the team is out
 
 func _instrument(p: Player, dt: float) -> void:
 	if game.intermission > 0.0: return
@@ -288,7 +316,6 @@ func _go_pickup(p: Player, nearest: float) -> void:
 func _shop() -> void:
 	var p := me()
 	if p.is_downed or p.spectating: return
-	if game.net_client(): return   # v10.34: shops are host-only in co-op stage M2
 	# a typical first game: open the lab around round 4 and throw the power for perks
 	if lead and game.round >= 4 and not game.facility.power_on and p.economy.points >= 1300:
 		if not game.facility.open_doors.has("east"):
@@ -301,17 +328,17 @@ func _shop() -> void:
 	for id in ["rifle"]:
 		var i := p.loadout.has(id)
 		if i < 0 and p.economy.points >= Weapons.WALL_PRICES[id] + 200 and (game.round >= 2):
-			game.buy_wall(p, id); print("[sim] r%d bought %s" % [game.round, id]); return
+			game.personal_use(p, func(): game.buy_wall(p, id)); print("[sim] r%d bought %s" % [game.round, id]); return
 		if i >= 0 and p.loadout.slots[i].reserve < p.loadout.slots[i].max_reserve() / 3 and p.economy.points >= Weapons.ammo_price(id):
-			game.buy_wall(p, id)
+			game.personal_use(p, func(): game.buy_wall(p, id))
 	for i in p.loadout.slots.size():
 		if p.loadout.slots[i].weapon.id != "sidearm" and p.loadout.current != i:
 			p.swap()
 	if want_locker(p.economy.points, game.round, _bag_full(p)):
-		game.use_tech_locker(p); print("[sim] r%d tech locker -> bag %s" % [game.round, str(p.backpack.slots)])
+		game.personal_use(p, func(): game.use_tech_locker(p)); print("[sim] r%d tech locker -> bag %s" % [game.round, str(p.backpack.slots)])
 	for perk in ["ironhide", "lazarus"]:
 		if game.facility.power_on and not p.perks.has(perk) and p.economy.points >= Perks.ALL[perk].cost + 300:
-			game.buy_perk(p, perk); print("[sim] r%d bought %s -> perks %s" % [game.round, perk, str(p.perks.keys())])
+			game.personal_use(p, func(): game.buy_perk(p, perk)); print("[sim] r%d bought %s -> perks %s" % [game.round, perk, str(p.perks.keys())])
 
 func _bag_full(p: Player) -> bool:
 	for sl in p.backpack.slots:
@@ -335,6 +362,7 @@ func _finish() -> void:
 		var bw: Dictionary = game.net.bandwidth(); var st: Dictionary = game.net.stats
 		for q in game.players:
 			if q.net_driven: lines.append("other phone's player: downs %d · revived %d · bled out %d" % [q.times.down, q.times.revived, q.times.bled_out])
+		lines.append("other phone's purchases: shared uses %d (dropped %d) · spends %d totaling %d · crate gives %d · world updates %d" % [st.uses_applied, st.uses_dropped, st.spends, st.spent, st.gives, st.worlds])
 		lines.append("co-op net: remote hits applied %d (dropped %d) · moves %d · snapshots %d · largest snapshot %d B · bad packets %d · down %.2f KB/s · up %.2f KB/s (payload per game second) · ENet out %.2f KB/s · in %.2f KB/s" % [
 			st.hits_applied, st.hits_dropped, st.moves, st.snaps, st.max_snap, st.bad, bw.down_kbps, bw.up_kbps, bw.wire_out_kbps, bw.wire_in_kbps])
 	lines.append("gear used: %s" % str(game.gear_stats))

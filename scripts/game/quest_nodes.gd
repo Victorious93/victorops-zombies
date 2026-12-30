@@ -23,7 +23,7 @@ func build(p_game, p_map: FacilityMap) -> void:
 		n.add_child(l)
 		part_nodes[part] = n
 		game.add_interactable(n.position, 1.6, func(_p): return "" if q.found.has(part) else "Pick up %s" % WonderQuest.PART_NAMES[part],
-			func(pl): game.collect_part(pl, part))
+			func(pl): game.collect_part(pl, part), false, "host")
 	# workbench
 	var b := Node3D.new(); b.position = WonderQuest.BENCH; add_child(b)
 	map.box(Vector3(1.8, 0.9, 0.7), Vector3(0, 0.45, 0), map.mats.metal, true, 1, b)
@@ -36,7 +36,7 @@ func build(p_game, p_map: FacilityMap) -> void:
 		b.add_child(ghost); bench_slots[part] = ghost; i += 1
 	bench_gun = ModelLib.gun("raygun")
 	bench_gun.position = Vector3(0, 1.15, 0); bench_gun.visible = false; b.add_child(bench_gun)
-	game.add_interactable(WonderQuest.BENCH + Vector3(0, 0, 0.6), 1.9, func(_p): return q.prompt(), func(pl): game.use_bench(pl))
+	game.add_interactable(WonderQuest.BENCH + Vector3(0, 0, 0.6), 1.9, func(_p): return q.prompt(), func(pl): game.use_bench(pl), false, "host")
 	# Pact Stone: a dark monolith with a rune strip that brightens with every step
 	var s := Node3D.new(); s.position = WonderQuest.STONE; add_child(s)
 	var rock := StandardMaterial3D.new(); rock.albedo_color = Color(0.12, 0.11, 0.13); rock.roughness = 1.0
@@ -51,7 +51,7 @@ func build(p_game, p_map: FacilityMap) -> void:
 	stone_light.omni_range = 4.0; stone_light.position = Vector3(0, 1.5, 0.8); s.add_child(stone_light)
 	var ls := map.label("PACT STONE", WonderQuest.STONE + Vector3(0, 2.6, 0), 0.0, 36, Color(1, 0.35, 0.3))
 	ls.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	game.add_interactable(WonderQuest.STONE, 2.0, func(_p): return game.pact.prompt(), func(pl): game.use_pact(pl))
+	game.add_interactable(WonderQuest.STONE, 2.0, func(_p): return game.pact.prompt(), func(pl): game.use_pact(pl), false, "host")
 
 func _part_mesh(part: String, k: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

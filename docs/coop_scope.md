@@ -2,10 +2,28 @@
 
 Status: **approved by the owner on 2026-12-29 with all six recommended choices** (section 9): local Wi-Fi
 first, one phone hosts, 2 players first, join by IP or QR code, per-player points, teammate revive plus
-spectate. **M1 is done in v10.33** (one process, no network). **M2 is done in v10.35**: the owner said yes to
+spectate. **M1 is done in v10.33** (one process, no network). **M3 is done in v10.36** (buying, doors, the
+crate and power-ups from the joining phone; see below). **M2 is done in v10.35**: the owner said yes to
 the INTERNET permission on 2026-12-30, and two phones on one Wi-Fi can now play together (join by typing the
 host's address; the QR code moves to M4 because scanning needs the camera). Single-player polish continues in
 parallel and is never blocked by it.
+
+### M3 as built (v10.36)
+
+- Every machine is marked in `Game.add_interactable(..., net_kind)`. **Personal** ones (wall guns and ammo,
+  perks, armour, the Tech Locker, the Forge, the Rift Bench) run on the phone that uses them; a joining phone
+  sends the points it spent (SPEND, acked in the snapshot so its shown points never jump back) and its perks
+  and armour (INV), which the host needs for health cap, self-revive and damage soak. **Shared** ones (doors,
+  the generator, windows, the Mystery Crate) run on the host for that player (USE, checked for reach and
+  for something to offer); the host sends the shared world back (WORLD: open doors, power, the Sealed Annex,
+  the crate's state and spot) and the crate's gun to whoever took it (GIVE). Power-ups appear on both phones
+  (DROP / PICKUP); the host decides who picks one up and both play its effect.
+- **Still host-only:** the Workbench quest and the Pact Stone (not offered on a joining phone), the Pulse
+  gadget's stun and the Aegis shield (they only act on the host's copy), the Fortify ability's repairs, and
+  the Upgrade Pak and gadget floor drops.
+- A Phantom crate refund now goes to whoever paid for the roll (it always went to the host before).
+- Checked by `tools/net_sim.sh`: the joining bot opens a door through the host and buys its own rifle (the
+  host takes the points), and a second short run knocks both players down so both phones end the match.
 
 ### M2 as built (v10.35)
 

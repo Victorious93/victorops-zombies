@@ -195,7 +195,7 @@ func _show_coop() -> void:
 	t.add_theme_font_size_override("font_size", 38); t.add_theme_color_override("font_color", Color(0.3, 0.95, 1.0)); v.add_child(t)
 	var how := Label.new(); how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	how.custom_minimum_size = Vector2(900, 0); how.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	how.text = "Two phones on the same Wi-Fi. One taps Host and reads out its address; the other types it and taps Join. Shops, doors and the crate only work on the host phone in this test."
+	how.text = "Two phones on the same Wi-Fi. One taps Host and reads out its address; the other types it and taps Join. Both phones need the same version. The Workbench and the Pact Stone work on the host phone only for now."
 	how.add_theme_font_size_override("font_size", 21); v.add_child(how)
 	var status := Label.new(); status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.custom_minimum_size = Vector2(900, 0); status.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1522,6 +1522,10 @@ func _net_sim(n: int) -> void:
 	var nc: Dictionary = game.net_counts
 	print("[net] client: downs %d · revived %d · bled out %d · back %d" % [nc.downs, nc.revived, nc.bled_out, nc.back])
 	print("[net] this phone's player: downs %d · revived %d · bled out %d" % [game.player.times.down, game.player.times.revived, game.player.times.bled_out])
+	var guns: Array = []
+	for sl in game.player.loadout.slots: guns.append(sl.weapon.id)
+	print("[net] this phone's purchases: spends %d totaling %d · doors opened by the host's word %d · world updates %d · guns %s · perks %s" % [net.stats.spends, net.stats.spent, game.net_doors_opened, net.stats.worlds, str(guns), str(game.player.perks.keys())])
+	print("[net] this phone: power-ups seen %d · game over seen %s" % [int(net.stats.get("drops", 0)), str(game.over)])
 	var ok: bool = net.end_reason == NetCodec.End.SIM_DONE and game.round >= n and net.stats.hits_sent > 0 and net.stats.bad == 0
 	get_tree().quit(0 if ok else 2)
 

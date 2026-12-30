@@ -48,7 +48,15 @@ var end_reason := -1           ## joining phone: why the host ended the match (N
 
 # numbers for the sim report and the bandwidth check (docs/coop_scope.md section 4)
 var stats := {"payload_out": 0, "payload_in": 0, "wire_out": 0, "wire_in": 0, "snaps": 0, "moves": 0,
-	"hits_sent": 0, "hits_applied": 0, "hits_dropped": 0, "spawns": 0, "kills": 0, "bad": 0, "max_snap": 0}
+	"hits_sent": 0, "hits_applied": 0, "hits_dropped": 0, "spawns": 0, "kills": 0, "bad": 0, "max_snap": 0,
+	"uses_sent": 0, "uses_applied": 0, "uses_dropped": 0, "spends": 0, "spent": 0, "worlds": 0, "gives": 0}
+
+# v10.36 co-op M3
+var _spend_seq := 0
+var _pending_spend: Array = []   ## joining phone: [[seq, amount]] the host has not acked yet
+var _spend_ack := {}             ## host: player id -> last spend seq applied
+var _inv_sig := ""
+var _world_sig := ""
 
 var _look_log := OS.has_environment("VOZ_NET_LOOKS")   ## CI: both phones print each zombie's look to compare
 
@@ -197,6 +205,7 @@ func _handle(from: int, data: PackedByteArray) -> void:
 func attach(g) -> void:
 	game = g; game_time = 0.0; zmap = {}; _next_nid = 1; _tick = 0; _move_seq = 0; _last_tick = -1; _last_move = {}
 	clock = NetInterp.Clock.new(); end_reason = -1
+	_spend_seq = 0; _pending_spend = []; _spend_ack = {}; _inv_sig = ""; _world_sig = ""
 	g.auto_pause = false; g.allow_tutorial = false
 	g.player.net_id = my_id
 	g.player.global_position = Vector3(1.2 * my_id, 0.1, 3.0)
@@ -205,7 +214,7 @@ func attach(g) -> void:
 	if _look_log: print("[map] quest ", g.quest.chosen, " crate ", g.crate_mover.current, " uses ", g.crate_mover.uses_left, " windows ", g.map.windows.size())
 	if is_client():
 		g.auto_rounds = false
-		g.hud.info("Wi-Fi co-op test: shops, doors and the crate work on the host phone only for now", 8.0)
+		g.hud.info("Wi-Fi co-op test: the Workbench and the Pact Stone are on the host phone only for now", 8.0)
 
 # ---------------------------------------------------------------------------------------- host side
 func _host_handle(from: int, d: Dictionary) -> void:
@@ -239,6 +248,19 @@ func _host_handle(from: int, d: Dictionary) -> void:
 			if not started or not _peer_ids.has(from) or game == null: return
 			if game.net_hit(_peer_ids[from], d): stats.hits_applied += 1
 			else: stats.hits_dropped += 1
+		NetCodec.T.USE:
+			if not started or not _peer_ids.has(from) or game == null: return
+			if game.net_use(_peer_ids[from], d.idx): stats.uses_applied += 1
+			else: stats.uses_dropped += 1
+		NetCodec.T.SPEND:
+			if not started or not _peer_ids.has(from) or game == null: return
+			var sid: int = _peer_ids[from]
+			if d.seq <= int(_spend_ack.get(sid, 0)): return
+			_spend_ack[sid] = d.seq
+			game.net_spend(sid, d.amount); stats.spends += 1; stats.spent += d.amount
+		NetCodec.T.INV:
+			if not started or not _peer_ids.has(from) or game == null: return
+			game.net_inv(_peer_ids[from], d)
 		_:
 			stats.bad += 1
 
@@ -276,6 +298,11 @@ func end_sim() -> void:
 
 func _send_snaps() -> void:
 	_tick += 1
+	var wd: Dictionary = game.net_world()
+	var ws := str(wd)
+	if ws != _world_sig:
+		_world_sig = ws; stats.worlds += 1
+		_broadcast(NetCodec.world(wd), true)
 	var planks: Array = []
 	var wids: Array = game.map.windows.keys(); wids.sort()
 	for wid in wids: planks.append((game.map.windows[wid] as WindowBarricade).bar.planks())
@@ -301,11 +328,23 @@ func _send_snaps() -> void:
 		var flags := (NetCodec.S_INTERMISSION if game.intermission > 0.0 else 0) | (NetCodec.S_OVER if game.over else 0)
 		var bleed: float = me.last_stand.left if me.is_downed else 0.0
 		var data := NetCodec.snap({"tick": _tick, "t": game_time, "round": game.round, "flags": flags,
-			"you": {"points": me.economy.points, "health": me.health, "max_health": me.max_health, "bleed": bleed},
+			"you": {"points": me.economy.points, "health": me.health, "max_health": me.max_health, "bleed": bleed,
+				"spend_ack": int(_spend_ack.get(me.net_id, 0)), "armor": me.armor.value},
 			"players": ps, "zombies": zl, "planks": planks})
 		stats.max_snap = maxi(stats.max_snap, data.size())
 		stats.snaps += 1
 		_send(pid, data, false)
+
+func send_drop(did: int, power_id: String, at: Vector3) -> void:
+	_broadcast(NetCodec.drop(did, power_id, at), true)
+
+func send_pickup(did: int, power_id: String) -> void:
+	_broadcast(NetCodec.pickup(did, power_id), true)
+
+## Host: a weapon for the player on another phone (the crate).
+func send_give(id: int, weapon_id: String) -> void:
+	for pid in _peer_ids:
+		if _peer_ids[pid] == id: _send(pid, NetCodec.give(weapon_id), true); stats.gives += 1
 
 static func _pflags(q) -> int:
 	return (NetCodec.P_DOWNED if q.is_downed else 0) | (NetCodec.P_SPECTATING if q.spectating else 0) | (NetCodec.P_CROUCHED if q.crouched else 0) | (NetCodec.P_USE if q.use_held else 0)
@@ -345,6 +384,14 @@ func _client_handle(_from: int, d: Dictionary) -> void:
 			z.explosive_hit = (d.flags & NetCodec.H_EXPLOSIVE) != 0
 			z.knifed = (d.flags & NetCodec.H_KNIFE) != 0
 			z.die(game.net_player(d.killer), (d.flags & NetCodec.H_HEAD) != 0, d.force, d.dmg)
+		NetCodec.T.WORLD:
+			if game: stats.worlds += 1; game.net_apply_world(d)
+		NetCodec.T.GIVE:
+			if game: stats.gives += 1; game.net_give(d.weapon)
+		NetCodec.T.DROP:
+			if game: stats.drops = int(stats.get("drops", 0)) + 1; game.net_drop(d.did, d.power, d.pos)
+		NetCodec.T.PICKUP:
+			if game: game.net_pickup(d.did, d.power)
 		NetCodec.T.LEFT:
 			if game: game.net_player_left(d.id)
 		NetCodec.T.END:
@@ -382,6 +429,40 @@ func send_hit(nid: int, dmg: int, part: String, flags: int, force: Vector3) -> v
 	if nid == 0 or not started: return
 	stats.hits_sent += 1
 	_send(1, NetCodec.hit(nid, dmg, part, flags, force), true)
+
+## Joining phone: use a shared machine; the host runs it for this player.
+func send_use(idx: int) -> void:
+	if not started: return
+	stats.uses_sent += 1
+	_send(1, NetCodec.use(idx), true)
+
+## Joining phone: points spent here on this player's own gear. The host takes them off its copy; until it
+## says so (spend_ack in the snapshot) this phone keeps them off the points it shows.
+func send_spend(amount: int) -> void:
+	if not started or amount <= 0: return
+	_spend_seq += 1
+	_pending_spend.append([_spend_seq, amount])
+	stats.spends += 1; stats.spent += amount
+	_send(1, NetCodec.spend(_spend_seq, amount), true)
+
+func unacked_spend(ack: int) -> int:
+	var total := 0
+	for e in _pending_spend.duplicate():
+		if int(e[0]) <= ack: _pending_spend.erase(e)
+		else: total += int(e[1])
+	return total
+
+## Joining phone: tell the host this player's perks and armour when they changed.
+func send_inv(p) -> void:
+	if not started: return
+	var pk: Array = []
+	for k in p.perks:
+		if Perks.ALL.has(k) and p.perks[k] == true: pk.append(k)
+	pk.sort()
+	var sig := "%s|%d|%d|%d" % [str(pk), int(p.perks.get("_lazarus_buys", 0)), p.armor.tier, int(p.armor.value)]
+	if sig == _inv_sig: return
+	_inv_sig = sig
+	_send(1, NetCodec.inv(pk, int(p.perks.get("_lazarus_buys", 0)), p.armor.tier, p.armor.value), true)
 
 ## A puppet the host stopped mentioning (it left the map some other way): take it away.
 func _drop_stale() -> void:
