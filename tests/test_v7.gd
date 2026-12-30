@@ -127,7 +127,7 @@ func test_hud_has_all_actions():
 	var b := TouchLayout.buttons(Vector2(2400, 1080), Rect2(), 1.0, 1.3, true)
 	for n in ["fire", "fire_l", "ads", "reload", "jump", "crouch", "grenade", "swap", "use", "pause"]:
 		assert_true(b.has(n), n)
-	assert_false(TouchLayout.buttons(Vector2(2400, 1080)).has("fire_l"), "left fire is optional")
+	assert_true(TouchLayout.buttons(Vector2(2400, 1080)).has("fire_l"), "v10.34: a FIRE button on each side")
 
 func test_hud_arc_is_thumb_reachable():
 	var s := Vector2(2400, 1080)

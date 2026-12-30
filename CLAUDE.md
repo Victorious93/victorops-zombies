@@ -44,6 +44,11 @@ compatibility build. Its ideas are ported here as original content.
 - [`TASKS.md`](TASKS.md) — Open backlog with acceptance criteria.
 - [`docs/coop_scope.md`](docs/coop_scope.md) — Co-op (v11+) plan draft: LAN listen server over ENet, authority split, message budget, revive/spectate loop, milestones M0-M5. No co-op code until the owner approves it.
 
+## v10.34 notes
+
+- Dual-stick touch layout: left stick moves, right stick aims (rate control, dead zone 0.14, curve 1.6), FIRE on each side above its stick. Right-half touches only start the aim stick below 22 % of the height, so stray taps near the top do nothing. Floating sticks keep their landing point as the base (no follow), so pushing the move stick past its ring still sprints.
+- Layout in `TouchLayout.RIGHT` / `LEFT`; both FIRE buttons always shown (the Left FIRE toggle was removed from the controls editor).
+
 ## v10.33 notes
 
 - Co-op stage M1 (`docs/coop_scope.md`, approved 2026-12-29). No networking and nothing new for a solo player: with one player every path is the old one. `Game.players` holds every player, the local one first (`Game.player` stays the local player for camera, HUD and input). `Game.add_teammate()` adds a non-`local` `Player`: no camera, no viewmodel overlay, no device input, no HUD calls or screen shake, sounds via `Player._sfx` at its position, and a simple capsule body others can see.

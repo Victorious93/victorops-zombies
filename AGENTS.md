@@ -53,3 +53,9 @@ Every completed PR / milestone report must include:
 6. **Visual evidence** (screenshot & clip paths, plus what was verified visually).
 7. **Bot sim comparison** (branch vs baseline if gameplay/roster/performance could be affected).
 8. **Labelled claims** (`[Certain]` / `[Likely]` / `[Guessing]`) and **open questions / next tasks**.
+
+## v10.34 touch controls (dual stick)
+- `scripts/game/touch_controls.gd`: left stick = move (`stick_idx`, `move`), right stick = aim (`look_idx`, `look_stick`, shaped by `TouchControls.aim_shape`). FIRE buttons `fire` (right) and `fire_l` (left) both set `fire`; both are always present.
+- `scripts/rules/touch_layout.gd`: button positions (`RIGHT`, `LEFT`), stick homes (`stick_home`), `stick_overlaps`. Keep buttons clear of both stick rings and of the centre prompt band.
+- `scripts/game/player.gd`: turns from `touch.look_stick` at `TOUCH_STICK_LOOK` rad/s, plus any FIRE-finger drag from `consume_look()`.
+- Tests: `tests/test_v10_34.gd`; scene self-check touch section uses the aim stick.

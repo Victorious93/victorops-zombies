@@ -610,17 +610,18 @@ func _t_touch() -> void:
 	pl.ammo().refill(); pl.fire_cd = 0.0
 	await frames(5)
 	var s := t.size
-	var stick := Vector2(s.x * 0.16, s.y * 0.72)
-	var look := Vector2(s.x * 0.62, s.y * 0.30)
+	var stick := t.stick_home() + Vector2(0, -20) * s.y / 720.0
+	var look := t.aim_home() + Vector2(0, -20) * s.y / 720.0   # v10.34: right aim stick
+	var lr := t.stick_radius()
 	ok(t._button_at(look) == "" and t._button_at(stick) == "", "stick and look zones are clear of buttons")
 	var p0 := pl.global_position; var yaw0 := pl.yaw; var r0 := pl.ammo().rounds
 	_touch(0, stick, true); _drag(0, stick + Vector2(0, -120), Vector2(0, -120))   # finger 0: push forward
-	_touch(1, look, true)                                                        # finger 1: camera
+	_touch(1, look, true); _drag(1, look + Vector2(lr * 0.9, 0), Vector2(lr * 0.9, 0))   # finger 1: tilt the aim stick right
 	_touch(2, t.buttons.fire[0], true)                                           # finger 2: FIRE
 	await frames(2)
 	ok(t.stick_idx == 0 and t.look_idx == 1 and t.fire, "each finger is tracked by its own index", "stick %d look %d fire %s" % [t.stick_idx, t.look_idx, t.fire])
 	for i in 30:
-		_drag(1, look + Vector2(i * 4, 0), Vector2(4, 0))
+		_drag(1, look + Vector2(lr * 0.9, 0), Vector2.ZERO)
 		await get_tree().physics_frame
 	var moved := pl.global_position.distance_to(p0); var turned := absf(pl.yaw - yaw0); var shot := r0 - pl.ammo().rounds
 	ok(moved > 0.5 and turned > 0.2 and shot >= 2, "three fingers at once: move + aim + fire", "moved %.1f m, turned %.0f deg, %d shots" % [moved, rad_to_deg(turned), shot])
@@ -628,7 +629,7 @@ func _t_touch() -> void:
 	await frames(3)
 	var r1 := pl.ammo().rounds; var y1 := pl.yaw
 	for i in 10:
-		_drag(1, look + Vector2(120 + i * 4, 0), Vector2(4, 0))
+		_drag(1, look + Vector2(lr * 0.9, 0), Vector2.ZERO)
 		await get_tree().physics_frame
 	ok(pl.ammo().rounds == r1 and absf(pl.yaw - y1) > 0.05 and t.move.length() > 0.5, "lifting FIRE keeps the stick and the camera finger tracked",
 		"shots %d, turned %.0f deg, stick %.2f" % [r1 - pl.ammo().rounds, rad_to_deg(absf(pl.yaw - y1)), t.move.length()])
@@ -648,8 +649,8 @@ func _t_touch() -> void:
 func _t_stick_sprint() -> void:
 	var t: TouchControls = game.touch
 	var s := t.size
-	var stick := Vector2(s.x * 0.16, s.y * 0.72)
-	var r := 90.0 * s.y / 720.0
+	var stick := t.stick_home() + Vector2(0, -20) * s.y / 720.0
+	var r := t.stick_radius()
 	pl.stamina = pl.stamina_max(); pl.velocity = Vector3.ZERO
 	_touch(0, stick, true); _drag(0, stick + Vector2(0, -r * 1.4), Vector2(0, -r * 1.4))
 	await frames(10)

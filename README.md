@@ -59,6 +59,10 @@ Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Re
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
+## Status (v10.34.0 — dual-stick touch controls, a FIRE button on each side)
+
+**v10.34:** **Touch controls redesign.** The touch HUD now has two virtual sticks and two FIRE buttons. The left stick moves (floating: it appears where the left thumb lands on the left half; Settings can make it fixed). The right stick aims: it appears where the right thumb lands in the lower right half, and the view turns at a speed set by how far the stick is tilted, with a radial dead zone (0.14) and a smooth curve so small tilts aim finely and full tilt turns fast. Before, looking meant dragging anywhere on the right half. A FIRE button sits above each stick, one on the left and one on the right; both fire the current weapon, and holding either keeps firing automatic weapons. Each finger is tracked by its own touch index, so moving, aiming and firing work at the same time, and a FIRE finger that slides still steers. The other actions are kept and regrouped: ADS, reload, jump, crouch, grenade, swap, knife and gadget form a compact cluster above the right FIRE, USE sits at the right edge of that cluster, and sprint and the ability sit above the left FIRE, below the health plate. Both sticks follow the floating/fixed setting, and the layout stays inside the safe area and scales with screen height. The old optional "Left FIRE" switch is gone because the left FIRE is always shown; saved custom button positions still apply. Balance, the window climb and the entry gate are unchanged. Not tried on a phone. Version **10.34.0** (code 44). Built on v10.33.
+
 ## Status (v10.33.0 — co-op groundwork, solo unchanged)
 
 **v10.33:** Groundwork for two-phone co-op (the plan in [`docs/coop_scope.md`](docs/coop_scope.md), approved Dec 29). The game now runs with a list of players: zombies go for the nearest player who is still standing, a downed teammate can be revived by holding USE next to them for 4 seconds, and a teammate who bleeds out watches until the next round and comes back with the pistol. There is no way to join a second phone yet (that is the next stage); for now only the bot playtest can add a teammate. Solo play is unchanged. Version **10.33.0** (code 43). Built on v10.32.
@@ -293,8 +297,8 @@ Difficulty comes from several dials, not only health: zombies per round (6 → 3
 | Action | Touch | Keyboard + mouse | Gamepad |
 |---|---|---|---|
 | Move | left stick (floating or fixed) | WASD | left stick |
-| Look | drag anywhere on the right half (FIRE also steers) | mouse | right stick |
-| Fire / Aim | FIRE / ADS toggle | LMB / RMB | RT / LT |
+| Look | right stick (tilt to turn; a FIRE finger that slides also steers) | mouse | right stick |
+| Fire / Aim | FIRE button on each side (hold for automatic fire) / ADS toggle | LMB / RMB | RT / LT |
 | Reload / Switch | buttons | R / 1, 2, X, wheel | RB / Y |
 | Use, buy (hold to rebuild) | contextual USE button | E | X |
 | Sprint / Jump / Crouch-slide | buttons | Shift / Space / C or Ctrl | L3 / A / B |
