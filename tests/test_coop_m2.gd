@@ -1,5 +1,6 @@
 extends GutTest
 ## v10.35: co-op stage M2, Wi-Fi play (docs/coop_scope.md). Message format, smoothing and the permission.
+## (Named for the stage, not the version, so it does not clash with the touch-layout test_v10_35.gd in PR #69.)
 
 func test_version_is_10_35():
 	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.35.0")
