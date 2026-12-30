@@ -59,6 +59,10 @@ Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Re
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
+## Status (v10.40.0 — touch buttons out of the way)
+
+**v10.40:** The grenade, gadget and knife buttons moved to a short column down the right edge, under your points, so the middle of the right side is free for aiming. The grenade and gadget buttons now need a short press and hold (a ring fills) before they go, and a thumb that slides off them turns the view instead, so they no longer go off by accident. The swap button joined the ring around FIRE. The buttons have a plainer look: smoked glass, a thin light edge and white icons, without the neon glow. Not tried on a phone yet. Version **10.40.0** (code 50). Built on v10.39.
+
 ## Status (v10.39.0 — Wi-Fi co-op: reconnect, and join by QR code)
 
 **v10.39:** In Wi-Fi co-op, a phone that drops off the Wi-Fi now gets back into the same match: it says "reconnecting" and keeps trying for 75 seconds, and the host keeps its player for 90 seconds. The host phone now shows its address as a QR code, and the joining phone can tap **Scan code** to read it with the camera instead of typing the address. The game now asks for the **camera** permission (only when you tap Scan code). Typing the address still works. Tested with two copies of the game on one computer and with test pictures of codes; **not tried on two phones or a real camera yet**. Version **10.39.0** (code 49). Built on v10.38.

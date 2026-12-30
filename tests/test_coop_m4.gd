@@ -2,8 +2,8 @@ extends GutTest
 ## v10.39 co-op M4 (docs/coop_scope.md): coming back after the Wi-Fi drops, and joining by QR code.
 
 func test_version_is_10_39():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.39.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=49"))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.40.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=50"))
 	assert_eq(NetCodec.PROTOCOL, 4, "a phone on 10.38 is turned away instead of misreading HELLO and WELCOME")
 
 func test_camera_permission_on():

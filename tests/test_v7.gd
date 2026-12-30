@@ -135,8 +135,11 @@ func test_hud_arc_is_thumb_reachable():
 	var u := s.y / 720.0
 	for n in ["ads", "reload", "jump", "crouch"]:
 		assert_lt(b[n][0].distance_to(b["fire"][0]), 200.0 * u, n)
-	for n in ["grenade", "swap", "knife", "use"]:   # v10.22: the ability moved to the left thumb
+	for n in ["swap", "use"]:   # v10.22: the ability moved to the left thumb
 		assert_lt(b[n][0].distance_to(b["fire"][0]), 330.0 * u, n)
+	for n in ["grenade", "gadget", "knife"]:   # v10.40: owner asked them out of the aiming space: a column on the right edge
+		assert_gt(b[n][0].x, s.x * 0.85, n + " on the right edge")
+		assert_lt(b[n][0].y, b["fire"][0].y, n + " above FIRE")
 	assert_gt(b["fire"][0].x, s.x * 0.75, "fire on the right")
 
 func test_hud_custom_positions_clamped_into_safe_area():
