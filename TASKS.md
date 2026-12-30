@@ -3,7 +3,9 @@
 Concrete, self-contained tasks to pick up next. Follow `AGENTS.md` on every PR.
 
 ## Visual & UI Polish
-- [x] **Dual-stick touch controls with a FIRE button on each side** (v10.34, PR open, not merged: needs the owner's OK)
+- [x] **Right-hand touch cluster clear of the objective banner and points counter** (v10.35)
+  - Grenade, swap, knife and gadget moved down with jump and crouch adjusted; covers 16:9, 19.5:9 and 20:9 with and without safe-area insets, across button-size and fire-size settings (tests/test_v10_35.gd).
+- [x] **Dual-stick touch controls with a FIRE button on each side** (v10.34, merged in #68)
   - Left stick moves, right stick aims, FIRE above each stick, other actions regrouped clear of both sticks.
   - Next: try it on a phone and tune the aim-stick speed (`TOUCH_STICK_LOOK`) if turning feels too slow or too fast.
 - [x] v10.28 sharper faces and outfit marks, larger head read, softer magenta halo/rim (merged in #59).

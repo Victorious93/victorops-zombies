@@ -1273,7 +1273,7 @@ func _snap(dir: String, name: String) -> void:
 	img.save_png(dir.path_join(name))
 	print("saved ", dir.path_join(name))
 
-## Touch HUD captures at 16:9, 19.5:9 and 20:9 (simulated notch + gesture bar on the tall phones),
+## Touch HUD captures at 1920x1080, 2400x1080, 16:9, 19.5:9 and 20:9 (simulated notch + gesture bar on the tall phones),
 ## near a wall-buy so the contextual USE button shows, plus the Settings > Controls editor.
 func _hud(dir: String, prefix: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -1285,7 +1285,7 @@ func _hud(dir: String, prefix: String) -> void:
 	await _wait(40)
 	pl.bot_input = null
 	pl.global_position = Vector3(-6, 0.1, 6)   # pre-power on purpose: proves the v7.1 lighting fix; pl.yaw = -2.4; pl.pitch = -0.05; pl.velocity = Vector3.ZERO
-	for a in [["16x9", Vector2i(1456, 819), 0.0, 0.0], ["19_5x9", Vector2i(1774, 819), 0.052, 0.054], ["20x9", Vector2i(1820, 819), 0.046, 0.044]]:
+	for a in [["1920x1080", Vector2i(1920, 1080), 0.0, 0.0], ["2400x1080", Vector2i(2400, 1080), 110.0 / 2400.0, 48.0 / 1080.0], ["16x9", Vector2i(1456, 819), 0.0, 0.0], ["19_5x9", Vector2i(1774, 819), 0.052, 0.054], ["20x9", Vector2i(1820, 819), 0.046, 0.044]]:
 		get_window().size = a[1]
 		await _wait(12)
 		var t = game.touch

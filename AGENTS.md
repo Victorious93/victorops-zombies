@@ -59,3 +59,6 @@ Every completed PR / milestone report must include:
 - `scripts/rules/touch_layout.gd`: button positions (`RIGHT`, `LEFT`), stick homes (`stick_home`), `stick_overlaps`. Keep buttons clear of both stick rings and of the centre prompt band.
 - `scripts/game/player.gd`: turns from `touch.look_stick` at `TOUCH_STICK_LOOK` rad/s, plus any FIRE-finger drag from `consume_look()`.
 - Tests: `tests/test_v10_34.gd`; scene self-check touch section uses the aim stick.
+
+## v10.35 touch controls
+- The upper right cluster in scripts/rules/touch_layout.gd is lowered and compacted so it clears TouchLayout.top_hud_rects() (objective banner and points counter), including on phones with a bottom safe-area inset. Test: tests/test_v10_35.gd.

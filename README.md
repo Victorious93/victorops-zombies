@@ -26,7 +26,7 @@ Original offline, single-player, first-person, round-based zombie survival for *
 
 ## Download
 
-Pre-release test builds are on the [Releases page](https://github.com/Victorious93/victorops-zombies/releases). The newest source version is the first **Status** section below; versions without a tag here (v10.19 to v10.23 and v10.28 onwards) have no pre-release, but every push builds a release APK in CI and uploads it as the `victor-zombies-apk` artifact on the [Godot CI workflow](https://github.com/Victorious93/victorops-zombies/actions/workflows/godot.yml).
+Pre-release test builds are on the [Releases page](https://github.com/Victorious93/victorops-zombies/releases). The newest source version is the first **Status** section below; versions without a tag here (v10.19 to v10.23 and v10.28 to v10.33) have no pre-release, but every push builds a release APK in CI and uploads it as the `victor-zombies-apk` artifact on the [Godot CI workflow](https://github.com/Victorious93/victorops-zombies/actions/workflows/godot.yml).
 
 Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Releases page too):
 
@@ -53,11 +53,17 @@ Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Re
 - [`v10.25-polish-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.25-polish-test): larger objective line, floor-side DOWNSTAIRS signs
 - [`v10.26-polish-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.26-polish-test): separate stair signs, plated health number
 - [`v10.27-polish-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.27-polish-test): varied undead horde, crawler and glowing special
+- [`v10.34-controls-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.34-controls-test): dual-stick touch controls, a FIRE button on each side
+- [`v10.35-controls-test`](https://github.com/Victorious93/victorops-zombies/releases/tag/v10.35-controls-test): right-hand touch buttons clear of the objective banner and points counter
 
 ## Contributor & Agent Guides
 
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
+
+## Status (v10.35.0 — touch buttons clear of the top HUD)
+
+**v10.35:** The upper right-hand touch buttons (grenade, swap, knife, gadget) sit lower in a more compact cluster, with jump and crouch adjusted around them. They no longer cover the objective banner or the line under the points counter on wide phones, including phones whose bottom safe area lifts the controls. Game balance is unchanged.
 
 ## Status (v10.34.0 — dual-stick touch controls, a FIRE button on each side)
 

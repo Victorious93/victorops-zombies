@@ -16,16 +16,18 @@ const PAUSE_AT := Vector2(470.0, 157.0)
 const STICK_HOME := Vector2(190.0, 170.0)
 const STICK_R := 90.0
 ## Right-side buttons: [x left from the safe-area right edge, y up from the safe-area bottom, radius] at 720p.
+## v10.35: the upper part of the right cluster is lower and compact, clear of the objective banner
+## and the points counter even when a bottom gesture bar lifts the safe area.
 const RIGHT := {
 	"fire": [270.0, 330.0, 68.0],     # right FIRE: above and inside the aim stick
 	"reload": [415.0, 450.0, 48.0],
-	"jump": [300.0, 475.0, 52.0],
-	"crouch": [180.0, 475.0, 46.0],
+	"jump": [274.0, 469.0, 52.0],
+	"crouch": [160.0, 470.0, 46.0],
 	"ads": [450.0, 325.0, 56.0],
-	"grenade": [420.0, 585.0, 40.0],
-	"swap": [310.0, 585.0, 42.0],
-	"knife": [200.0, 585.0, 38.0],
-	"gadget": [90.0, 585.0, 36.0],
+	"grenade": [434.0, 555.0, 40.0],
+	"swap": [340.0, 554.0, 41.0],
+	"knife": [202.0, 557.0, 38.0],
+	"gadget": [90.0, 560.0, 36.0],
 	"use": [80.0, 350.0, 56.0],       # contextual buy/interact: only drawn when something is in reach
 }
 ## Left-side buttons: [x from the safe-area left, y up from the safe-area bottom, radius], all at 720p.
@@ -35,6 +37,15 @@ const LEFT := {
 	"skill": [200.0, 462.0, 40.0],
 }
 const ORDER := ["fire", "fire_l", "ads", "reload", "jump", "crouch", "grenade", "swap", "knife", "skill", "gadget", "use", "sprint", "pause"]
+
+## v10.35: reserved top HUD areas in the 720-high viewport (Hud and TouchControls share it).
+## The objective area covers the long objective plate; the points area covers the counter, its pop
+## animation and the neon underline at y 72.
+static func top_hud_rects(s: Vector2) -> Dictionary:
+	return {
+		"objective": Rect2(s.x * 0.5 - 520.0, 0.0, 1084.0, 62.0),
+		"points": Rect2(s.x - 440.0, 0.0, 440.0, 76.0),
+	}
 
 ## Resting centre of a stick (right = aim stick) in the same pixels as [param s].
 static func stick_home(s: Vector2, safe := Rect2(), right := false) -> Vector2:

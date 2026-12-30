@@ -44,6 +44,10 @@ compatibility build. Its ideas are ported here as original content.
 - [`TASKS.md`](TASKS.md) — Open backlog with acceptance criteria.
 - [`docs/coop_scope.md`](docs/coop_scope.md) — Co-op (v11+) plan draft: LAN listen server over ENet, authority split, message budget, revive/spectate loop, milestones M0-M5. No co-op code until the owner approves it.
 
+## v10.35 notes
+
+- Upper right touch cluster lowered and compacted in TouchLayout.RIGHT, clear of the objective banner and points counter (TouchLayout.top_hud_rects, tests/test_v10_35.gd). Balance unchanged.
+
 ## v10.34 notes
 
 - Dual-stick touch layout: left stick moves, right stick aims (rate control, dead zone 0.14, curve 1.6), FIRE on each side above its stick. Right-half touches only start the aim stick below 22 % of the height, so stray taps near the top do nothing. Floating sticks keep their landing point as the base (no follow), so pushing the move stick past its ring still sprints.
