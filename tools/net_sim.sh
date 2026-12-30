@@ -14,7 +14,7 @@ export VOZ_NET_LOOKS=1 VOZ_NET_DOWNS="2:revive,4:bleed"
 hp=$!
 sleep 3
 set +e
-VOZ_NET_CLIENT_DOOR=3 timeout 900 "$GODOT" --headless -- --sim="$ROUNDS" --net-join=127.0.0.1 --speed="$SPEED" > "$out/client.txt" 2>&1
+VOZ_NET_CLIENT_DOOR=3 VOZ_NET_CLIENT_GEAR=6 timeout 900 "$GODOT" --headless -- --sim="$ROUNDS" --net-join=127.0.0.1 --speed="$SPEED" > "$out/client.txt" 2>&1
 cx=$?
 wait "$hp"; hx=$?
 set -e
@@ -33,6 +33,7 @@ cc="$(sed -nE "s/^\[net\] this phone's player: (.*)/\1/p" "$out/client.txt")"
 [ "$hc" = "$cc" ] || fail "joining side saw '$cc', host saw '$hc'"
 grep -qE "^other phone's purchases: shared uses [1-9]" "$out/host.txt" || fail "the host ran no shared machine for the joining phone"
 grep -qE "^other phone's purchases: .*spends [1-9]" "$out/host.txt" || fail "the host took no points for the joining phone's own purchases"
+grep -qE "^other phone's purchases: .*effects [2-9]" "$out/host.txt" || fail "the host did not run the joining bot's Aegis and Pulse"
 grep -qE '^\[net\] door [a-z_]+ open on this phone: true' "$out/client.txt" || fail "the door the joining bot asked for did not open on its phone"
 grep -qE "doors opened by the host's word ([2-9]|[1-9][0-9])" "$out/client.txt" || fail "the host's own door did not reach the joining phone"
 grep '^\[look\]' "$out/host.txt" | sort > "$out/h.look"; grep '^\[look\]' "$out/client.txt" | sort > "$out/c.look"

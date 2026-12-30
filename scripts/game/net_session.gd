@@ -214,7 +214,7 @@ func attach(g) -> void:
 	if _look_log: print("[map] quest ", g.quest.chosen, " crate ", g.crate_mover.current, " uses ", g.crate_mover.uses_left, " windows ", g.map.windows.size())
 	if is_client():
 		g.auto_rounds = false
-		g.hud.info("Wi-Fi co-op test: the Workbench and the Pact Stone are on the host phone only for now", 8.0)
+		g.hud.info("Wi-Fi co-op: the host phone runs the match", 5.0)
 
 # ---------------------------------------------------------------------------------------- host side
 func _host_handle(from: int, d: Dictionary) -> void:
@@ -261,6 +261,9 @@ func _host_handle(from: int, d: Dictionary) -> void:
 		NetCodec.T.INV:
 			if not started or not _peer_ids.has(from) or game == null: return
 			game.net_inv(_peer_ids[from], d)
+		NetCodec.T.EFFECT:
+			if not started or not _peer_ids.has(from) or game == null: return
+			if game.net_effect(_peer_ids[from], d.kind, d.pos): stats.effects = int(stats.get("effects", 0)) + 1
 		_:
 			stats.bad += 1
 
@@ -335,6 +338,18 @@ func _send_snaps() -> void:
 		stats.snaps += 1
 		_send(pid, data, false)
 
+func send_gear_drop(gid: int, kind: String, id: String, at: Vector3) -> void:
+	_broadcast(NetCodec.gear_drop(gid, kind, id, at), true)
+
+func send_gear_pickup(gid: int, taker: int) -> void:
+	_broadcast(NetCodec.gear_pickup(gid, taker), true)
+
+## Joining phone: a gadget or ability that the host has to run (Pulse, Fortify, Aegis).
+func send_effect(kind: int, at: Vector3) -> void:
+	if not started: return
+	stats.effects_sent = int(stats.get("effects_sent", 0)) + 1
+	_send(1, NetCodec.effect(kind, at), true)
+
 func send_drop(did: int, power_id: String, at: Vector3) -> void:
 	_broadcast(NetCodec.drop(did, power_id, at), true)
 
@@ -392,6 +407,10 @@ func _client_handle(_from: int, d: Dictionary) -> void:
 			if game: stats.drops = int(stats.get("drops", 0)) + 1; game.net_drop(d.did, d.power, d.pos)
 		NetCodec.T.PICKUP:
 			if game: game.net_pickup(d.did, d.power)
+		NetCodec.T.GEAR_DROP:
+			if game: stats.gear_drops = int(stats.get("gear_drops", 0)) + 1; game.net_gear_drop(d.gid, d.kind, d.id, d.pos)
+		NetCodec.T.GEAR_PICKUP:
+			if game: game.net_gear_pickup(d.gid, d.taker)
 		NetCodec.T.LEFT:
 			if game: game.net_player_left(d.id)
 		NetCodec.T.END:

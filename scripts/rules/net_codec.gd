@@ -5,7 +5,7 @@ extends RefCounted
 ## packet is dropped instead of reaching the game. The host is the authority; see docs/coop_scope.md section 3.
 
 const PORT := 27741            ## UDP port the host listens on while hosting (closed again when it stops)
-const PROTOCOL := 2            ## bumped whenever a message layout changes (2: v10.36 stage M3)
+const PROTOCOL := 3            ## bumped whenever a message layout changes (2: v10.36 stage M3, 3: v10.38)
 const MAX_NAME := 48           ## longest string field in bytes
 const MAX_ZOMBIES := 64        ## zombies per snapshot (more alive than this: the nearest to the receiver)
 const MAX_PLANK_WINDOWS := 32
@@ -16,7 +16,8 @@ const MAX_DAMAGE := 60000      ## one hit's damage clamp
 const WORLD := 400.0           ## |x| and |z| bound for any position; y must be within -40..80
 const NO_PLAYER := 255
 
-enum T { HELLO = 1, WELCOME, REJECT, START, MOVE, HIT, SNAP, SPAWN, KILL, LEFT, END, USE, SPEND, INV, WORLD, GIVE, DROP, PICKUP }
+enum T { HELLO = 1, WELCOME, REJECT, START, MOVE, HIT, SNAP, SPAWN, KILL, LEFT, END, USE, SPEND, INV, WORLD, GIVE, DROP, PICKUP, EFFECT, GEAR_DROP, GEAR_PICKUP }
+enum Fx { PULSE, FORTIFY, AEGIS }   ## EFFECT kinds: a joining phone's gadget or ability the host must run
 const MAX_LIST := 16           ## longest id list (open doors, perks)
 enum End { GAME_OVER, HOST_LEFT, SIM_DONE }
 
@@ -191,9 +192,30 @@ static func world(wd: Dictionary) -> PackedByteArray:
 	var doors: Array = wd.doors
 	var w := Writer.new(T.WORLD).u8(mini(doors.size(), MAX_LIST))
 	for i in mini(doors.size(), MAX_LIST): w.text(doors[i])
-	return w.u8(1 if wd.power else 0).u8(wd.cranks).u8(1 if wd.annex else 0).u8(wd.crate_state).text(wd.crate_result).u8(1 if wd.crate_move else 0).u8(wd.crate_spot).bytes()
+	w.u8(1 if wd.power else 0).u8(wd.cranks).u8(1 if wd.annex else 0).u8(wd.crate_state).text(wd.crate_result).u8(1 if wd.crate_move else 0).u8(wd.crate_spot)
+	var parts: Array = wd.get("quest_found", [])
+	w.u8(mini(parts.size(), MAX_LIST))
+	for i in mini(parts.size(), MAX_LIST): w.text(parts[i])
+	return w.u8(1 if wd.get("quest_built", false) else 0).u8(1 if wd.get("quest_taken", false) else 0).u8(int(wd.get("pact_step", 0))).u8(1 if wd.get("pact_done", false) else 0).bytes()
 
-## Host -> joining phone: a weapon for this player (the crate).
+## Joining phone -> host: a gadget or ability that has to act on the host's zombies, windows or players.
+static func effect(kind: int, pos: Vector3) -> PackedByteArray:
+	return Writer.new(T.EFFECT).u8(kind).vec(pos).bytes()
+
+## Host -> joining phone: an Upgrade Pak or gadget case on the floor, and who took it (taker 255 = it timed out).
+static func gear_drop(gid: int, kind: String, id: String, pos: Vector3) -> PackedByteArray:
+	return Writer.new(T.GEAR_DROP).u16(gid).text(kind).text(id).vec(pos).bytes()
+
+static func gear_pickup(gid: int, taker: int) -> PackedByteArray:
+	return Writer.new(T.GEAR_PICKUP).u16(gid).u8(taker).bytes()
+
+## A weapon id, or "*refill" (every gun refilled) or "*perk:<id>" (a perk granted), as GIVE carries them.
+static func valid_give(g: String) -> bool:
+	if g == "*refill": return true
+	if g.begins_with("*perk:"): return Perks.ALL.has(g.trim_prefix("*perk:"))
+	return Weapons.make(g) != null
+
+## Host -> joining phone: a weapon for this player (the crate, the Workbench), or a Pact Stone reward.
 static func give(weapon_id: String) -> PackedByteArray:
 	return Writer.new(T.GIVE).text(weapon_id).bytes()
 
@@ -297,6 +319,15 @@ static func decode(data: PackedByteArray) -> Dictionary:
 			d.power = r.u8() != 0; d.cranks = r.u8(); d.annex = r.u8() != 0
 			d.crate_state = r.u8(); d.crate_result = r.text(); d.crate_move = r.u8() != 0; d.crate_spot = r.u8()
 			if r.ok and (d.crate_state > 2 or (d.crate_result != "" and Weapons.make(d.crate_result) == null)): return {}
+			var np := r.u8()
+			if np > MAX_LIST: return {}
+			d.quest_found = []
+			for i in np:
+				var pt := r.text()
+				if r.ok and not WonderQuest.PARTS.has(pt): return {}
+				d.quest_found.append(pt)
+			d.quest_built = r.u8() != 0; d.quest_taken = r.u8() != 0; d.pact_step = r.u8(); d.pact_done = r.u8() != 0
+			if r.ok and d.pact_step > PactStone.STEPS.size(): return {}
 		T.DROP:
 			d.did = r.u16(); d.power = r.text(); d.pos = r.vec()
 			if r.ok and (not PowerUps.ALL.has(d.power) or not sane_pos(d.pos)): return {}
@@ -305,7 +336,17 @@ static func decode(data: PackedByteArray) -> Dictionary:
 			if r.ok and d.power != "" and not PowerUps.ALL.has(d.power): return {}
 		T.GIVE:
 			d.weapon = r.text()
-			if r.ok and Weapons.make(d.weapon) == null: return {}
+			if r.ok and not valid_give(d.weapon): return {}
+		T.EFFECT:
+			d.kind = r.u8(); d.pos = r.vec()
+			if r.ok and (d.kind > Fx.AEGIS or not sane_pos(d.pos)): return {}
+		T.GEAR_DROP:
+			d.gid = r.u16(); d.kind = r.text(); d.id = r.text(); d.pos = r.vec()
+			if r.ok:
+				var known: bool = (d.kind == "pak" and UpgradePaks.ALL.has(d.id)) or (d.kind == "gadget" and Backpack.GADGETS.has(d.id))
+				if not known or not sane_pos(d.pos): return {}
+		T.GEAR_PICKUP:
+			d.gid = r.u16(); d.taker = r.u8()
 		T.LEFT:
 			d.id = r.u8()
 			if d.id >= Coop.MAX_PLAYERS: return {}

@@ -59,13 +59,17 @@ Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Re
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
+## Status (v10.38.0 — Wi-Fi co-op: nothing is host-only any more)
+
+**v10.38:** In Wi-Fi co-op, the joining phone can now also find the Workbench parts and build and take the Gloam Harp, feed the Pact Stone, and pick up Upgrade Paks and gadget cases. Its Pulse gadget stuns the zombies, its Aegis shield blocks hits, and the Fortify ability boards the windows, all through the host phone. A sealed Pact now rewards every player, not just the host. Each player now has their own Aegis shield. Before, the host's shield also covered the other players. Both phones need version 10.38. Tested with two copies of the game on one computer; **not tried on two phones yet**. Version **10.38.0** (code 48). Built on v10.37.
+
 ## Status (v10.37.0 — classic touch controls, a FIRE button on each side, new title screen)
 
 **v10.37:** The classic touch controls are back: a floating move stick on the left half and drag-to-look on the right half, as before v10.34. There is a FIRE button on each side, the big one bottom-right and one on the left, and both fire the current weapon (hold for automatic fire). The touch buttons have a cleaner dark neon look. The start menu is redesigned: a moody foggy backdrop with shambling zombies, the emblem, a cyan-to-magenta title, and a vertical list of large buttons (Play Survival, Co-op Wi-Fi, Settings, How to play, Armory). Shot zombies no longer break into bead-like bits: hits and kills throw a small dark blood spray, and the body falls, lies for a moment and sinks away. Version **10.37.0** (code 47). Built on v10.36.
 
 ## Status (v10.36.0 — Wi-Fi co-op: the joining phone can buy and open doors)
 
-**v10.36:** The joining phone in Wi-Fi co-op now plays like the host for the main machines. It can buy wall guns, ammo, perks and armour with its own points, open doors, crank the generator, rebuild windows and use the Mystery Crate. The host phone still decides the shared world, so a door opened on either phone opens on both. Power-ups now show on both phones and work for both players. A Phantom crate refund now goes to whoever paid for the roll. **Still on the host phone only:** the Workbench quest, the Pact Stone, the Pulse gadget's stun, the Aegis shield, the Fortify ability's repairs and Upgrade Pak drops. Both phones need version 10.36. Tested with two copies of the game on one computer; **not tried on two phones yet**. Version **10.36.0** (code 46). Built on v10.35.
+**v10.36:** The joining phone in Wi-Fi co-op now plays like the host for the main machines. It can buy wall guns, ammo, perks and armour with its own points, open doors, crank the generator, rebuild windows and use the Mystery Crate. The host phone still decides the shared world, so a door opened on either phone opens on both. Power-ups now show on both phones and work for both players. A Phantom crate refund now goes to whoever paid for the roll. **Still on the host phone only (until v10.38):** the Workbench quest, the Pact Stone, the Pulse gadget's stun, the Aegis shield, the Fortify ability's repairs and Upgrade Pak drops. Both phones need version 10.36. Tested with two copies of the game on one computer; **not tried on two phones yet**. Version **10.36.0** (code 46). Built on v10.35.
 
 ## Status (v10.35.0 — Wi-Fi co-op test: two phones, one game)
 

@@ -60,6 +60,13 @@ compatibility build. Its ideas are ported here as original content.
 - In a Wi-Fi match: no tree pause, no slow motion, no tutorial, no auto-pause; Restart returns to the menu. `_pay` now pops points only for the local player (a teammate's pop was on the wrong screen since M1).
 - CI: `tools/net_sim.sh` runs `--sim=10 --net-host --speed=3` and `--sim=10 --net-join=127.0.0.1 --speed=3`, knocks the joining player down in rounds 2 (revived) and 4 (bleeds out, back next round) via `VOZ_NET_DOWNS`, compares every zombie's look and the map seed on both sides (`VOZ_NET_LOOKS`), and checks traffic against section 4. `--speed` keeps the physics step at 1/60 s.
 
+## v10.38 notes
+
+- Co-op follow-ups (`docs/coop_scope.md`, "Follow-ups as built"). Workbench parts, bench and Pact Stone interactables are "shared" (the "host" kind is unused now but still hides a machine on a joining phone). `Game.net_world` adds `quest_found`, `quest_built`, `quest_taken`, `pact_step`, `pact_done`; `net_apply_world` replays them through `QuestNodes`. GIVE also carries `*refill` and `*perk:<id>` (`NetCodec.valid_give`) for the Pact reward, which `_seal_pact` now gives every player in play.
+- EFFECT (`NetCodec.Fx`): a joining phone's Pulse, Fortify (`Game._fortify`) and Aegis run on the host via `Game.net_effect` (must be within 8 m of that player). `aegis_filter(d, p)`: the local player uses `Game.aegis`, a net player uses `Player.net_aegis` (ticked in `_update_gear`), bot teammates get none.
+- Gear drops are numbered (`gid`) like power-ups: GEAR_DROP / GEAR_PICKUP; a joining phone never picks one up itself, and `_client_process` now runs `_update_gear` (sentries, paks, aegis tick there too). Client kills call `paks.on_kill`.
+- CI: `VOZ_NET_CLIENT_GEAR=6` makes the joining bot use an Aegis and a Pulse; the host's report counts them as "effects".
+
 ## v10.37 notes
 
 - Classic touch controls restored at the owner's request: floating move stick on the left half, drag-to-look on the right half (same feel as v10.33), no right aim stick. A FIRE button on each side, always shown; both fire and both steer when dragged.
