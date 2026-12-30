@@ -2,8 +2,29 @@
 
 Status: **approved by the owner on 2026-12-29 with all six recommended choices** (section 9): local Wi-Fi
 first, one phone hosts, 2 players first, join by IP or QR code, per-player points, teammate revive plus
-spectate. **M1 is done in v10.33** (one process, no network). M2 adds the Android INTERNET permission, which
-waits for the owner's separate yes. Single-player polish continues in parallel and is never blocked by it.
+spectate. **M1 is done in v10.33** (one process, no network). **M2 is done in v10.35**: the owner said yes to
+the INTERNET permission on 2026-12-30, and two phones on one Wi-Fi can now play together (join by typing the
+host's address; the QR code moves to M4 because scanning needs the camera). Single-player polish continues in
+parallel and is never blocked by it.
+
+### M2 as built (v10.35)
+
+- `scripts/rules/net_codec.gd` (`NetCodec`): the message format. Every decoder checks lengths, ranges and
+  positions and drops anything malformed. `scripts/rules/net_interp.gd` (`NetInterp`): 100 ms interpolation
+  plus the joining phone's estimate of the host's clock. `scripts/game/net_session.gd` (`NetSession`): ENet
+  host or client, lobby, snapshots, moves, hits, spawns, kills, leave and end.
+- The host opens UDP 27741 only while its lobby or match is open, takes one friend (2 players, the owner's pick),
+  refuses joins once the match starts, and turns away a different game version.
+- Both phones build the same map, quest spots and crate spots from the host's seed, and every zombie from its
+  SPAWN message's look seed (the CI test compares every zombie's look on both sides).
+- On the joining phone zombies are puppets (no AI, no health of their own); its hits go to the host, which
+  checks them and pays that player. The host decides downs, revives, bleed-outs, spectating and game over.
+- **Not in M2 (stage M3):** buying, doors, the crate, perks, power-ups and repairing windows on the joining
+  phone. That phone shows a line saying so. Pausing on either phone opens the menu but the match keeps running.
+- **Measured** (two headless copies on one machine, 10 bot rounds, 371 zombies): about **2.1 KB/s** down and
+  **0.5 KB/s** up of payload per game second (ENet adds about 0.2 KB/s), largest snapshot 300 bytes. That is
+  well inside the section 4 budget. Real Wi-Fi with loss and jitter is untested (M4). [Certain for the run,
+  Guessing for phones]
 
 Confidence labels: **[Certain]** read in the repo or a Godot fact I'm sure of, **[Likely]** strong inference,
 **[Guessing]** an estimate to be measured.
@@ -60,7 +81,7 @@ Snapshots from host to each client, unreliable, 15 Hz:
 About **520 B x 15 Hz = 7.8 KB/s** down per client at the worst case, plus reliable events (spawn, kill,
 purchase, door, power-up, revive, about 50 to 200 B each, a few per second): **under 12 KB/s down**. Client to
 host: movement at 20 Hz (about 20 B) plus hits and buys, **under 2 KB/s up**. ENet packet overhead is extra.
-These are estimates from the field sizes, not measurements. [Guessing until measured in M2]
+These are estimates from the field sizes. Measured in M2: about 2.1 KB/s down and 0.5 KB/s up (see the top of this file).
 
 Clients interpolate zombies about 100 ms behind the newest snapshot, so motion stays smooth on Wi-Fi jitter.
 
@@ -98,7 +119,7 @@ Clients interpolate zombies about 100 ms behind the newest snapshot, so motion s
 - **Refactor reach.** About 75 single-player references; M1 is the largest change and must keep solo identical.
 - **Android networking.** Some routers isolate Wi-Fi clients (guest networks), which blocks LAN play; the lobby
   should say so when a join times out. [Likely]
-- **Permissions.** Adding INTERNET changes the app's permission list; the owner should approve it in M2.
+- **Permissions.** INTERNET was added in M2 with the owner's yes (2026-12-30). Nothing else was added; automatic discovery would need the multicast permission and a new yes.
 
 ## 9. Choices for the owner
 

@@ -30,7 +30,7 @@ jobs:
           echo "$HOME/godot" >> "$GITHUB_PATH"
       - name: Repo hygiene (no keys or builds tracked, scripts parse)
         run: |
-          for f in scripts/build.sh tools/sign_apk.sh; do bash -n "$f"; done
+          for f in scripts/build.sh tools/sign_apk.sh tools/net_sim.sh; do bash -n "$f"; done
           if git ls-files | grep -iE '\.(jks|keystore|apk|aab)$|keystore\.properties|signing\.properties'; then
             echo "keystores or builds are tracked"; exit 1
           fi
@@ -40,6 +40,9 @@ jobs:
         run: godot --headless -s addons/gut/gut_cmdln.gd -gexit 2>&1 | tee gut.txt; grep -q "All tests passed" gut.txt
       - name: Scene self-check (headless)
         run: godot --headless --fixed-fps 60 -- --check
+      - name: Wi-Fi co-op over localhost (two copies, 10 bot rounds)
+        timeout-minutes: 20
+        run: bash tools/net_sim.sh 10
       - name: Configure Android export
         run: |
           set -euo pipefail
@@ -88,6 +91,7 @@ jobs:
           grep -q "targetSdkVersion:'35'" verify.txt
           grep -q "minSdkVersion:'24'" verify.txt
           grep -q "name='com.victorious.zombie'" verify.txt
+          grep -q "uses-permission: name='android.permission.INTERNET'" verify.txt
       - uses: actions/upload-artifact@v4
         with:
           name: victor-zombies-apk

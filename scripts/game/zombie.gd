@@ -76,6 +76,16 @@ var dmg_mult := 1.0
 var ragdoll: PhysicalBoneSimulator3D
 var pustules: Array = []
 static var live_ragdolls := 0
+## v10.34 co-op M2: on the host every zombie has a network id; on a joining phone a zombie is a puppet that
+## the host's snapshots move (no AI, no damage of its own: hits are sent to the host).
+var nid := 0
+var puppet := false
+var net_state := 0
+var net_flags := 0
+var net_seen := 0.0
+var interp := NetInterp.new()
+var _net_attack_prev := false
+
 const MAX_RAGDOLLS := 6      ## mobile budget: older bodies fall back to the animated death
 const LUNGE_RANGE := 2.9
 const LUNGE_SPEED := 5.5
@@ -757,7 +767,7 @@ var last_pos := Vector3.ZERO
 var swipe_cd := 1.0
 
 func take_damage(dmg: int, headshot: bool, player, part := "body", force := Vector3.ZERO, knife := false) -> void:
-	if state == State.DEAD: return
+	if state == State.DEAD or puppet: return   # v10.34: a puppet's health belongs to the host
 	if game and game.power.active("onetouch"): dmg = maxi(dmg, hp)
 	knifed = knife
 	dmg = ZombieTypes.damage_taken(ztype, dmg, headshot, explosive_hit, exposed)
@@ -950,6 +960,7 @@ func head_y() -> float:
 	return ZombieTypes.head_height(ztype, model.scale.y if model else 1.0)   # v10.8 courser fix
 
 func die(player, headshot: bool, force := Vector3.ZERO, dmg := 0) -> void:
+	if not puppet and game and game.get("net") != null and game.net.is_host(): game.net.on_zombie_died(self, player, headshot, force, dmg)
 	if zpose: zpose.active = false
 	for e in eyes:
 		if is_instance_valid(e): e.visible = false
@@ -1099,6 +1110,8 @@ func _physics_process(dt: float) -> void:
 		var on := flash_t > 0.0
 		model.scale = type_scale * (1.03 if on else 1.0)   # v10 fix: the hit flash used to reset every type to scale 1
 	attack_anim_t -= dt
+	if puppet and state != State.DEAD:
+		_puppet_tick(dt); return
 	if state != State.DEAD: _tick_status(dt)
 	match state:
 		State.DEAD:
@@ -1116,24 +1129,7 @@ func _physics_process(dt: float) -> void:
 			if t <= 0.0: queue_free()
 			return
 		State.RISE:
-			t -= dt
-			if drop_in:
-				drop_v -= 18.0 * dt
-				model.position.y = maxf(0.0, model.position.y + drop_v * dt)
-				if model.position.y <= 0.0 and drop_v < -1.0:
-					drop_v = 0.0; game.fx.dirt_burst(global_position)
-					game.sfx.play_at("land_thud", global_position, -6, randf_range(0.8, 1.0))
-					_play("Idle", 0.1)
-			else:
-				# v7.10: staged claw-out — lurches up in jolts, kicking dirt each heave
-				var k := clampf(1.0 - t / RISE_TIME, 0.0, 1.0)
-				model.position.y = rise_offset(k)
-				if zpose: zpose.reach_target = UndeadEntry.rise_reach(k); zpose.lift = UndeadEntry.rise_lift(k)
-				model.rotation.x = sin(t * 9.0) * 0.18 * (1.0 - k) - 0.25 * (1.0 - k)
-				rise_kick -= dt
-				if rise_kick <= 0.0 and k < 0.9 and game and game.fx:
-					rise_kick = 0.32; game.fx.dirt_burst(global_position + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3)))
-			if t <= 0.0:
+			if _rise_visual(dt):
 				model.rotation.x = 0
 				model.position.y = 0; state = State.TO_WINDOW; agent.target_position = window.outside_point
 				if zpose: zpose.reach_target = 0.35; zpose.lift = 0.0
@@ -1258,6 +1254,10 @@ func _physics_process(dt: float) -> void:
 					repath = 0.3; agent.target_position = pl.global_position
 				_nav_move(pl.global_position, dt, false)
 				_unstick(dt, pl.global_position)
+	_after_tick(dt)
+
+## The per-frame look and sound that follow the state above (shared with the co-op puppet).
+func _after_tick(dt: float) -> void:
 	stagger_t -= dt
 	_tells(dt)
 	if proc_crawl and state != State.DEAD and state != State.RISE: _crawl_pose(clampf(dt * 8.0, 0.0, 1.0))
@@ -1269,6 +1269,57 @@ func _physics_process(dt: float) -> void:
 		groan_cd = randf_range(3.5, 9) if not runner else randf_range(2.5, 6)
 		var low := crawler   # v10.32: crawlers rasp from the floor, not from head height
 		game.sfx.play_at(UndeadEntry.idle_sound(ztype, crawler, voice, randi()), global_position + Vector3.UP * (0.4 if low else 1.5), -4, voice_pitch * randf_range(0.96, 1.04))
+
+## v10.7 rise: the claw-out (or the drop from the yard wall) as it looks; true once it is up.
+func _rise_visual(dt: float) -> bool:
+	t -= dt
+	if drop_in:
+		drop_v -= 18.0 * dt
+		model.position.y = maxf(0.0, model.position.y + drop_v * dt)
+		if model.position.y <= 0.0 and drop_v < -1.0:
+			drop_v = 0.0; game.fx.dirt_burst(global_position)
+			game.sfx.play_at("land_thud", global_position, -6, randf_range(0.8, 1.0))
+			_play("Idle", 0.1)
+	else:
+		# v7.10: staged claw-out — lurches up in jolts, kicking dirt each heave
+		var k := clampf(1.0 - t / RISE_TIME, 0.0, 1.0)
+		model.position.y = rise_offset(k)
+		if zpose: zpose.reach_target = UndeadEntry.rise_reach(k); zpose.lift = UndeadEntry.rise_lift(k)
+		model.rotation.x = sin(t * 9.0) * 0.18 * (1.0 - k) - 0.25 * (1.0 - k)
+		rise_kick -= dt
+		if rise_kick <= 0.0 and k < 0.9 and game and game.fx:
+			rise_kick = 0.32; game.fx.dirt_burst(global_position + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3)))
+	return t <= 0.0
+
+## v10.34 co-op M2 puppet (joining phone): drawn where the host's snapshots say, a little behind the newest
+## one, with the clip the host's state calls for. Health and every decision stay on the host.
+func _puppet_tick(dt: float) -> void:
+	var sm := interp.sample(game.net.clock.render_time()) if game and game.net else {}
+	if not sm.is_empty():
+		var before := global_position
+		global_position = sm.pos; rotation.y = sm.yaw
+		velocity = (global_position - before) / maxf(dt, 0.0001)
+	if (net_flags & NetCodec.Z_CRAWLER) != 0 and not crawler and can_crawl(): _become_crawler()
+	if net_state != State.RISE and state == State.RISE:
+		model.rotation.x = 0.0; model.position.y = 0.0
+		if zpose: zpose.reach_target = 0.35; zpose.lift = 0.0
+	state = net_state
+	match state:
+		State.RISE:
+			_rise_visual(dt)
+		State.TEAR:
+			_play("Punch", 0.2, 0.8)
+			if zpose: zpose.reach_target = 1.0
+		State.VAULT:
+			_play("Run" if anims.has("Run") else "Walk", 0.1)
+		_:
+			var atk := (net_flags & NetCodec.Z_ATTACK) != 0
+			if atk and not _net_attack_prev:
+				cur_anim = ""; _play("Punch", 0.06, 1.7); attack_anim_t = 0.5
+			elif attack_anim_t <= 0.0:
+				_locomotion()
+			_net_attack_prev = atk
+	_after_tick(dt)
 
 ## Each special has an audible + visible tell so players can read it before it is on top of them.
 func _tells(dt: float) -> void:

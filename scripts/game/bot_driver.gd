@@ -71,6 +71,7 @@ func _physics_process(dt: float) -> void:
 	if p.health < prev_health - 1.0: hits_taken += 1; inst_round_hits += 1
 	prev_health = p.health
 	_instrument(p, dt)
+	if game.round != last_round and game.net_host(): _net_scripted_down(game.round)
 	if game.round != last_round:
 		if last_round > 0: _inst_flush(last_round)
 		if last_round > 0: print("[sim] round %d done in %.1fs · downs %d · kills %d" % [last_round, game.round_times.get(last_round, -1.0), game.downs, game.kills])
@@ -166,6 +167,7 @@ func _teammate_tick(p: Player, dt: float) -> void:
 ## Returns true while it is busy reviving.
 func _revive_mate(p: Player) -> bool:
 	if not game.coop() or p.is_downed or p.spectating: return false
+	if game.round < _no_revive_until: return false
 	var mate: Player = null; var md := 1e9
 	for q in game.players:
 		if q == p or not is_instance_valid(q) or not q.is_downed or q.spectating: continue
@@ -183,6 +185,19 @@ func _revive_mate(p: Player) -> bool:
 		bi.mv = Vector2.ZERO; bi.use = true
 	bi.fire = false
 	return true
+
+## v10.34 CI (VOZ_NET_DOWNS="2:revive,4:bleed"): at the start of those rounds the host knocks the other phone's
+## player down; "revive" lets this bot revive them, "bleed" keeps it away so they bleed out, spectate and
+## come back next round. Both phones then report what they saw.
+var _no_revive_until := 0
+func _net_scripted_down(r: int) -> void:
+	for item in OS.get_environment("VOZ_NET_DOWNS").split(",", false):
+		var kv := item.split(":")
+		if kv.size() != 2 or int(kv[0]) != r: continue
+		for q in game.players:
+			if q.net_driven and not q.spectating and not q.is_downed:
+				q.since_hit = 99.0; q.take_damage(1e6); print("[net] r%d knocked the other phone's player down (%s)" % [r, kv[1]])
+		if kv[1] == "bleed": _no_revive_until = r + 1
 
 func _instrument(p: Player, dt: float) -> void:
 	if game.intermission > 0.0: return
@@ -273,6 +288,7 @@ func _go_pickup(p: Player, nearest: float) -> void:
 func _shop() -> void:
 	var p := me()
 	if p.is_downed or p.spectating: return
+	if game.net_client(): return   # v10.34: shops are host-only in co-op stage M2
 	# a typical first game: open the lab around round 4 and throw the power for perks
 	if lead and game.round >= 4 and not game.facility.power_on and p.economy.points >= 1300:
 		if not game.facility.open_doors.has("east"):
@@ -315,8 +331,15 @@ func _finish() -> void:
 		game.round, game.kills, game.downs, game.stuck_respawns, hits_taken, str(game.over), game.player.economy.points, total, int(Rounds.INTERMISSION) * game.round_times.size(), (Time.get_ticks_msec() - started_ms) / 1000.0])
 	lines.append("zombie types spawned: %s" % str(game.type_counts))
 	if game.coop(): lines.append("co-op: %d players · revives %d · bled out %d" % [game.players.size(), game.coop_revives, game.coop_bleedouts])
+	if game.net_host():
+		var bw: Dictionary = game.net.bandwidth(); var st: Dictionary = game.net.stats
+		for q in game.players:
+			if q.net_driven: lines.append("other phone's player: downs %d · revived %d · bled out %d" % [q.times.down, q.times.revived, q.times.bled_out])
+		lines.append("co-op net: remote hits applied %d (dropped %d) · moves %d · snapshots %d · largest snapshot %d B · bad packets %d · down %.2f KB/s · up %.2f KB/s (payload per game second) · ENet out %.2f KB/s · in %.2f KB/s" % [
+			st.hits_applied, st.hits_dropped, st.moves, st.snaps, st.max_snap, st.bad, bw.down_kbps, bw.up_kbps, bw.wire_out_kbps, bw.wire_in_kbps])
 	lines.append("gear used: %s" % str(game.gear_stats))
 	for l in lines: print(l)
 	var f := FileAccess.open("user://sim_report.txt", FileAccess.WRITE)
 	if f: f.store_string("\n".join(lines))
+	if game.net_host(): game.net.end_sim()
 	get_tree().quit(3 if stalled else (0 if game.round_times.size() >= max_rounds else 2))

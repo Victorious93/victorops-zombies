@@ -13,7 +13,15 @@ var menu: CanvasLayer
 var selected := Characters.DEFAULT
 var args := {}
 
+## v10.34 co-op M2: the Wi-Fi session lives here, so it survives the menu -> match switch.
+var net: NetSession
+var coop_panel: Control
+var _net_msg := ""
+
 func _ready() -> void:
+	net = NetSession.new(); add_child(net)
+	net.start_match.connect(func(): call_deferred("start_game"))
+	net.closed.connect(_on_net_closed)
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
@@ -148,6 +156,8 @@ func show_menu() -> void:
 	hb.pressed.connect(func(): menu.add_child(HelpPanel.make(args.has("touch") or DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"))))
 	var ab := _menu_btn("Armory", 24, 220, 54); row.add_child(ab)
 	ab.pressed.connect(_show_armory)
+	var cb := _menu_btn("Wi-Fi co-op", 24, 220, 54); row.add_child(cb)
+	cb.pressed.connect(_show_coop)
 	if not OS.has_feature("mobile") and not OS.has_feature("web"):
 		var qb := _menu_btn("Quit", 24, 220, 54); row.add_child(qb); qb.pressed.connect(get_tree().quit)
 	var rec := Label.new(); rec.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -163,9 +173,73 @@ func show_menu() -> void:
 		tl.add_theme_color_override("font_outline_color", Color.BLACK); tl.add_theme_constant_override("outline_size", 5)
 		box.add_child(tl)
 	var note := Label.new(); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	note.text = "Offline single-player  ·  touch, keyboard + mouse or gamepad  ·  v%s" % ProjectSettings.get_setting("application/config/version", "")
+	note.text = "Single-player or Wi-Fi co-op (test)  ·  touch, keyboard + mouse or gamepad  ·  v%s" % ProjectSettings.get_setting("application/config/version", "")
 	note.add_theme_font_size_override("font_size", 18); note.add_theme_color_override("font_color", Color(0.65, 0.65, 0.65))
 	box.add_child(note)
+	if _net_msg != "":
+		var nm := Label.new(); nm.text = _net_msg; nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nm.add_theme_font_size_override("font_size", 20); nm.add_theme_color_override("font_color", Color(1.0, 0.6, 0.4))
+		nm.add_theme_color_override("font_outline_color", Color.BLACK); nm.add_theme_constant_override("outline_size", 5)
+		box.add_child(nm); _net_msg = ""
+
+## v10.34 co-op M2: host a game on this phone, or join a friend's by typing their address. Both phones must
+## be on the same Wi-Fi and run the same version. Nothing here reaches the internet: the host opens one UDP
+## port on the local network only while this screen or its match is open.
+func _show_coop() -> void:
+	if coop_panel and is_instance_valid(coop_panel): coop_panel.queue_free()
+	var panel := PanelContainer.new(); panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.01, 0.01, 0.04, 0.93); panel.add_theme_stylebox_override("panel", sb)
+	coop_panel = panel
+	var v := VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 14); panel.add_child(v)
+	var t := Label.new(); t.text = "WI-FI CO-OP  ·  test"; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_font_size_override("font_size", 38); t.add_theme_color_override("font_color", Color(0.3, 0.95, 1.0)); v.add_child(t)
+	var how := Label.new(); how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	how.custom_minimum_size = Vector2(900, 0); how.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	how.text = "Two phones on the same Wi-Fi. One taps Host and reads out its address; the other types it and taps Join. Shops, doors and the crate only work on the host phone in this test."
+	how.add_theme_font_size_override("font_size", 21); v.add_child(how)
+	var status := Label.new(); status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.custom_minimum_size = Vector2(900, 0); status.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	status.add_theme_font_size_override("font_size", 24); status.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3)); v.add_child(status)
+	var addr_lbl := Label.new(); addr_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	addr_lbl.add_theme_font_size_override("font_size", 44); addr_lbl.add_theme_color_override("font_color", Color.WHITE); v.add_child(addr_lbl)
+	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 16); v.add_child(row)
+	var host_b := _menu_btn("Host", 28, 220, 64); row.add_child(host_b)
+	var ip := LineEdit.new(); ip.placeholder_text = "Host's address, like 192.168.1.20"; ip.custom_minimum_size = Vector2(420, 64)
+	ip.add_theme_font_size_override("font_size", 26); ip.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL
+	row.add_child(ip)
+	var join_b := _menu_btn("Join", 28, 200, 64); row.add_child(join_b)
+	var start_b := _menu_btn("Start", 32, 320, 70); v.add_child(start_b)
+	var back := _menu_btn("Back", 26, 260, 58); v.add_child(back)
+	var refresh := func():
+		status.text = net.status if net.active() else "Pick Host or Join"
+		addr_lbl.text = ""
+		if net.is_host():
+			var lan := NetCodec.lan_ipv4(IP.get_local_addresses())
+			addr_lbl.text = "This phone: " + ("  or  ".join(lan) if not lan.is_empty() else "no Wi-Fi address found")
+		start_b.visible = net.is_host(); start_b.disabled = not (net.is_host() and net.lobby.size() >= 2)
+		host_b.disabled = net.active(); join_b.disabled = net.active(); ip.editable = not net.active()
+	net.lobby_changed.connect(refresh)
+	host_b.pressed.connect(func(): net.host(selected); refresh.call())
+	join_b.pressed.connect(func(): net.join(ip.text, selected); refresh.call())
+	ip.text_submitted.connect(func(_t): net.join(ip.text, selected); refresh.call())
+	start_b.pressed.connect(func(): net.begin())
+	back.pressed.connect(func():
+		net.close()
+		if net.lobby_changed.is_connected(refresh): net.lobby_changed.disconnect(refresh)
+		panel.queue_free())
+	panel.tree_exiting.connect(func(): if net.lobby_changed.is_connected(refresh): net.lobby_changed.disconnect(refresh))
+	refresh.call()
+	menu.add_child(panel)
+
+func _on_net_closed(reason: String) -> void:
+	if args.has("sim"):
+		print("[net] closed: ", reason); get_tree().quit(5); return
+	if game and is_instance_valid(game) and game.net != null:
+		if not game.over: game.net_host_left(reason)
+		game.net = null
+		return
+	_net_msg = reason
+	if menu: call_deferred("show_menu")
 
 ## Armory: pick which wall gun hangs in the spawn room (price unchanged; the others move deeper in).
 func _show_armory() -> void:
@@ -194,11 +268,22 @@ func start_game() -> void:
 	if diorama: diorama.queue_free(); diorama = null
 	get_tree().paused = false; Engine.time_scale = 1.0   # nothing from the last match leaks into the next
 	if game: game.queue_free()
+	if net.active() and not net.started: net.close()   # a solo match closes a half-made lobby
 	game = Game.new(); game.character_id = selected; game.force_touch = args.has("touch")
+	if net.active() and net.started:
+		game.net = net
+		game.character_id = _net_char()
 	game.auto_pause = not _scripted()
-	game.exit_to_menu.connect(func(): call_deferred("show_menu"))
-	game.restart_requested.connect(func(): call_deferred("start_game"))
+	game.exit_to_menu.connect(func(): net.close(); call_deferred("show_menu"))
+	game.restart_requested.connect(func():
+		if game.net != null or net.active(): net.close(); call_deferred("show_menu")   # a Wi-Fi match restarts from the lobby
+		else: call_deferred("start_game"))
 	add_child(game)
+
+func _net_char() -> String:
+	for e in net.lobby:
+		if e.id == net.my_id: return e.char
+	return selected
 
 ## True for capture / bot runs started from the command line: those must never auto-pause.
 func _scripted() -> bool:
@@ -1382,6 +1467,8 @@ func _shots(dir: String) -> void:
 
 ## Headless playtest: `godot --headless --fixed-fps 60 -- --sim=10` (bot plays rounds 1..N, prints a report).
 func _sim(n: int) -> void:
+	if args.has("net-host") or args.has("net-join"):
+		await _net_sim(n); return
 	await _wait(5)
 	start_game()
 	await _wait(5)
@@ -1398,6 +1485,45 @@ func _sim(n: int) -> void:
 	if args.has("simquit"):   # movie/clip mode: stop after N seconds of game time
 		await get_tree().create_timer(float(args["simquit"]), true, true).timeout
 		get_tree().quit()
+
+## v10.34 co-op M2 CI test: `--sim=10 --net-host --speed=3` in one process and
+## `--sim=10 --net-join=127.0.0.1 --speed=3` in another. Two bots play over ENet on this machine; the host
+## prints the usual report plus the measured bandwidth, the joining bot exits when the host ends the match.
+## --speed runs game time faster than the clock (both processes alike) with the physics step kept at 1/60 s.
+func _net_sim(n: int) -> void:
+	await _wait(5)
+	var speed := clampf(float(args.get("speed", "1")), 1.0, 6.0)
+	var wall := Time.get_ticks_msec()
+	if args.has("net-host"):
+		if net.host(selected) != OK: print("[net] host failed: ", net.status); get_tree().quit(4); return
+		print("[net] hosting on UDP %d" % NetCodec.PORT)
+		while net.lobby.size() < 2:
+			await get_tree().process_frame
+			if Time.get_ticks_msec() - wall > 60000: print("[net] nobody joined"); get_tree().quit(4); return
+		net.begin()
+	else:
+		if net.join(args["net-join"], selected) != OK: print("[net] join failed: ", net.status); get_tree().quit(4); return
+		while not net.started:
+			await get_tree().process_frame
+			if not net.active(): return   # closed: _on_net_closed quits
+			if Time.get_ticks_msec() - wall > 60000: print("[net] no start from the host"); get_tree().quit(4); return
+	while game == null or not is_instance_valid(game) or game.net == null: await get_tree().process_frame
+	await _wait(3)
+	if speed > 1.0:
+		Engine.time_scale = speed; Engine.physics_ticks_per_second = int(60 * speed); Engine.max_physics_steps_per_frame = int(8 * speed)
+	var b := BotDriver.new(); b.game = game; b.max_rounds = n
+	if net.is_client(): b.pl = game.player; b.lead = false
+	game.add_child(b)
+	if net.is_host(): return   # the lead bot reports, tells the other phone and quits
+	while net.end_reason < 0 and net.active(): await get_tree().process_frame
+	var bw := net.bandwidth()
+	print("[net] client: rounds seen %d · spawns %d · kills seen %d · snapshots %d · hits sent %d · bad packets %d · down %.2f KB/s · up %.2f KB/s (payload, per game second)" % [
+		game.round, net.stats.spawns, net.stats.kills, net.stats.snaps, net.stats.hits_sent, net.stats.bad, bw.down_kbps, bw.up_kbps])
+	var nc: Dictionary = game.net_counts
+	print("[net] client: downs %d · revived %d · bled out %d · back %d" % [nc.downs, nc.revived, nc.bled_out, nc.back])
+	print("[net] this phone's player: downs %d · revived %d · bled out %d" % [game.player.times.down, game.player.times.revived, game.player.times.bled_out])
+	var ok: bool = net.end_reason == NetCodec.End.SIM_DONE and game.round >= n and net.stats.hits_sent > 0 and net.stats.bad == 0
+	get_tree().quit(0 if ok else 2)
 
 # ------------------------------------------------------------------ scripted 30 s trailer route
 ## --clip=<dir>: a directed camera route through the action (run with --fixed-fps 30 --write-movie).

@@ -82,7 +82,7 @@ func _quad_mat(key: String, tex: Texture2D, color := Color.WHITE, unshaded := fa
 func _add_decal(n: Node3D) -> void:
 	decals.append(n)
 	while decals.size() > MAX_DECALS:
-		var old: Node3D = decals.pop_front()
+		var old = decals.pop_front()   # may already be gone (a decal can be freed elsewhere): no typed assign
 		if is_instance_valid(old): old.queue_free()
 
 ## Flat quad aligned to a surface normal.
