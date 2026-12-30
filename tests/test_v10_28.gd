@@ -9,9 +9,9 @@ func after_each():
 	UndeadLook.humans = true
 
 func test_version_is_10_29_after_10_28():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.35.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=45"))
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.35.0"'))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.36.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=46"))
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.36.0"'))
 
 func test_walkers_and_sprinters_are_men_and_women():
 	for t in ["walker", "sprinter"]:

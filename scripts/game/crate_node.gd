@@ -14,6 +14,7 @@ var light: OmniLight3D
 var lid: MeshInstance3D
 var game
 var move_after := false
+var roller = null   ## v10.36: the player who paid for this roll (a Phantom refund goes back to them)
 var glow_mat: StandardMaterial3D
 const ROLL_TIME := 4.5
 const TAKE_TIME := 9.0
@@ -170,7 +171,9 @@ func _overload() -> void:
 	var pt := create_tween(); pt.tween_property(ph, "position:y", 2.0, 0.9).set_trans(Tween.TRANS_BACK)
 	pt.tween_interval(1.0); pt.tween_property(ph, "modulate:a", 0.0, 0.4); pt.tween_callback(ph.queue_free)
 	if game:
-		game.player.economy.points += MysteryCrate.COST
+		if not (game.has_method("net_client") and game.net_client()):   # v10.36: on a joining phone the host refunds the roller and moves the crate
+			var payer = roller if roller != null and is_instance_valid(roller) else game.player
+			payer.economy.points += MysteryCrate.COST
 		game.hud.banner("THE PHANTOM", 2.0, BannerLook.Kind.DANGER)
 		game.hud.info("The Phantom took the crate! %d refunded" % MysteryCrate.COST)
 		game.sfx.play_at("phantom_laugh", global_position + Vector3.UP, 2)

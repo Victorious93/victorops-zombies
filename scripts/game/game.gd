@@ -86,6 +86,7 @@ func coop() -> bool: return players.size() > 1
 ## v10.34 co-op M2: the Wi-Fi session (null in a solo or one-device game). On the host the game runs as before
 ## and sends snapshots; on a joining phone zombies are puppets and hits go to the host (docs/coop_scope.md).
 var net: NetSession = null
+var door_its := {}   ## door id -> its interactable (v10.36: the co-op test walks the joining bot to one)
 func net_host() -> bool: return net != null and net.is_host()
 func net_client() -> bool: return net != null and net.is_client()
 var coop_revives := 0      ## sim/test stats
@@ -214,7 +215,8 @@ func net_round(r: int, between: bool) -> void:
 var net_counts := {"downs": 0, "revived": 0, "bled_out": 0, "back": 0}   ## sim report
 func net_local(you: Dictionary, p: Dictionary) -> void:
 	var me := player
-	me.economy.points = int(you.points)
+	me.economy.points = maxi(0, int(you.points) - net.unacked_spend(int(you.spend_ack)))
+	me.armor.value = minf(float(you.armor), float(me.armor.max_value))
 	me.max_health = maxf(float(you.max_health), 1.0)
 	var hp := float(you.health)
 	if hp < me.health - 0.5 and not me.is_downed and not me.spectating:
@@ -228,7 +230,10 @@ func net_local(you: Dictionary, p: Dictionary) -> void:
 		return
 	if me.spectating: me.respawn(p.pos); net_counts.back += 1
 	if (f & NetCodec.P_DOWNED) != 0 and not me.is_downed: me.go_down(); net_counts.downs += 1
-	elif (f & NetCodec.P_DOWNED) == 0 and me.is_downed: me.revive_by_teammate(); net_counts.revived += 1
+	elif (f & NetCodec.P_DOWNED) == 0 and me.is_downed:
+		if me.last_stand.will_revive: me.revive()   # Lazarus: the host's copy got up on its own (perks spent)
+		else: me.revive_by_teammate()
+		net_counts.revived += 1
 	if me.is_downed: me.last_stand.left = float(you.bleed)
 
 ## Joining phone: board counts per window (sorted ids), as the host has them.
@@ -243,6 +248,98 @@ func net_planks(counts: Array) -> void:
 			w.refresh()
 		elif want > have:
 			w.bar.hp = mini(want, w.bar.max_planks) * w.bar.plank_hp; w.refresh()
+
+## v10.36 co-op M3, host: the joining phone used a shared machine. It must be standing, in play and within
+## reach of it (a little slack for lag), and the machine must have something to offer that player.
+func net_use(id: int, idx: int) -> bool:
+	var p := net_player(id)
+	if p == null or not p.net_driven or p.is_downed or p.spectating or over: return false
+	if idx < 0 or idx >= interactables.size(): return false
+	var it: Dictionary = interactables[idx]
+	if it.net != "shared": return false
+	var off: Vector3 = it.pos - p.global_position; off.y = 0
+	if off.length() > float(it.r) + 1.5: return false
+	if str(it.prompt.call(p)) == "": return false
+	it.use.call(p)
+	return true
+
+## Host: the joining phone paid for its own gear.
+func net_spend(id: int, amount: int) -> void:
+	var p := net_player(id)
+	if p: p.economy.points = maxi(0, p.economy.points - amount)
+
+## Host: the joining phone's perks and armour (they change the host's rules for that player: health cap,
+## self-revive, damage soak).
+func net_inv(id: int, d: Dictionary) -> void:
+	var p := net_player(id)
+	if p == null or p.spectating: return
+	var keep_buys: int = d.lazarus_buys
+	var pk := {"_lazarus_buys": keep_buys}
+	for k in d.perks: pk[k] = true
+	p.perks = pk
+	p.max_health = p.cdef.max_health * (Perks.HEALTH_MULT if pk.get("ironhide", false) else 1.0)
+	p.health = minf(p.health, p.max_health)
+	p.armor.tier = d.armor_tier
+	p.armor.max_value = int(ArmorState.TIERS[d.armor_tier - 1].cap) if d.armor_tier > 0 else 200
+	p.armor.value = clampf(d.armor_value, 0.0, p.armor.max_value)
+
+## Host: what the shared world looks like now (WORLD is sent whenever this changes).
+func net_world() -> Dictionary:
+	var doors: Array = []
+	for k in facility.open_doors:
+		if facility.open_doors[k]: doors.append(k)
+	doors.sort()
+	return {"doors": doors, "power": facility.power_on, "cranks": facility.cranks, "annex": annex.revealed,
+		"crate_state": int(crate_node.state) if crate_node else 0, "crate_result": crate_node.result if crate_node and crate_node.state != CrateNode.State.IDLE else "",
+		"crate_move": crate_node.move_after if crate_node else false, "crate_spot": crate_mover.current if crate_mover else 0}
+
+## Joining phone: bring the shared world in line with the host's (doors, power, the vault, the crate).
+var net_doors_opened := 0   ## sim report
+func net_apply_world(d: Dictionary) -> void:
+	for id in d.doors:
+		if facility.open_doors.get(id, false): continue
+		facility.open_doors[id] = true
+		var dd: Dictionary = Facility.DOORS[id]
+		facility.open_areas[dd.opens] = true
+		if dd.has("also"): facility.open_areas[dd.also] = true
+		map.open_door(id); sfx.play("door_open_v6", -4)
+		hud.info("%s opened" % dd.label)
+		net_doors_opened += 1
+	facility.cranks = maxi(facility.cranks, int(d.cranks))
+	if d.power and not facility.power_on:
+		facility.power_on = true; facility.cranks = Facility.POWER_CRANKS
+		var lever := map.find_child("Lever", true, false) as Node3D
+		_power_restored(lever if lever else Node3D.new())
+	if d.annex and not annex.revealed: reveal_annex()
+	if crate_node == null: return
+	if int(d.crate_spot) != crate_mover.current and int(d.crate_spot) < map.crate_spots.size() and crate_node.state == CrateNode.State.IDLE:
+		_move_crate_to(int(d.crate_spot))
+		hud.info("The Mystery Crate moved: %s" % map.crate_spots[int(d.crate_spot)][2])
+	var hs: int = d.crate_state
+	if hs == CrateNode.State.ROLLING and crate_node.state == CrateNode.State.IDLE and d.crate_result != "":
+		crate_node.move_after = d.crate_move
+		crate_node.start(d.crate_result)
+		sfx.play_at("crate", crate_node.global_position + Vector3.UP)
+	elif hs == CrateNode.State.IDLE and crate_node.state == CrateNode.State.READY:
+		crate_node.close()   # someone took it, or it timed out on the host
+
+## Joining phone: a power-up the host dropped, and what became of it.
+func net_drop(did: int, power_id: String, at: Vector3) -> void:
+	_spawn_drop(power_id, at, did)
+
+func net_pickup(did: int, power_id: String) -> void:
+	for d in drops.duplicate():
+		if d.did != did: continue
+		if fx and power_id != "": fx.pickup_burst((d.node as Node3D).global_position, DropLook.pillar_color(d.id, PowerUps.ALL[d.id].color))
+		(d.node as Node3D).queue_free(); drops.erase(d)
+	if power_id != "": collect_power(power_id)   # timers, ammo and the call-out here; points and kills come from the host
+
+## Joining phone: the host handed this player a weapon (the crate).
+func net_give(weapon_id: String) -> void:
+	var w := Weapons.make(weapon_id)
+	if w == null: return
+	player.loadout.give(w); player.apply_reload_perk()
+	hud.info("Got %s!" % w.name); sfx.play("buy", -6)
 
 func net_end(reason: int) -> void:
 	if reason == NetCodec.End.GAME_OVER: _game_over()
@@ -446,8 +543,11 @@ static func price_text(points: int, action: String, cost: int) -> String:
 func _deny_cost(p: Player, cost: int) -> void:
 	_deny("Not enough points — need %d more" % maxi(cost - p.economy.points, 0))
 
-func add_interactable(pos: Vector3, radius: float, prompt: Callable, use: Callable, hold := false) -> Dictionary:
-	var it := {pos = pos, r = radius, prompt = prompt, use = use, hold = hold}
+## net (v10.36 co-op M3): "personal" runs on the phone that uses it (guns, ammo, perks, armour: that phone
+## pays the host for it); "shared" runs on the host (doors, the generator, windows, the crate); "host" is only
+## offered on the host phone for now (the Workbench and the Pact Stone).
+func add_interactable(pos: Vector3, radius: float, prompt: Callable, use: Callable, hold := false, net_kind := "personal") -> Dictionary:
+	var it := {pos = pos, r = radius, prompt = prompt, use = use, hold = hold, net = net_kind, idx = interactables.size()}
 	interactables.append(it)
 	return it
 
@@ -497,11 +597,12 @@ func _ambience(dt: float) -> void:
 ## moves its own player and sends its hits. Shops, doors and the crate are host-only until stage M3.
 func _client_process(dt: float) -> void:
 	if over or player == null: return
-	current_prompt = ""; current_target = null
-	if touch: touch.set_use_available(false)
-	_track_area(player.global_position)
+	_update_prompt()
 	_update_grenades(dt)
 	_update_gas(dt)
+	_update_drops(dt)
+	for id in power.update(dt):
+		hud.info("%s wore off" % PowerUps.ALL[id].name); sfx.play("pu_end", -6)
 	round_clock += dt
 	stats.time += dt
 	if elite == null or not is_instance_valid(elite) or elite.state == Zombie.State.DEAD:
@@ -520,7 +621,9 @@ func _update_prompt() -> void:
 		if touch: touch.set_use_available(false)
 		return
 	var fwd := -player.global_basis.z
+	var on_client := net_client()
 	for it in interactables:
+		if on_client and it.net == "host": continue
 		var off: Vector3 = it.pos - pp; off.y = 0
 		var d := off.length()
 		if d > it.r: continue
@@ -533,10 +636,22 @@ func _update_prompt() -> void:
 
 func player_use(p: Player, just_pressed: bool, repeat_tick: bool) -> void:
 	if current_target == null or over or p.is_downed: return   # no shopping from the floor
-	if current_target.hold:
-		if repeat_tick: current_target.use.call(p)
-	elif just_pressed:
-		current_target.use.call(p)
+	var go: bool = repeat_tick if current_target.hold else just_pressed
+	if not go: return
+	if net_client() and current_target.net == "shared":
+		net.send_use(current_target.idx); return   # the host runs it and sends the result back
+	var it: Dictionary = current_target
+	personal_use(p, func(): it.use.call(p))
+
+## v10.36 co-op M3: run a purchase for this phone's player. On a joining phone the points it spent and what
+## it now owns go to the host (the host keeps everyone's points and needs perks and armour for its rules).
+func personal_use(p: Player, f: Callable) -> void:
+	var before := p.economy.points
+	f.call()
+	if not net_client() or p != player: return
+	var spent := before - p.economy.points
+	if spent > 0: net.send_spend(spent)
+	net.send_inv(p)
 
 func _update_rounds(dt: float) -> void:
 	if not auto_rounds: return
@@ -1034,7 +1149,11 @@ func _outside_map(z: Zombie) -> bool:
 	return z.state == Zombie.State.RISE or z.state == Zombie.State.TO_WINDOW or z.state == Zombie.State.TEAR
 
 # ---------------------------------------------------------------- power-ups
-func _spawn_drop(id: String, at: Vector3) -> void:
+var _next_did := 1
+func _spawn_drop(id: String, at: Vector3, did := 0) -> void:
+	if did == 0:
+		did = _next_did; _next_did = _next_did % 65535 + 1
+		if net_host(): net.send_drop(did, id, at)   # v10.36: the joining phone sees it too
 	var d: Dictionary = PowerUps.ALL[id]
 	var root := Node3D.new(); add_child(root); root.global_position = at + Vector3.UP * 0.9
 	var mi := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.22; tm.outer_radius = 0.32
@@ -1061,7 +1180,7 @@ func _spawn_drop(id: String, at: Vector3) -> void:
 		var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; rm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		rm.albedo_color = Color(pc.r, pc.g, pc.b, DropLook.RING_ALPHA); rg.material_override = rm; root.add_child(rg)
-	drops.append({node = root, id = id, life = PowerUps.PICKUP_LIFE})
+	drops.append({node = root, id = id, life = PowerUps.PICKUP_LIFE, did = did})
 	sfx.play_at("pu_spawn", root.global_position, -2)
 
 func _update_drops(dt: float) -> void:
@@ -1082,13 +1201,18 @@ func _update_drops(dt: float) -> void:
 		if ring != null: (ring as MeshInstance3D).scale = Vector3.ONE * DropLook.ring_scale(age)
 		n.position.y += sin(Time.get_ticks_msec() * 0.004) * dt * 0.15
 		n.visible = d.life > 6.0 or fmod(d.life, 0.4) > 0.15   # blink before it vanishes
-		if d.life <= 0.0: n.queue_free(); drops.erase(d); continue
+		if d.life <= 0.0:
+			n.queue_free(); drops.erase(d)
+			if net_host(): net.send_pickup(d.did, "")
+			continue
+		if net_client(): continue   # v10.36: the host decides who picks it up
 		for q in players:
 			if not _alive(q) or q.is_downed: continue
 			var off: Vector3 = n.global_position - q.global_position; off.y = 0
 			if off.length() < 1.2:
 				if fx: fx.pickup_burst(n.global_position, DropLook.pillar_color(d.id, PowerUps.ALL[d.id].color))
 				n.queue_free(); drops.erase(d); collect_power(d.id)
+				if net_host(): net.send_pickup(d.did, d.id)
 				break
 
 ## v7.11 announcer call-out for each drop (original formant-synth voice, tools/gen_audio_v11.py).
@@ -1311,7 +1435,7 @@ func use_ability(p: Player) -> void:
 				if off.length() > Characters.BASS_RADIUS_M: continue
 				if z.state == Zombie.State.CHASE and off.length() > 0.01:
 					z.push(off.normalized() * Characters.BASS_KNOCKBACK_M * 6.0)
-				z.take_damage(dmg, false, p, "body", off.normalized() * 6.0)
+				_damage(z, dmg, false, p, "body", off.normalized() * 6.0)
 			_fx_sphere(p.global_position + Vector3.UP, Characters.BASS_RADIUS_M, Color(0.5, 0.3, 1.0, 0.35))
 			sfx.play("bass_drop")
 			hud.info("%s!" % p.cdef.ability_name)
@@ -1486,6 +1610,7 @@ func use_crate(p: Player) -> void:
 		CrateNode.State.IDLE:
 			var id := crate.buy(p.economy, rng, _owned_ids(p))
 			if id == "": _deny_cost(p, crate.cost); return
+			crate_node.roller = p
 			crate_node.start(id); sfx.play_at("crate", crate_node.global_position + Vector3.UP)
 			sfx.play_at("crate_jingle", crate_node.global_position + Vector3.UP, -4)
 			if crate_mover.on_roll(rng): crate_node.move_after = true
@@ -1494,7 +1619,8 @@ func use_crate(p: Player) -> void:
 			if Weapons.make(crate_node.result) == null: crate_node.take(); return   # never grant an unknown weapon
 			var w := Weapons.make(crate_node.take())
 			p.loadout.give(w); p.apply_reload_perk()
-			hud.info("Got %s!" % w.name); sfx.play("buy", -6)
+			if p.net_driven and net_host(): net.send_give(p.net_id, w.id)   # v10.36: it goes to that phone
+			else: hud.info("Got %s!" % w.name); sfx.play("buy", -6)
 
 func wall_prompt(p: Player, id: String) -> String:
 	var i := p.loadout.has(id)
@@ -1590,7 +1716,11 @@ func buy_armor(p: Player, pack_id: String) -> void:
 
 ## Called by the crate once its "overloaded" animation finishes.
 func relocate_crate() -> void:
-	var i := crate_mover.relocate(rng)
+	if net_client(): return   # v10.36: the host picks the new spot; it arrives with the world state
+	_move_crate_to(crate_mover.relocate(rng))
+
+func _move_crate_to(i: int) -> void:
+	crate_mover.current = i
 	var spot: Array = map.crate_spots[i]
 	map.move_crate(spot[0], spot[1])
 	crate_it.pos = spot[0] + Vector3(0, 1.0, 0) + Vector3(sin(spot[1]), 0, cos(spot[1])) * 1.0
@@ -1774,7 +1904,7 @@ func _tick_sentry(e: Dictionary, dt: float) -> void:
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	if not r.is_empty() and r.collider != best: return
 	st.fire()
-	best.take_damage(Backpack.SENTRY_DAMAGE, false, player, "body", (aim - muzzle).normalized() * 2.0)
+	_damage(best, Backpack.SENTRY_DAMAGE, false, player, "body", (aim - muzzle).normalized() * 2.0)
 	sfx.play_at("turret_shot_v13", muzzle, -6, randf_range(0.95, 1.08))
 	if fx: fx.sparks(muzzle + (aim - muzzle).normalized() * 0.5, (aim - muzzle).normalized(), Color(1, 0.7, 0.3), 5, 0.12, 4.0)
 	_tracer(muzzle, aim, Weapons.make("rifle"))

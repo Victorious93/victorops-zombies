@@ -5,7 +5,7 @@ extends RefCounted
 ## packet is dropped instead of reaching the game. The host is the authority; see docs/coop_scope.md section 3.
 
 const PORT := 27741            ## UDP port the host listens on while hosting (closed again when it stops)
-const PROTOCOL := 1            ## bumped whenever a message layout changes
+const PROTOCOL := 2            ## bumped whenever a message layout changes (2: v10.36 stage M3)
 const MAX_NAME := 48           ## longest string field in bytes
 const MAX_ZOMBIES := 64        ## zombies per snapshot (more alive than this: the nearest to the receiver)
 const MAX_PLANK_WINDOWS := 32
@@ -16,7 +16,8 @@ const MAX_DAMAGE := 60000      ## one hit's damage clamp
 const WORLD := 400.0           ## |x| and |z| bound for any position; y must be within -40..80
 const NO_PLAYER := 255
 
-enum T { HELLO = 1, WELCOME, REJECT, START, MOVE, HIT, SNAP, SPAWN, KILL, LEFT, END }
+enum T { HELLO = 1, WELCOME, REJECT, START, MOVE, HIT, SNAP, SPAWN, KILL, LEFT, END, USE, SPEND, INV, WORLD, GIVE, DROP, PICKUP }
+const MAX_LIST := 16           ## longest id list (open doors, perks)
 enum End { GAME_OVER, HOST_LEFT, SIM_DONE }
 
 ## Player flags (snapshot and move).
@@ -148,6 +149,7 @@ static func snap(s: Dictionary) -> PackedByteArray:
 	var w := Writer.new(T.SNAP).u32(s.tick).f32(s.t).u16(s.round).u8(s.flags)
 	var you: Dictionary = s.you
 	w.i32(you.points).u16(int(round(you.health))).u16(int(round(you.max_health))).u16(int(round(float(you.bleed) * 10.0)))
+	w.u32(int(you.get("spend_ack", 0))).u16(int(round(float(you.get("armor", 0.0)))))
 	var ps: Array = s.players
 	w.u8(mini(ps.size(), Coop.MAX_PLAYERS))
 	for i in mini(ps.size(), Coop.MAX_PLAYERS):
@@ -168,6 +170,39 @@ static func spawn(nid: int, ztype: String, archetype: String, window_id: String,
 
 static func kill(nid: int, flags: int, killer: int, dmg: int, force: Vector3) -> PackedByteArray:
 	return Writer.new(T.KILL).u16(nid).u8(flags).u8(killer).u16(mini(dmg, MAX_DAMAGE)).vec(force.limit_length(MAX_FORCE)).bytes()
+
+## v10.36 stage M3. Joining phone -> host: use a shared machine (door, generator, window, crate) by its index.
+static func use(idx: int) -> PackedByteArray:
+	return Writer.new(T.USE).u16(idx).bytes()
+
+## Joining phone -> host: it spent points on its own gear (gun, ammo, perk, armour); seq lets the host ack it.
+static func spend(seq: int, amount: int) -> PackedByteArray:
+	return Writer.new(T.SPEND).u32(seq).u32(amount).bytes()
+
+## Joining phone -> host: what it now owns that changes the host's rules for it (perks, armour).
+static func inv(perks: Array, lazarus_buys: int, armor_tier: int, armor_value: float) -> PackedByteArray:
+	var w := Writer.new(T.INV).u8(mini(perks.size(), MAX_LIST))
+	for i in mini(perks.size(), MAX_LIST): w.text(perks[i])
+	return w.u8(lazarus_buys).u8(armor_tier).u16(int(round(armor_value))).bytes()
+
+## Host -> joining phone: the shared world (sent when it changes).
+## world: {doors: Array[String], power: bool, cranks, annex: bool, crate_state, crate_result: String, crate_move: bool, crate_spot}
+static func world(wd: Dictionary) -> PackedByteArray:
+	var doors: Array = wd.doors
+	var w := Writer.new(T.WORLD).u8(mini(doors.size(), MAX_LIST))
+	for i in mini(doors.size(), MAX_LIST): w.text(doors[i])
+	return w.u8(1 if wd.power else 0).u8(wd.cranks).u8(1 if wd.annex else 0).u8(wd.crate_state).text(wd.crate_result).u8(1 if wd.crate_move else 0).u8(wd.crate_spot).bytes()
+
+## Host -> joining phone: a weapon for this player (the crate).
+static func give(weapon_id: String) -> PackedByteArray:
+	return Writer.new(T.GIVE).text(weapon_id).bytes()
+
+## Host -> joining phone: a power-up appeared on the floor, and later went (power "" = it timed out).
+static func drop(did: int, power_id: String, pos: Vector3) -> PackedByteArray:
+	return Writer.new(T.DROP).u16(did).text(power_id).vec(pos).bytes()
+
+static func pickup(did: int, power_id: String) -> PackedByteArray:
+	return Writer.new(T.PICKUP).u16(did).text(power_id).bytes()
 
 static func left(id: int) -> PackedByteArray:
 	return Writer.new(T.LEFT).u8(id).bytes()
@@ -209,7 +244,7 @@ static func decode(data: PackedByteArray) -> Dictionary:
 			if r.ok and d.force.length() > MAX_FORCE + 0.01: return {}
 		T.SNAP:
 			d.tick = r.u32(); d.t = r.f32(); d.round = r.u16(); d.flags = r.u8()
-			d.you = {"points": r.i32(), "health": float(r.u16()), "max_health": float(r.u16()), "bleed": float(r.u16()) / 10.0}
+			d.you = {"points": r.i32(), "health": float(r.u16()), "max_health": float(r.u16()), "bleed": float(r.u16()) / 10.0, "spend_ack": r.u32(), "armor": float(r.u16())}
 			var np := r.u8()
 			if np > Coop.MAX_PLAYERS: return {}
 			d.players = []
@@ -236,6 +271,41 @@ static func decode(data: PackedByteArray) -> Dictionary:
 		T.KILL:
 			d.nid = r.u16(); d.flags = r.u8(); d.killer = r.u8(); d.dmg = r.u16(); d.force = r.vec()
 			if r.ok and d.force.length() > MAX_FORCE + 0.01: return {}
+		T.USE:
+			d.idx = r.u16()
+		T.SPEND:
+			d.seq = r.u32(); d.amount = r.u32()
+			if d.amount > 1000000: return {}
+		T.INV:
+			var n := r.u8()
+			if n > MAX_LIST: return {}
+			d.perks = []
+			for i in n:
+				var pk := r.text()
+				if r.ok and not Perks.ALL.has(pk): return {}
+				d.perks.append(pk)
+			d.lazarus_buys = r.u8(); d.armor_tier = r.u8(); d.armor_value = float(r.u16())
+			if r.ok and d.armor_tier > ArmorState.TIERS.size(): return {}
+		T.WORLD:
+			var n := r.u8()
+			if n > MAX_LIST: return {}
+			d.doors = []
+			for i in n:
+				var dr := r.text()
+				if r.ok and not Facility.DOORS.has(dr): return {}
+				d.doors.append(dr)
+			d.power = r.u8() != 0; d.cranks = r.u8(); d.annex = r.u8() != 0
+			d.crate_state = r.u8(); d.crate_result = r.text(); d.crate_move = r.u8() != 0; d.crate_spot = r.u8()
+			if r.ok and (d.crate_state > 2 or (d.crate_result != "" and Weapons.make(d.crate_result) == null)): return {}
+		T.DROP:
+			d.did = r.u16(); d.power = r.text(); d.pos = r.vec()
+			if r.ok and (not PowerUps.ALL.has(d.power) or not sane_pos(d.pos)): return {}
+		T.PICKUP:
+			d.did = r.u16(); d.power = r.text()
+			if r.ok and d.power != "" and not PowerUps.ALL.has(d.power): return {}
+		T.GIVE:
+			d.weapon = r.text()
+			if r.ok and Weapons.make(d.weapon) == null: return {}
 		T.LEFT:
 			d.id = r.u8()
 			if d.id >= Coop.MAX_PLAYERS: return {}

@@ -44,6 +44,14 @@ compatibility build. Its ideas are ported here as original content.
 - [`TASKS.md`](TASKS.md) — Open backlog with acceptance criteria.
 - [`docs/coop_scope.md`](docs/coop_scope.md) — Co-op plan (approved 2026-12-29): LAN listen server over ENet, authority split, message budget, revive/spectate loop, milestones M0-M5. M1 done in v10.33, M2 (Wi-Fi play) in v10.35.
 
+## v10.36 notes
+
+- Co-op stage M3 (`docs/coop_scope.md`, "M3 as built"). `add_interactable` takes `net_kind`: "personal" (default: runs locally, `Game.personal_use` wraps it so a joining phone sends SPEND and INV), "shared" (doors, generator, windows, crate: `Game.player_use` sends USE; the host's `Game.net_use` checks reach and prompt and runs it for that player), "host" (Workbench parts and bench, Pact Stone: hidden on a joining phone).
+- Host sends WORLD (`Game.net_world`, resent when its string changes, checked at snapshot rate) and GIVE (crate gun to the player who took it); `Game.net_apply_world` opens doors (`Facility.open_doors` / `open_areas` + `FacilityMap.open_door`), restores power, reveals the annex and mirrors the crate's roll, close and spot. `relocate_crate` does nothing on a joining phone; the Phantom refunds `CrateNode.roller`.
+- Points on a joining phone = host's points minus SPENDs the host hasn't acked yet (`NetSession.unacked_spend`, `spend_ack` in the snapshot). Armour value comes from the host's snapshot.
+- Power-ups: `_spawn_drop` numbers each drop (`did`), the host sends DROP and PICKUP; a joining phone never picks up on its own. Bass Drop and sentry damage go through `Game._damage` (hits to the host on a joining phone). `NetCodec.PROTOCOL` is 2.
+- CI: `VOZ_NET_CLIENT_DOOR=3` makes the joining bot open a door through the host; the joining bot now shops (wrapped in `personal_use`); `VOZ_NET_DOWNS=2:wipe` knocks both down for the game-over run.
+
 ## v10.35 notes
 
 - Co-op stage M2, Wi-Fi play (`docs/coop_scope.md`, top section). `NetSession` (in `Main.net`, survives the menu to match switch) runs ENet on UDP `NetCodec.PORT`; `Game.net` is null in solo, so solo paths are unchanged. `Game.net_host()` / `net_client()` gate everything.
