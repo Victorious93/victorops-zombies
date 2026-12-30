@@ -187,3 +187,12 @@ Everything new in v10.5 is original and made in code. Zombie voices (`audio/groa
 ## v10.20 (gunshots)
 
 `audio/shot_{pistol,smg,rifle,shotgun,lmg}_v19_{1,2,3}.wav` are original, synthesized by `tools/gen_audio_v19.py` (numpy only: noise, biquad filters, a falling sine, inharmonic clicks and a synthetic room tail; no samples, no recordings, nothing taken from any game). Same license as the repo. The v2 shots (`shot_pistol.wav` etc.) stay in the repo for the `ShotSounds.enabled` toggle.
+
+## Fonts (v10.37 title screen)
+
+| File | Font | License |
+|---|---|---|
+| `assets/fonts/Orbitron.ttf` | Orbitron (variable) | SIL Open Font License 1.1 |
+| `assets/fonts/Rajdhani-Bold.ttf`, `Rajdhani-Medium.ttf`, `Rajdhani-Regular.ttf` | Rajdhani | SIL Open Font License 1.1 |
+
+See `assets/fonts/LICENSE-fonts.txt`.

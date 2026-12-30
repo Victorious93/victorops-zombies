@@ -21,4 +21,4 @@ func test_kill_pop_counts():
 
 func test_manual_mentions_kill_flash():
 	var src := FileAccess.get_file_as_string("res://scripts/game/help_panel.gd")
-	assert_true(src.contains("Every kill blooms in neon"))
+	assert_true(src.contains("Every kill throws a dark blood spray"), "v10.37: kills use a dark blood spray, not a neon bloom")

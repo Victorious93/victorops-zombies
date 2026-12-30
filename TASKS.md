@@ -3,6 +3,10 @@
 Concrete, self-contained tasks to pick up next. Follow `AGENTS.md` on every PR.
 
 ## Visual & UI Polish
+- [x] **Classic touch controls back, a FIRE button on each side, cleaner touch HUD, new title screen, no bead death effect** (v10.37)
+  - Owner request (2026-12-30): drop the two joysticks, restore the pre-v10.34 controls, keep two shooting buttons, improve the UI, redesign the start menu, and stop zombies breaking into bead/pixel bits when shot.
+  - Title screen: the game name is drawn as text from the single `TITLE` constant in `scripts/main.gd`. The owner plans to rename the game later, so a rename is a one-line change there (plus `config/name`). Do not bake the name into image art. The package id `com.victorious.zombie` stays locked.
+  - Next: try the build on a phone.
 - [x] **Dual-stick touch controls with a FIRE button on each side** (v10.34, PR #68, merged 2026-12-30)
   - Left stick moves, right stick aims, FIRE above each stick, other actions regrouped clear of both sticks.
   - Next: try it on a phone and tune the aim-stick speed (`TOUCH_STICK_LOOK`) if turning feels too slow or too fast.

@@ -60,7 +60,15 @@ compatibility build. Its ideas are ported here as original content.
 - In a Wi-Fi match: no tree pause, no slow motion, no tutorial, no auto-pause; Restart returns to the menu. `_pay` now pops points only for the local player (a teammate's pop was on the wrong screen since M1).
 - CI: `tools/net_sim.sh` runs `--sim=10 --net-host --speed=3` and `--sim=10 --net-join=127.0.0.1 --speed=3`, knocks the joining player down in rounds 2 (revived) and 4 (bleeds out, back next round) via `VOZ_NET_DOWNS`, compares every zombie's look and the map seed on both sides (`VOZ_NET_LOOKS`), and checks traffic against section 4. `--speed` keeps the physics step at 1/60 s.
 
-## v10.34 notes
+## v10.37 notes
+
+- Classic touch controls restored at the owner's request: floating move stick on the left half, drag-to-look on the right half (same feel as v10.33), no right aim stick. A FIRE button on each side, always shown; both fire and both steer when dragged.
+- Touch buttons use dark #0B0F1A glass discs with cyan rings, magenta FIRE rings, and a brighter glow while pressed.
+- New title screen: foggy diorama with camera drift, dark wash, emblem, title text in a cyan-to-magenta gradient with a subtle flicker, vertical list PLAY · SURVIVAL, CO-OP · WI-FI, SETTINGS, HOW TO PLAY, ARMORY (QUIT on desktop), survivor pick and records on the right, safe-area margins, staggered entrance.
+- Game name: drawn from the single `TITLE` constant in `scripts/main.gd`. The owner plans a rename later, so keep the name in that one constant and never bake it into art. Package id `com.victorious.zombie` stays locked.
+- Death look: box gibs, the neon kill spark burst and the kill bloom are removed. Hits and kills show a small dark red-black blood spray; the body falls, lies, and sinks in its last second.
+
+## v10.34 notes (dual stick, removed in v10.37)
 
 - Dual-stick touch layout: left stick moves, right stick aims (rate control, dead zone 0.14, curve 1.6), FIRE on each side above its stick. Right-half touches only start the aim stick below 22 % of the height, so stray taps near the top do nothing. Floating sticks keep their landing point as the base (no follow), so pushing the move stick past its ring still sprints.
 - Layout in `TouchLayout.RIGHT` / `LEFT`; both FIRE buttons always shown (the Left FIRE toggle was removed from the controls editor).
