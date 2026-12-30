@@ -79,6 +79,8 @@ static var live_ragdolls := 0
 ## v10.34 co-op M2: on the host every zombie has a network id; on a joining phone a zombie is a puppet that
 ## the host's snapshots move (no AI, no damage of its own: hits are sent to the host).
 var nid := 0
+var net_window_id := ""   ## v10.39 host: kept to send this zombie again to a phone that rejoins
+var net_look_seed := 0
 var puppet := false
 var net_state := 0
 var net_flags := 0

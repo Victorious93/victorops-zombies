@@ -60,6 +60,12 @@ compatibility build. Its ideas are ported here as original content.
 - In a Wi-Fi match: no tree pause, no slow motion, no tutorial, no auto-pause; Restart returns to the menu. `_pay` now pops points only for the local player (a teammate's pop was on the wrong screen since M1).
 - CI: `tools/net_sim.sh` runs `--sim=10 --net-host --speed=3` and `--sim=10 --net-join=127.0.0.1 --speed=3`, knocks the joining player down in rounds 2 (revived) and 4 (bleeds out, back next round) via `VOZ_NET_DOWNS`, compares every zombie's look and the map seed on both sides (`VOZ_NET_LOOKS`), and checks traffic against section 4. `--speed` keeps the physics step at 1/60 s.
 
+## v10.39 notes
+
+- Co-op M4 part 1 (`docs/coop_scope.md`, "M4 part 1 as built"). Reconnect: tokens in HELLO/WELCOME (PROTOCOL 4), host keeps a dropped player `away` for 90 s (`Game.net_player_away` / `net_player_back`, `away_players`), client knocks every 2 s for 75 s; on rejoin the host re-sends SPAWN for every live zombie (`Zombie.net_window_id`, `net_look_seed`). ENet timeouts set to 3 to 8 s per link. Never close or drop the peer inside `peer.poll()` signal handlers: `_on_peer_disconnected` defers (`call_deferred`), because freeing the peer there crashed the engine.
+- QR: `QrCode` (encode/decode grids, v1-6), `QrScan` (picture -> text), `QrScanner` (camera screen). Payload "VictorOps Zombies join <ip>" (`QrScanner.payload` / `address_in`). `VOZ_FAKE_LAN=<ip>` shows a code on a box with no Wi-Fi (screen captures only). CI checks the APK asks for exactly CAMERA, INTERNET, VIBRATE.
+- CI: `VOZ_NET_BLACKOUT=<round>:<secs>` makes the joining bot go silent; net_sim's third run checks "dropped 1 · came back 1" on both sides.
+
 ## v10.38 notes
 
 - Co-op follow-ups (`docs/coop_scope.md`, "Follow-ups as built"). Workbench parts, bench and Pact Stone interactables are "shared" (the "host" kind is unused now but still hides a machine on a joining phone). `Game.net_world` adds `quest_found`, `quest_built`, `quest_taken`, `pact_step`, `pact_done`; `net_apply_world` replays them through `QuestNodes`. GIVE also carries `*refill` and `*perk:<id>` (`NetCodec.valid_give`) for the Pact reward, which `_seal_pact` now gives every player in play.

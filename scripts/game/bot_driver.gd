@@ -140,7 +140,7 @@ var _mate_round := 0
 func _teammate_tick(p: Player, dt: float) -> void:
 	if game.over or p.spectating: return
 	if game.net_client() and _client_door(p, dt): return
-	if game.net_client(): _client_gear(p)
+	if game.net_client(): _client_gear(p); _client_blackout()
 	if game.round != _mate_round: _mate_round = game.round; _shop()
 	var bi: Dictionary = p.bot_input
 	bi.fire = false; bi.mv = Vector2.ZERO; bi.ads = false; bi.sprint = false; bi.use = false
@@ -213,6 +213,17 @@ func _client_door(p: Player, dt: float) -> bool:
 		print("[net] door %s open on this phone: %s" % [_door_id, str(game.facility.open_doors.get(_door_id, false))])
 		p.global_position = Vector3(1.2, 0.1, 3.0); _door_state = 2
 	return true
+
+## v10.39 CI (VOZ_NET_BLACKOUT=<round>:<seconds>): in that round the joining phone goes silent, as if its
+## Wi-Fi dropped; both sides must notice, and it must come back into the same match.
+var _blackout_done := false
+func _client_blackout() -> void:
+	if _blackout_done or not OS.has_environment("VOZ_NET_BLACKOUT"): return
+	var parts := OS.get_environment("VOZ_NET_BLACKOUT").split(":")
+	if parts.size() != 2 or game.round < int(parts[0]): return
+	_blackout_done = true
+	game.net.blackout(float(parts[1]))
+	print("[net] r%d joining phone goes silent for %s s" % [game.round, parts[1]])
 
 ## v10.38 CI (VOZ_NET_CLIENT_GEAR=<round>): in that round the joining bot raises an Aegis and fires a Pulse,
 ## which the host has to run for it (shield on its copy, stun on the host's zombies). The host turns an effect
@@ -376,6 +387,7 @@ func _finish() -> void:
 		var bw: Dictionary = game.net.bandwidth(); var st: Dictionary = game.net.stats
 		for q in game.players:
 			if q.net_driven: lines.append("other phone's player: downs %d · revived %d · bled out %d" % [q.times.down, q.times.revived, q.times.bled_out])
+		lines.append("other phone's link: dropped %d · came back %d · gave up %d" % [int(st.get("aways", 0)), int(st.get("rejoins", 0)), int(st.get("gave_up", 0))])
 		lines.append("other phone's purchases: shared uses %d (dropped %d) · spends %d totaling %d · crate gives %d · world updates %d · effects %d" % [st.uses_applied, st.uses_dropped, st.spends, st.spent, st.gives, st.worlds, int(st.get("effects", 0))])
 		lines.append("co-op net: remote hits applied %d (dropped %d) · moves %d · snapshots %d · largest snapshot %d B · bad packets %d · down %.2f KB/s · up %.2f KB/s (payload per game second) · ENet out %.2f KB/s · in %.2f KB/s" % [
 			st.hits_applied, st.hits_dropped, st.moves, st.snaps, st.max_snap, st.bad, bw.down_kbps, bw.up_kbps, bw.wire_out_kbps, bw.wire_in_kbps])

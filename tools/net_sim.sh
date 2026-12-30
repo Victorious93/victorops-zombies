@@ -9,7 +9,7 @@ GODOT="${GODOT:-godot}"
 ROUNDS="${1:-10}"
 SPEED="${NET_SIM_SPEED:-3}"
 out="$(mktemp -d)"
-export VOZ_NET_LOOKS=1 VOZ_NET_DOWNS="2:revive,4:bleed"
+export VOZ_NET_LOOKS=1 VOZ_NET_DOWNS="2:revive,4:bleed"   # VOZ_NET_LOOKS stays on for every run below
 "$GODOT" --headless -- --sim="$ROUNDS" --net-host --speed="$SPEED" > "$out/host.txt" 2>&1 &
 hp=$!
 sleep 3
@@ -55,4 +55,23 @@ set -e
 grep -qE '^reached round 2 .*game over true' "$out/host2.txt" || { tail -20 "$out/host2.txt"; fail "the host did not end the match when both were down"; }
 grep -qE 'game over seen true' "$out/client2.txt" || { tail -20 "$out/client2.txt"; fail "the joining phone did not see the game over"; }
 grep -q 'SCRIPT ERROR' "$out/host2.txt" "$out/client2.txt" && fail "script error in the game-over run"
-echo "net sim passed: $(wc -l < "$out/h.look") zombies matched, down $down KB/s, up $up KB/s"
+# v10.39 reconnect: the joining phone goes silent for 12 s in round 2 (its Wi-Fi drops); both sides must
+# notice, the host must keep its player, and it must come back into the same match and finish it
+unset VOZ_NET_DOWNS
+"$GODOT" --headless -- --sim=4 --net-host --speed="$SPEED" > "$out/host3.txt" 2>&1 &
+hp=$!
+sleep 3
+set +e
+VOZ_NET_BLACKOUT=2:12 timeout 600 "$GODOT" --headless -- --sim=4 --net-join=127.0.0.1 --speed="$SPEED" > "$out/client3.txt" 2>&1
+cx=$?
+wait "$hp"; hx=$?
+set -e
+grep -E "^other phone's link|^\[net\] this phone's link" "$out/host3.txt" "$out/client3.txt" || true
+[ "$hx" -eq 0 ] && [ "$cx" -eq 0 ] || { tail -20 "$out/host3.txt"; tail -20 "$out/client3.txt"; fail "reconnect run exit host $hx client $cx"; }
+grep -q 'SCRIPT ERROR' "$out/host3.txt" "$out/client3.txt" && fail "script error in the reconnect run"
+grep -qE "^other phone's link: dropped 1 · came back 1 · gave up 0" "$out/host3.txt" || fail "the host did not take the joining phone back"
+grep -qE "^\[net\] this phone's link: dropped 1 · came back 1" "$out/client3.txt" || fail "the joining phone did not get back in"
+# every zombie the joining phone saw after coming back must look as it did on the host
+grep '^\[look\]' "$out/host3.txt" | sort -u > "$out/h3.look"; grep '^\[look\]' "$out/client3.txt" | sort -u > "$out/c3.look"
+[ -z "$(comm -13 "$out/h3.look" "$out/c3.look")" ] || fail "a zombie looked different on the joining phone after it came back"
+echo "net sim passed: $(wc -l < "$out/h.look") zombies matched, down $down KB/s, up $up KB/s; reconnect after a 12 s drop worked"

@@ -17,6 +17,12 @@ enum Role { NONE, HOST, CLIENT }
 const MAX_CLIENTS := 1          ## stage M2: two players (owner's pick); the format already carries up to 4
 const CONNECT_TIMEOUT := 10.0   ## seconds a join may take before it gives up
 const STALE_ZOMBIE := 1.5       ## seconds a puppet may go unseen before it is removed
+## v10.39 reconnect (docs/coop_scope.md, M4): a dropped phone's player waits on the host this long (real
+## seconds) for it to come back with its token; the joining phone keeps trying for a little less.
+const REJOIN_WINDOW := 90.0
+const CLIENT_REJOIN := 75.0
+const RETRY_EVERY := 2.0
+const PEER_TIMEOUT_MS := 8000   ## ENet gives up on a silent phone after at most this (its default is 30 s)
 
 var role := Role.NONE
 var peer: ENetMultiplayerPeer
@@ -57,6 +63,16 @@ var _pending_spend: Array = []   ## joining phone: [[seq, amount]] the host has 
 var _spend_ack := {}             ## host: player id -> last spend seq applied
 var _inv_sig := ""
 var _world_sig := ""
+# v10.39 reconnect
+var token := 0                  ## joining phone: what the host gave us to come back with
+var reconnecting := false
+var _address := ""
+var _rejoin_left := 0.0
+var _retry_t := 0.0
+var _say_t := 0.0
+var _tokens := {}               ## host: player id -> token
+var away := {}                  ## host: player id -> real seconds left to come back
+var _blackout := 0.0            ## CI: real seconds this phone pretends its Wi-Fi is gone
 
 var _look_log := OS.has_environment("VOZ_NET_LOOKS")   ## CI: both phones print each zombie's look to compare
 
@@ -77,13 +93,13 @@ func host(p_char: String) -> int:
 	close()
 	char_id = p_char
 	peer = ENetMultiplayerPeer.new()
-	var err := peer.create_server(NetCodec.PORT, MAX_CLIENTS)
+	var err := peer.create_server(NetCodec.PORT, MAX_CLIENTS + 1)   # +1: a phone coming back before ENet drops its old link
 	if err != OK:
 		peer = null; status = "Could not open the game on this phone (error %d)" % err
 		return err
 	peer.peer_connected.connect(_on_peer_connected)
 	peer.peer_disconnected.connect(_on_peer_disconnected)
-	role = Role.HOST; my_id = 0; started = false
+	role = Role.HOST; my_id = 0; started = false; _tokens = {}; away = {}
 	lobby = [{"id": 0, "char": char_id, "peer": 0}]
 	status = "Waiting for a friend to join"
 	lobby_changed.emit()
@@ -95,16 +111,24 @@ func join(address: String, p_char: String) -> int:
 		status = "That address doesn't look right: four numbers like 192.168.1.20"
 		return ERR_INVALID_PARAMETER
 	char_id = p_char
-	peer = ENetMultiplayerPeer.new()
-	var err := peer.create_client(address.strip_edges(), NetCodec.PORT)
+	_address = address.strip_edges(); token = 0; reconnecting = false
+	var err := _open_client()
 	if err != OK:
-		peer = null; status = "Could not start joining (error %d)" % err
+		status = "Could not start joining (error %d)" % err
 		return err
-	peer.peer_connected.connect(_on_peer_connected)
-	peer.peer_disconnected.connect(_on_peer_disconnected)
 	role = Role.CLIENT; started = false; _welcomed = false; _connect_t = 0.0
 	status = "Connecting to %s" % address.strip_edges()
 	lobby_changed.emit()
+	return OK
+
+func _open_client() -> int:
+	if peer: peer.close()
+	peer = ENetMultiplayerPeer.new()
+	var err := peer.create_client(_address, NetCodec.PORT)
+	if err != OK:
+		peer = null; return err
+	peer.peer_connected.connect(_on_peer_connected)
+	peer.peer_disconnected.connect(_on_peer_disconnected)
 	return OK
 
 ## Host: everyone in the lobby goes into the match with one shared seed.
@@ -128,23 +152,41 @@ func close(reason := "") -> void:
 		if peer.host: peer.host.flush()
 	peer.close()
 	peer = null; role = Role.NONE; started = false; game = null
-	lobby = []; _peer_ids = {}; zmap = {}
+	lobby = []; _peer_ids = {}; zmap = {}; away = {}; _tokens = {}; reconnecting = false; token = 0
 	_closing = false
 	if reason != "": closed.emit(reason)
 
 func _on_peer_connected(pid: int) -> void:
+	var link = peer.get_peer(pid)
+	if link: link.set_timeout(32, 3000, PEER_TIMEOUT_MS)
 	if is_client() and pid == 1:
-		_send(1, NetCodec.hello(version, char_id), true)
-		status = "Connected. Checking versions..."
-		lobby_changed.emit()
+		_send(1, NetCodec.hello(version, char_id, token if reconnecting else 0), true, true)
+		if not reconnecting:
+			status = "Connected. Checking versions..."
+			lobby_changed.emit()
 
 func _on_peer_disconnected(pid: int) -> void:
 	if is_client():
-		if pid == 1: close("The host left the game" if started else "Lost the connection to the host")
+		if pid != 1: return
+		if reconnecting:   # this try failed; _process tries again
+			_welcomed = false; return
+		# deferred: this runs inside peer.poll(), and dropping the peer there frees it under the engine's feet
+		if started and token != 0 and end_reason < 0 and game and is_instance_valid(game) and not game.over:
+			_start_reconnect.call_deferred(); return
+		close.call_deferred("The host left the game" if started else "Lost the connection to the host")
 		return
 	if not _peer_ids.has(pid): return
 	var id: int = _peer_ids[pid]
 	_peer_ids.erase(pid)
+	if started and game and is_instance_valid(game) and not game.over:
+		away[id] = REJOIN_WINDOW   # v10.39: keep their player for a while in case the phone comes back
+		stats.aways = int(stats.get("aways", 0)) + 1
+		for e in lobby:
+			if e.id == id: e.peer = -1
+		peer.refuse_new_connections = false
+		game.net_player_away(id)
+		lobby_changed.emit()
+		return
 	for e in lobby.duplicate():
 		if e.id == id: lobby.erase(e)
 	if started and game: game.net_player_left(id)
@@ -154,7 +196,18 @@ func _on_peer_disconnected(pid: int) -> void:
 
 # -------------------------------------------------------------------------------------------- loop
 func _process(dt: float) -> void:
-	if peer == null: return
+	var real := dt / maxf(Engine.time_scale, 0.001)
+	if reconnecting: _reconnect_tick(real)
+	if is_host() and not away.is_empty(): _away_tick(real)
+	if _blackout > 0.0:
+		_blackout -= real
+		if started and game and is_instance_valid(game) and not game.over:
+			game_time += dt; clock.advance(dt)
+		return
+	if peer == null:
+		if reconnecting and started and game and is_instance_valid(game) and not game.over:
+			game_time += dt; clock.advance(dt); _drop_stale()
+		return
 	peer.poll()
 	if peer == null: return
 	while peer != null and peer.get_available_packet_count() > 0:
@@ -166,7 +219,7 @@ func _process(dt: float) -> void:
 	if peer.host:
 		stats.wire_out += peer.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
 		stats.wire_in += peer.host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_DATA)
-	if is_client() and not _welcomed:
+	if is_client() and not _welcomed and not reconnecting:
 		_connect_t += dt
 		if _connect_t > CONNECT_TIMEOUT or peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
 			close("Couldn't reach the host. Check that both phones are on the same Wi-Fi and the address is right.")
@@ -184,8 +237,9 @@ func _process(dt: float) -> void:
 				_move_acc = fmod(_move_acc, 1.0 / NetCodec.MOVE_HZ); _send_move()
 			_drop_stale()
 
-func _send(pid: int, data: PackedByteArray, reliable: bool) -> void:
+func _send(pid: int, data: PackedByteArray, reliable: bool, before_welcome := false) -> void:
 	if peer == null: return
+	if is_client() and not _welcomed and not before_welcome: return   # not linked (yet, or again)
 	peer.set_target_peer(pid)
 	peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE
 	peer.put_packet(data)
@@ -224,7 +278,11 @@ func _host_handle(from: int, d: Dictionary) -> void:
 			var why := ""
 			if d.protocol != NetCodec.PROTOCOL or d.version != version:
 				why = "Both phones need the same version of VictorOps Zombies (host has %s)" % version
-			elif started: why = "That game has already started"
+			elif started:
+				var back := _away_with(int(d.token))
+				if back >= 0:
+					_rejoin(from, back); return
+				why = "That game has already started"
 			elif lobby.size() > MAX_CLIENTS: why = "That game is full"
 			if why != "":
 				_send(from, NetCodec.reject(why), true)
@@ -234,7 +292,8 @@ func _host_handle(from: int, d: Dictionary) -> void:
 			var id := _free_id()
 			_peer_ids[from] = id
 			lobby.append({"id": id, "char": d.char if Characters.ALL.has(d.char) else Characters.DEFAULT, "peer": from})
-			_send(from, NetCodec.welcome(id), true)
+			_tokens[id] = (randi() & 0x7fffffff) | 1
+			_send(from, NetCodec.welcome(id, _tokens[id]), true)
 			status = "Your friend joined. Press Start when you're both ready."
 			lobby_changed.emit()
 		NetCodec.T.MOVE:
@@ -267,6 +326,88 @@ func _host_handle(from: int, d: Dictionary) -> void:
 		_:
 			stats.bad += 1
 
+# ------------------------------------------------------------------------------- v10.39 reconnect
+func _away_with(tok: int) -> int:
+	if tok == 0: return -1
+	for id in away:
+		if int(_tokens.get(id, 0)) == tok: return id
+	return -1
+
+## Host: the dropped phone is back. Its player rejoins where it was; it is re-sent every live zombie and the
+## world, and its snapshots start again.
+func _rejoin(from: int, id: int) -> void:
+	for pid in _peer_ids.keys():   # its old link, if ENet has not noticed it is gone yet
+		if _peer_ids[pid] == id:
+			_peer_ids.erase(pid); peer.disconnect_peer(pid, true)
+	_peer_ids[from] = id
+	away.erase(id)
+	for e in lobby:
+		if e.id == id: e.peer = from
+	if away.is_empty(): peer.refuse_new_connections = true
+	_send(from, NetCodec.welcome(id, _tokens[id]), true)
+	_world_sig = ""
+	for z in game.zombies:
+		if not is_instance_valid(z) or z.nid == 0 or z.state == Zombie.State.DEAD: continue
+		_send(from, NetCodec.spawn(z.nid, z.ztype, z.archetype, z.net_window_id, z.spawn_round, z.net_look_seed, z.global_position), true)
+	game.net_player_back(id)
+	stats.rejoins = int(stats.get("rejoins", 0)) + 1
+	lobby_changed.emit()
+
+func _away_tick(real: float) -> void:
+	if game == null or not is_instance_valid(game) or game.over:
+		away = {}; return
+	for id in away.keys():
+		away[id] -= real
+		if away[id] > 0.0: continue
+		away.erase(id)
+		for e in lobby.duplicate():
+			if e.id == id: lobby.erase(e)
+		game.net_player_left(id)
+		_broadcast(NetCodec.left(id), true)
+		stats.gave_up = int(stats.get("gave_up", 0)) + 1
+	if away.is_empty() and peer: peer.refuse_new_connections = true
+
+## Joining phone: the link to the host dropped mid-match. Keep the game on screen and keep knocking.
+func _start_reconnect() -> void:
+	if reconnecting or not is_client(): return
+	reconnecting = true; _welcomed = false
+	_rejoin_left = CLIENT_REJOIN; _retry_t = RETRY_EVERY; _say_t = 0.0
+	if peer: peer.close()
+	peer = null
+	stats.drops_seen = int(stats.get("drops_seen", 0)) + 1
+	if game and is_instance_valid(game): game.net_reconnecting(true)
+
+func _reconnect_tick(real: float) -> void:
+	_rejoin_left -= real
+	if _rejoin_left <= 0.0:
+		reconnecting = false
+		close("Lost the connection to the host. Check that both phones are on the same Wi-Fi.")
+		return
+	_say_t -= real
+	if _say_t <= 0.0 and game and is_instance_valid(game):
+		_say_t = 10.0
+		game.hud.info("Reconnecting to the host... (%d s left)" % int(ceil(_rejoin_left)), 4.0)
+	if _blackout > 0.0: return
+	if peer != null and peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED: return   # knocking, or let in and waiting for WELCOME
+	_retry_t -= real
+	if _retry_t > 0.0: return
+	_retry_t = RETRY_EVERY
+	_open_client()
+
+## Joining phone: the host took us back.
+func _rejoined() -> void:
+	reconnecting = false
+	stats.rejoins = int(stats.get("rejoins", 0)) + 1
+	for e in _pending_spend: _send(1, NetCodec.spend(int(e[0]), int(e[1])), true)   # the host drops any it already has
+	_inv_sig = ""
+	if game and is_instance_valid(game):
+		send_inv(game.player)
+		game.net_reconnecting(false)
+
+## CI (VOZ_NET_BLACKOUT): stop sending and reading for `secs` real seconds, as if the Wi-Fi went away.
+func blackout(secs: float) -> void:
+	_blackout = secs
+
 func _free_id() -> int:
 	for id in range(1, Coop.MAX_PLAYERS):
 		var used := false
@@ -277,6 +418,7 @@ func _free_id() -> int:
 
 func on_spawned(z, window_id: String, look_seed: int) -> void:
 	z.nid = _next_nid; zmap[z.nid] = z
+	z.net_window_id = window_id; z.net_look_seed = look_seed   # v10.39: to send it again to a phone that rejoins
 	_next_nid = _next_nid % 65535 + 1
 	stats.spawns += 1
 	if _look_log: print("[look] ", z.nid, " ", look_signature(z))
@@ -368,10 +510,14 @@ static func _pflags(q) -> int:
 func _client_handle(_from: int, d: Dictionary) -> void:
 	match d.type:
 		NetCodec.T.WELCOME:
-			_welcomed = true; my_id = d.your_id
+			if reconnecting:
+				if d.your_id != my_id: close("The host took this phone back as someone else"); return
+				_welcomed = true; _rejoined(); return
+			_welcomed = true; my_id = d.your_id; token = d.token
 			status = "Connected. Waiting for the host to press Start."
 			lobby_changed.emit()
 		NetCodec.T.REJECT:
+			reconnecting = false
 			close(d.reason if d.reason != "" else "The host turned the join down")
 		NetCodec.T.START:
 			if started: return

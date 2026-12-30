@@ -275,33 +275,49 @@ func _show_coop() -> void:
 	t.add_theme_font_size_override("font_size", 38); t.add_theme_color_override("font_color", Color(0.3, 0.95, 1.0)); v.add_child(t)
 	var how := Label.new(); how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	how.custom_minimum_size = Vector2(900, 0); how.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	how.text = "Two phones on the same Wi-Fi. One taps Host and reads out its address; the other types it and taps Join. Both phones need the same version. The host phone runs the match."
+	how.text = "Two phones on the same Wi-Fi. One taps Host and shows its code; the other taps Scan code (or types the address and taps Join). Both phones need the same version. The host phone runs the match."
 	how.add_theme_font_size_override("font_size", 21); v.add_child(how)
 	var status := Label.new(); status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.custom_minimum_size = Vector2(900, 0); status.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	status.add_theme_font_size_override("font_size", 24); status.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3)); v.add_child(status)
 	var addr_lbl := Label.new(); addr_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	addr_lbl.add_theme_font_size_override("font_size", 44); addr_lbl.add_theme_color_override("font_color", Color.WHITE); v.add_child(addr_lbl)
+	var code := TextureRect.new(); code.custom_minimum_size = Vector2(280, 280); code.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	code.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; code.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	code.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST; code.visible = false; v.add_child(code)   # v10.39: the host's address as a QR code
 	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 16); v.add_child(row)
 	var host_b := _menu_btn("Host", 28, 220, 64); row.add_child(host_b)
 	var ip := LineEdit.new(); ip.placeholder_text = "Host's address, like 192.168.1.20"; ip.custom_minimum_size = Vector2(420, 64)
 	ip.add_theme_font_size_override("font_size", 26); ip.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL
 	row.add_child(ip)
 	var join_b := _menu_btn("Join", 28, 200, 64); row.add_child(join_b)
+	var scan_b := _menu_btn("Scan code", 28, 240, 64); row.add_child(scan_b)
 	var start_b := _menu_btn("Start", 32, 320, 70); v.add_child(start_b)
 	var back := _menu_btn("Back", 26, 260, 58); v.add_child(back)
 	var refresh := func():
 		status.text = net.status if net.active() else "Pick Host or Join"
 		addr_lbl.text = ""
+		code.visible = false
+		how.visible = not net.is_host(); row.visible = not net.is_host()   # room for the code on a phone screen
 		if net.is_host():
 			var lan := NetCodec.lan_ipv4(IP.get_local_addresses())
+			if lan.is_empty() and OS.has_environment("VOZ_FAKE_LAN"): lan = [OS.get_environment("VOZ_FAKE_LAN")]   # screen captures on a box with no Wi-Fi
 			addr_lbl.text = "This phone: " + ("  or  ".join(lan) if not lan.is_empty() else "no Wi-Fi address found")
+			if not lan.is_empty() and net.lobby.size() < 2:
+				code.texture = ImageTexture.create_from_image(QrCode.to_image(QrCode.encode(QrScanner.payload(lan[0])), 6))
+				code.visible = true
 		start_b.visible = net.is_host(); start_b.disabled = not (net.is_host() and net.lobby.size() >= 2)
-		host_b.disabled = net.active(); join_b.disabled = net.active(); ip.editable = not net.active()
+		host_b.disabled = net.active(); join_b.disabled = net.active(); scan_b.disabled = net.active(); ip.editable = not net.active()
 	net.lobby_changed.connect(refresh)
 	host_b.pressed.connect(func(): net.host(selected); refresh.call())
 	join_b.pressed.connect(func(): net.join(ip.text, selected); refresh.call())
 	ip.text_submitted.connect(func(_t): net.join(ip.text, selected); refresh.call())
+	scan_b.pressed.connect(func():
+		var sc := QrScanner.new()
+		sc.found.connect(func(a: String):
+			ip.text = a; sc.queue_free(); net.join(a, selected); refresh.call())
+		sc.closed.connect(sc.queue_free)
+		panel.add_child(sc))
 	start_b.pressed.connect(func(): net.begin())
 	back.pressed.connect(func():
 		net.close()
@@ -1605,6 +1621,7 @@ func _net_sim(n: int) -> void:
 	var guns: Array = []
 	for sl in game.player.loadout.slots: guns.append(sl.weapon.id)
 	print("[net] this phone's purchases: spends %d totaling %d · doors opened by the host's word %d · world updates %d · guns %s · perks %s" % [net.stats.spends, net.stats.spent, game.net_doors_opened, net.stats.worlds, str(guns), str(game.player.perks.keys())])
+	print("[net] this phone's link: dropped %d · came back %d" % [int(net.stats.get("drops_seen", 0)), int(net.stats.get("rejoins", 0))])
 	print("[net] this phone: power-ups seen %d · gear drops seen %d · effects sent %d · game over seen %s" % [int(net.stats.get("drops", 0)), int(net.stats.get("gear_drops", 0)), int(net.stats.get("effects_sent", 0)), str(game.over)])
 	var ok: bool = net.end_reason == NetCodec.End.SIM_DONE and game.round >= n and net.stats.hits_sent > 0 and net.stats.bad == 0
 	get_tree().quit(0 if ok else 2)
