@@ -57,8 +57,10 @@ const STAMINA_REGEN := 1.2     ## seconds of rest before it refills
 const SLIDE_TIME := 0.55
 const SLIDE_SPEED := 8.5
 const LUNGE_RANGE := 3.2
-const REGEN_DELAY := 4.0
-const REGEN_RATE := 60.0
+## v10.41 (owner: health should "gradually increase back up to normal" once you get away): it used to refill
+## at 60 per second, in under two seconds, so it looked like a jump. Now it climbs back over several seconds.
+const REGEN_DELAY := 3.5
+const REGEN_RATE := 14.0
 const SWAP_TIME := 0.35        ## seconds before the newly drawn gun can fire
 const PUMP_DELAY := 0.3        ## pump-action: rack this long after the shot
 ## Seconds after taking a hit during which further hits are ignored, so a stacked pack cannot delete
