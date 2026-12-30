@@ -196,3 +196,9 @@ Everything new in v10.5 is original and made in code. Zombie voices (`audio/groa
 | `assets/fonts/Rajdhani-Bold.ttf`, `Rajdhani-Medium.ttf`, `Rajdhani-Regular.ttf` | Rajdhani | SIL Open Font License 1.1 |
 
 See `assets/fonts/LICENSE-fonts.txt`.
+
+## QR codes (v10.39)
+
+The co-op join code is drawn and read by the game's own code (`scripts/rules/qr_code.gd`, `qr_scan.gd`),
+written for this project from the public QR Code Model 2 rules (ISO/IEC 18004); no third-party library or
+file is included. QR Code is a registered trademark of DENSO WAVE INCORPORATED.

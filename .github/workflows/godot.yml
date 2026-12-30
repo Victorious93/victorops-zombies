@@ -92,6 +92,11 @@ jobs:
           grep -q "minSdkVersion:'24'" verify.txt
           grep -q "name='com.victorious.zombie'" verify.txt
           grep -q "uses-permission: name='android.permission.INTERNET'" verify.txt
+          grep -q "uses-permission: name='android.permission.CAMERA'" verify.txt
+          # v10.39: exactly the three the owner approved (Wi-Fi co-op, QR join, rumble)
+          grep "uses-permission:" verify.txt | sed -E "s/.*name='([^']+)'.*/\1/" | sort > perms.txt
+          printf '%s\n' android.permission.CAMERA android.permission.INTERNET android.permission.VIBRATE > want.txt
+          diff want.txt perms.txt
       - uses: actions/upload-artifact@v4
         with:
           name: victor-zombies-apk

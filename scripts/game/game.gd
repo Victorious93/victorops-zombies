@@ -196,10 +196,41 @@ func net_hit(id: int, d: Dictionary) -> bool:
 
 func net_player_left(id: int) -> void:
 	var q := net_player(id)
+	if q == null and away_players.has(id):
+		q = away_players[id]; away_players.erase(id)
 	if q == null or q == player: return
 	players.erase(q); q.queue_free()
 	hud.info("Your teammate left the game", 5.0)
 	if net_host() and not over and _team_out(): _game_over()
+
+## v10.39 host: the other phone dropped off the Wi-Fi. Its player steps out of the match (zombies stop
+## chasing it, it can't be revived or hit) until it comes back or NetSession gives up on it. A player who was
+## down when the link went counts as bled out: they are back next round, as if they had bled out.
+var away_players := {}   ## player id -> Player
+func net_player_away(id: int) -> void:
+	var q := net_player(id)
+	if q == null or q == player: return
+	if q.is_downed and not q.spectating: q.start_spectating(); _stat("coop:bled_out")
+	players.erase(q); away_players[id] = q
+	q.visible = false; q.collision_layer = 0; q.process_mode = Node.PROCESS_MODE_DISABLED
+	for z in zombies:
+		if is_instance_valid(z) and z._chase_tgt == q: z._chase_tgt = null; z._chase_t = 0.0
+	hud.info("Your teammate lost the connection. Waiting for them to come back.", 6.0)
+	if not over and _team_out(): _game_over()
+
+func net_player_back(id: int) -> void:
+	var q: Player = away_players.get(id)
+	if q == null: return
+	away_players.erase(id); players.append(q)
+	q.process_mode = Node.PROCESS_MODE_ALWAYS
+	if not q.spectating: q.visible = true; q.collision_layer = 4
+	q.net_interp = NetInterp.new()
+	hud.info("Your teammate is back", 4.0)
+
+## v10.39 joining phone: the link to the host dropped, or came back.
+func net_reconnecting(on: bool) -> void:
+	if on: hud.banner("Lost the host: reconnecting", 3.0, BannerLook.Kind.DANGER)
+	else: hud.banner("Back with the host", 2.0, BannerLook.Kind.GOOD)
 
 ## Joining phone: the host's round number and whether it is between rounds.
 func net_round(r: int, between: bool) -> void:

@@ -5,7 +5,7 @@ extends RefCounted
 ## packet is dropped instead of reaching the game. The host is the authority; see docs/coop_scope.md section 3.
 
 const PORT := 27741            ## UDP port the host listens on while hosting (closed again when it stops)
-const PROTOCOL := 3            ## bumped whenever a message layout changes (2: v10.36 stage M3, 3: v10.38)
+const PROTOCOL := 4            ## bumped whenever a message layout changes (2: v10.36 stage M3, 3: v10.38, 4: v10.39 rejoin)
 const MAX_NAME := 48           ## longest string field in bytes
 const MAX_ZOMBIES := 64        ## zombies per snapshot (more alive than this: the nearest to the receiver)
 const MAX_PLANK_WINDOWS := 32
@@ -122,11 +122,12 @@ static func type_of(data: PackedByteArray) -> int:
 	return data[0] if data.size() > 0 else 0
 
 # -------------------------------------------------------------------------------------------- encoders
-static func hello(version: String, char_id: String) -> PackedByteArray:
-	return Writer.new(T.HELLO).u16(PROTOCOL).text(version).text(char_id).bytes()
+## token: 0 to join a lobby; the WELCOME token to come back to a match after the connection dropped (v10.39).
+static func hello(version: String, char_id: String, token := 0) -> PackedByteArray:
+	return Writer.new(T.HELLO).u16(PROTOCOL).text(version).text(char_id).u32(token).bytes()
 
-static func welcome(your_id: int) -> PackedByteArray:
-	return Writer.new(T.WELCOME).u8(your_id).bytes()
+static func welcome(your_id: int, token := 0) -> PackedByteArray:
+	return Writer.new(T.WELCOME).u8(your_id).u32(token).bytes()
 
 static func reject(reason: String) -> PackedByteArray:
 	return Writer.new(T.REJECT).text(reason).bytes()
@@ -242,8 +243,9 @@ static func decode(data: PackedByteArray) -> Dictionary:
 	match t:
 		T.HELLO:
 			d.protocol = r.u16(); d.version = r.text(); d.char = r.text()
+			d.token = r.u32() if r.ok and r.b.get_available_bytes() >= 4 else 0   # an older phone sends none: still told to update
 		T.WELCOME:
-			d.your_id = r.u8()
+			d.your_id = r.u8(); d.token = r.u32()
 			if d.your_id >= Coop.MAX_PLAYERS: return {}
 		T.REJECT:
 			d.reason = r.text()

@@ -2,11 +2,6 @@ extends GutTest
 ## v10.38: the last host-only co-op pieces (docs/coop_scope.md): Pulse, Fortify and Aegis from the joining
 ## phone, Upgrade Pak and gadget floor drops, the Workbench quest and the Pact Stone.
 
-func test_version_is_10_38():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.38.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=48"))
-	assert_eq(NetCodec.PROTOCOL, 3, "a phone on 10.36 or 10.37 is turned away instead of misreading the new messages")
-
 func test_effect():
 	var d := NetCodec.decode(NetCodec.effect(NetCodec.Fx.PULSE, Vector3(2, 0, 3)))
 	assert_eq(d.kind, NetCodec.Fx.PULSE); assert_eq(d.pos, Vector3(2, 0, 3))

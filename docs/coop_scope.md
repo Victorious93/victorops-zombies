@@ -5,8 +5,37 @@ first, one phone hosts, 2 players first, join by IP or QR code, per-player point
 spectate. **M1 is done in v10.33** (one process, no network). **M3 is done in v10.36** (buying, doors, the
 crate and power-ups from the joining phone; see below). **M2 is done in v10.35**: the owner said yes to
 the INTERNET permission on 2026-12-30, and two phones on one Wi-Fi can now play together (join by typing the
-host's address; the QR code moves to M4 because scanning needs the camera). Single-player polish continues in
+host's address; the QR code moves to M4 because scanning needs the camera). **M4 part 1 is done in v10.39**
+(reconnect, and QR join with the camera permission the owner approved). Single-player polish continues in
 parallel and is never blocked by it.
+
+### M4 part 1 as built (v10.39): reconnect and QR join
+
+The owner said "Build both" on 2026-12-30 (reconnect, and QR join with the camera permission). The phone
+pass itself (two real phones) is still the owner's to do.
+
+- **Reconnect.** WELCOME now carries a per-player token and HELLO sends it back (`NetCodec.PROTOCOL` 4). ENet
+  drops a silent phone after at most 8 s (`NetSession.PEER_TIMEOUT_MS`, both ends). On the host, a drop
+  mid-match keeps that player for 90 s (`REJOIN_WINDOW`): it steps out of play (`Game.net_player_away`, out of
+  `players`, hidden, no collision; a downed player counts as bled out and is back next round). The joining
+  phone keeps its game on screen, says "Lost the host: reconnecting" and knocks every 2 s for 75 s
+  (`CLIENT_REJOIN`). Let back in, it is re-sent every live zombie (same look seed), the world, and its own
+  unacked spends and perks; its puppets that the host stopped mentioning were already dropped. After 90 s the
+  host gives up and the player leaves as before. Not re-sent: power-up and gear cases dropped while it was
+  away (they show only on the host until they expire).
+- **QR join.** `QrCode` (scripts/rules/qr_code.gd) is a QR Code Model 2 encoder and decoder written for the game:
+  versions 1 to 6, byte mode, levels L/M/Q/H, Reed-Solomon over GF(256). The host shows
+  "VictorOps Zombies join <address>" (version 3, level M) under its address. `QrScan` finds the code in a
+  picture (local threshold, finder squares, alignment square, perspective fix, mirrored try). `QrScanner` is the
+  "Scan code" screen: it asks for the camera on Android, shows the back camera and reads a frame about three
+  times a second on a worker thread. The CAMERA permission is on in export_presets.cfg and CI checks that the
+  APK asks for exactly CAMERA, INTERNET and VIBRATE.
+- Checked: every code the game made (5 texts, 8 masks, versions 1 to 5, all levels) is read by OpenCV 5.1;
+  the game's reader read 61 of 64 synthetic camera pictures (codes made by segno, rotated, tilted, blurred,
+  noisy, unevenly lit, a quarter mirrored), where OpenCV read 48. `tools/net_sim.sh` adds a run where the
+  joining copy goes silent for 12 s in round 2 and must come back and finish. **Not checked:** a real camera.
+  Godot has read the Android camera since 4.5, but whether `CameraTexture.get_image()` gives pixels on a given
+  phone is untested; if it doesn't, the screen says so and typing the address still works.
 
 ### Follow-ups as built (v10.38)
 
