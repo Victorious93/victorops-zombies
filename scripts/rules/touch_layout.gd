@@ -1,100 +1,96 @@
 class_name TouchLayout
-## v7 touch HUD layout. A big FIRE button bottom-right with ADS / reload / jump / crouch / grenade /
-## swap / knife / skill on a thumb-reachable arc around it, the contextual USE (buy/interact) above
-## the arc, optional left-side FIRE, sprint above the move zone, pause beside the health plate. Everything is laid
-## out inside the device safe area (notches, rounded corners, gesture bar) and scales with
-## [code]scale[/code]. Players can drag any button in Settings > Controls; those positions are stored
-## as fractions of the safe area and re-clamped/de-overlapped on every layout.
+## v10.34 dual-stick layout. Two floating sticks sit in the bottom corners (move left, aim right; see
+## [method stick_home]). A FIRE button sits above and inside each stick, reachable by that thumb.
+## The right-thumb actions form a compact cluster above the right FIRE, the left-thumb actions
+## (sprint, ability) sit above the left FIRE, and USE is on the inner edge of the right cluster.
+## Everything is laid out inside the device safe area and scales with [code]scale[/code]. Players can
+## drag any button in Settings > Controls; those positions are stored as fractions of the safe area
+## and re-clamped on every layout.
 
 const HIT_PAD := 1.15  ## touch hit area is a bit bigger than the drawn circle
 const MARGIN := 10.0   ## px (at 720p) kept clear of the safe-area edge
 ## v10.31 pause centre (720p HUD units): right of the touch health plate (ends x 418, y 144-170)
 ## and below the objective plate, so it no longer covers the round tally (x 24-250, y 14-100).
 const PAUSE_AT := Vector2(470.0, 157.0)
-## name: [ring, angle in degrees (0 = right, 90 = up), radius @720p]
-## v10.22 layout: fewer, bigger buttons on the right thumb. Ring 1 holds the four you press mid-fight, bigger than before;
-## ring 2 puts USE first (upper-left of the cluster, where the thumb rests, instead of down by the ammo counter), then
-## grenade / knife / swap / gadget. Sprint and the ability moved to the left thumb (LEFT), above the stick.
-const ARC := {
-	"ads": [1, 180.0, 56.0],
-	"reload": [1, 136.0, 48.0],
-	"jump": [1, 94.0, 52.0],
-	"crouch": [1, 54.0, 46.0],
-	"use": [2, 160.0, 56.0],      # contextual buy/interact: only drawn when something is in reach
-	"grenade": [2, 136.0, 42.0],
-	"knife": [2, 110.0, 40.0],
-	"swap": [2, 84.0, 44.0],
-	"gadget": [2, 58.0, 38.0],   # v7.13 backpack: use selected gadget
+## Stick home (resting ring) and radius at 720p: x from the safe-area side edge, y up from the bottom.
+const STICK_HOME := Vector2(190.0, 170.0)
+const STICK_R := 90.0
+## Right-side buttons: [x left from the safe-area right edge, y up from the safe-area bottom, radius] at 720p.
+const RIGHT := {
+	"fire": [270.0, 330.0, 68.0],     # right FIRE: above and inside the aim stick
+	"reload": [415.0, 450.0, 48.0],
+	"jump": [300.0, 475.0, 52.0],
+	"crouch": [180.0, 475.0, 46.0],
+	"ads": [450.0, 325.0, 56.0],
+	"grenade": [420.0, 585.0, 40.0],
+	"swap": [310.0, 585.0, 42.0],
+	"knife": [200.0, 585.0, 38.0],
+	"gadget": [90.0, 585.0, 36.0],
+	"use": [80.0, 350.0, 56.0],       # contextual buy/interact: only drawn when something is in reach
 }
-## name: [x from the safe-area left, y up from the safe-area bottom, radius], all at 720p.
+## Left-side buttons: [x from the safe-area left, y up from the safe-area bottom, radius], all at 720p.
 const LEFT := {
-	"sprint": [72.0, 310.0, 40.0],
-	"skill": [184.0, 328.0, 42.0],
+	"fire_l": [150.0, 350.0, 62.0],   # left FIRE: above the move stick, inside the prompt band's left margin
+	"sprint": [64.0, 490.0, 40.0],
+	"skill": [200.0, 462.0, 40.0],
 }
 const ORDER := ["fire", "fire_l", "ads", "reload", "jump", "crouch", "grenade", "swap", "knife", "skill", "gadget", "use", "sprint", "pause"]
 
+## Resting centre of a stick (right = aim stick) in the same pixels as [param s].
+static func stick_home(s: Vector2, safe := Rect2(), right := false) -> Vector2:
+	if safe.size == Vector2.ZERO: safe = Rect2(Vector2.ZERO, s)
+	var u := s.y / 720.0
+	var x := safe.end.x - STICK_HOME.x * u if right else safe.position.x + STICK_HOME.x * u
+	return Vector2(x, safe.end.y - STICK_HOME.y * u)
+
 ## Returns name -> [center, radius] in pixels.
 ## [param s] screen size, [param safe] safe-area rect in the same pixels, [param scale] button size
-## multiplier (0.7-1.4), [param fire_scale] FIRE size, [param left_fire] add the left FIRE,
-## [param custom] name -> Vector2 fraction of the safe rect (from the layout editor).
+## multiplier (0.7-1.4), [param fire_scale] FIRE size, [param left_fire] kept for saved settings (v10.34
+## always shows both FIRE buttons), [param custom] name -> Vector2 fraction of the safe rect.
 static func buttons(s: Vector2, safe := Rect2(), scale := 1.0, fire_scale := 1.3, left_fire := false, custom := {}) -> Dictionary:
 	if safe.size == Vector2.ZERO: safe = Rect2(Vector2.ZERO, s)
 	var u := s.y / 720.0
 	var k := u * scale
 	var out := {}
-	# auto-fit: on short screens / huge settings shrink until the arc fits without overlaps
-	for _i in 12:
-		out = _arc(s, safe, k, fire_scale, left_fire)
-		if overlaps(out).is_empty() and _fits(out, safe, MARGIN * u): break
-		k *= 0.93
+	# auto-fit: shrink the buttons (positions stay anchored to the safe-area corners)
+	for _i in 16:
+		out = _place(s, safe, u, k, fire_scale)
+		if overlaps(out).is_empty() and _fits(out, safe, MARGIN * u) and stick_overlaps(out, s, safe).is_empty(): break
+		k *= 0.94
 	for n in custom:
 		if out.has(n) and custom[n] is Vector2:
 			out[n][0] = safe.position + safe.size * (custom[n] as Vector2)
 	clamp_to_safe(out, safe, MARGIN * u)
 	return out
 
-static func _ring(ring_min: float, ring: int) -> float:
-	# smallest radius at which neighbours on this ring don't touch (chord >= padded radii)
-	var keys := []
-	for n in ARC:
-		if ARC[n][0] == ring: keys.append(n)
-	var need := ring_min
-	for i in keys.size() - 1:
-		var x: Array = ARC[keys[i]]; var y: Array = ARC[keys[i + 1]]
-		var half := deg_to_rad(absf(x[1] - y[1])) / 2.0
-		need = maxf(need, (x[2] + y[2]) * HIT_PAD / (2.0 * sin(half)) + 4.0)
-	return need
-
-static func _arc(s: Vector2, safe: Rect2, k: float, fire_scale: float, left_fire: bool) -> Dictionary:
-	var rf := 78.0 * fire_scale * k
-	var r1 := maxf(_ring(0.0, 1) * k, rf * HIT_PAD + 52.0 * k * HIT_PAD + 6.0 * k)
-	var r2 := maxf(_ring(0.0, 2) * k, r1 + (52.0 + 46.0) * k * HIT_PAD + 8.0 * k)
-	var out := {"fire": [Vector2.ZERO, rf]}
-	for n in ARC:
-		var d: Array = ARC[n]
-		var a := deg_to_rad(d[1])
-		out[n] = [Vector2(cos(a), -sin(a)) * (r1 if d[0] == 1 else r2), d[2] * k]
-	# anchor the cluster so its right/bottom extents sit just inside the safe area
-	var ex := 0.0; var ey := 0.0
-	for n in out:
-		ex = maxf(ex, out[n][0].x + out[n][1] * HIT_PAD); ey = maxf(ey, out[n][0].y + out[n][1] * HIT_PAD)
-	var m := MARGIN * s.y / 720.0 + 2.0
-	var fc := Vector2(safe.end.x - ex - m - 14.0 * k, safe.end.y - ey - m - 12.0 * k)
-	for n in out: out[n][0] += fc
+static func _place(s: Vector2, safe: Rect2, u: float, k: float, fire_scale: float) -> Dictionary:
+	var out := {}
+	var fk := fire_scale / 1.3   # FIRE size setting, relative to its default
+	for n in RIGHT:
+		var d: Array = RIGHT[n]
+		var r: float = d[2] * k * (fk if n == "fire" else 1.0)
+		out[n] = [Vector2(safe.end.x - d[0] * u, safe.end.y - d[1] * u), r]
 	for n in LEFT:
 		var l: Array = LEFT[n]
-		out[n] = [Vector2(safe.position.x + l[0] * k, safe.end.y - l[1] * k), l[2] * k]
-	# v10.31: pause sits just right of the health plate (HUD units), clear of the painted round tally
-	# in the top-left corner, which it used to cover.
-	var u := s.y / 720.0
+		var r: float = l[2] * k * (fk if n == "fire_l" else 1.0)
+		out[n] = [Vector2(safe.position.x + l[0] * u, safe.end.y - l[1] * u), r]
+	var m := MARGIN * u + 2.0
 	var pr := 26.0 * k
 	var pc := PAUSE_AT * u
 	pc.x = clampf(pc.x, safe.position.x + pr * HIT_PAD + m, safe.end.x - pr * HIT_PAD - m)
 	pc.y = clampf(pc.y, safe.position.y + pr * HIT_PAD + m, safe.end.y - pr * HIT_PAD - m)
 	out["pause"] = [pc, pr]
-	if left_fire:
-		out["fire_l"] = [Vector2(safe.position.x + 52.0 * k * HIT_PAD + m + 40.0 * k, safe.position.y + safe.size.y * 0.4), 52.0 * k]
 	return out
+
+## Buttons whose padded touch area reaches into a stick's resting ring (should be empty).
+static func stick_overlaps(b: Dictionary, s: Vector2, safe := Rect2()) -> Array:
+	var bad := []
+	var sr := STICK_R * s.y / 720.0
+	for right in [false, true]:
+		var home := stick_home(s, safe, right)
+		for n in b:
+			if b[n][0].distance_to(home) < sr + b[n][1] * HIT_PAD: bad.append(n)
+	return bad
 
 static func _fits(b: Dictionary, safe: Rect2, pad: float) -> bool:
 	for n in b:

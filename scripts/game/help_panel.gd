@@ -7,8 +7,8 @@ extends RefCounted
 static func controls(touch: bool) -> Array:
 	if touch:
 		return [
-			"MOVE — left thumb stick        LOOK — drag on the right half (FIRE also steers)",
-			"FIRE / AIM — FIRE and ADS buttons        RELOAD / SWITCH — their buttons",
+			"MOVE — left thumb stick        LOOK — right thumb stick (tilt to turn; a FIRE finger that slides also steers)",
+			"FIRE — one FIRE button on each side, above its stick (hold for automatic fire)        AIM — ADS button",
 			"USE — the hand button that appears near doors, guns and machines, or press and hold the prompt itself (hold to rebuild or crank)",
 			"JUMP, CROUCH (slide while sprinting), KNIFE, GRENADE, GADGET — thumb arc around FIRE",
 			"SPRINT — push the stick hard straight ahead, or tap the sprint button; the ability button sits beside it on the left",

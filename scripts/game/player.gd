@@ -7,6 +7,7 @@ const GRAVITY := 18.0
 const WALK := 4.2
 const MOUSE_SENS := 0.0022
 const TOUCH_SENS := 0.006
+const TOUCH_STICK_LOOK := 3.2      ## rad/s at full aim-stick tilt (scaled by look sensitivity)
 
 var spin := 0.0   ## v7.12 spin-up state (0..1) for the Hive Reaper
 var game
@@ -274,6 +275,9 @@ func _physics_process(dt: float) -> void:
 		var fwd := -cam.global_basis.z
 		var slow := AimAssist.slowdown(cam.global_position, fwd, targets) if aim_assist else 1.0
 		_look(AimAssist.look_curve(touch.consume_look(), look_curve) * slow, TOUCH_SENS)
+		# v10.34: right aim stick turns at a rate set by its deflection (full tilt = TOUCH_STICK_LOOK rad/s)
+		if touch.look_stick != Vector2.ZERO:
+			_look(touch.look_stick * dt * slow, TOUCH_STICK_LOOK)
 		if gyro_mode == "always" or (gyro_mode == "ads" and ads):
 			var g := Input.get_gyroscope()  # rad/s, device axes (landscape)
 			yaw += g.y * dt * sens * 0.9; pitch = clampf(pitch + g.x * dt * sens * 0.9, -1.45, 1.45)

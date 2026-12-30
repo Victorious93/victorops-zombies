@@ -1,8 +1,8 @@
 class_name TouchControls
 extends Control
-## v7 mobile HUD: floating move stick anywhere on the left half, drag-to-look on the right half,
-## a large FIRE bottom-right (optional second FIRE on the left), and ADS / reload / jump / crouch /
-## grenade / swap / knife / skill on a thumb arc around it (see TouchLayout). The buy/interact
+## v10.34 mobile HUD: two floating sticks (move anywhere on the lower left half, aim/look anywhere on
+## the lower right half), a FIRE button on each side above its stick, and ADS / reload / jump / crouch /
+## grenade / swap / knife / skill in a compact cluster above the right FIRE (see TouchLayout). The buy/interact
 ## button only appears when something usable is in reach. Buttons are semi-transparent neon
 ## icon discs (original vector art, no text), sized/faded from Settings > Controls, and laid out
 ## inside the device safe area. [member edit_mode] turns the layer into the drag-to-customize editor.
@@ -22,7 +22,12 @@ var _pulses := {}
 var stick_idx := -1
 var stick_origin := Vector2.ZERO
 var stick_pos := Vector2.ZERO
-var look_idx := -1
+var look_idx := -1          ## finger holding the right (aim) stick
+var aim_origin := Vector2.ZERO
+var aim_pos := Vector2.ZERO
+var look_stick := Vector2.ZERO   ## v10.34: shaped aim-stick deflection (-1..1); the player turns at a rate from it
+const LOOK_DEADZONE := 0.14      ## aim stick radial dead zone (a touch wider than move, to rest the thumb)
+const LOOK_CURVE := 1.6          ## aim stick response exponent: fine near the centre, fast at full tilt
 var held := {}  # touch index -> button name
 var buttons := {}  # name -> [center, radius]
 
@@ -30,7 +35,7 @@ var floating := true     ## floating stick appears under the thumb; fixed stays 
 var fire_scale := 1.3
 var button_scale := 1.0
 var opacity := 0.6
-var left_fire := false
+var left_fire := true      ## v10.34: both FIRE buttons are always shown (kept for saved settings)
 var custom := {}         ## name -> Vector2 fraction of the safe rect (layout editor)
 var use_available := true   ## set by the game each frame: a buyable/interactable is in reach
 ## v10.19: the on-screen interact prompt (screen px, set by Hud each frame). A finger that lands on it holds USE,
@@ -41,13 +46,18 @@ var edit_mode := false
 var _drag := ""
 var _drag_idx := -1
 
-const NEON := Color(0.25, 0.95, 1.0)
+const NEON := Color(0.0, 0.898, 1.0)   # #00E5FF
 const NEON_FIRE := Color(1.0, 0.3, 0.38)
 const NEON_USE := Color(0.45, 1.0, 0.5)
 
 func stick_home() -> Vector2:
-	var sf := safe_rect()
-	return Vector2(sf.position.x + 190 * size.y / 720.0, sf.end.y - 170 * size.y / 720.0)
+	return TouchLayout.stick_home(size, safe_rect(), false)
+
+func aim_home() -> Vector2:
+	return TouchLayout.stick_home(size, safe_rect(), true)
+
+func stick_radius() -> float:
+	return TouchLayout.STICK_R * size.y / 720.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -68,7 +78,7 @@ func safe_rect() -> Rect2:
 	return r if r.size.x > size.x * 0.5 else full
 
 func _layout() -> void:
-	buttons = TouchLayout.buttons(size, safe_rect(), button_scale, fire_scale, left_fire, custom)
+	buttons = TouchLayout.buttons(size, safe_rect(), button_scale, fire_scale, true, custom)
 	queue_redraw()
 
 func consume_look() -> Vector2:
@@ -96,7 +106,7 @@ func on_prompt(p: Vector2) -> bool:
 ## Drops every finger: called when the game pauses or loses focus, where release events may never arrive
 ## (otherwise the stick or FIRE would stay stuck after resuming). Toggles (ADS, sprint) are cleared too.
 func reset() -> void:
-	held.clear(); stick_idx = -1; look_idx = -1; move = Vector2.ZERO; _look = Vector2.ZERO
+	held.clear(); stick_idx = -1; look_idx = -1; move = Vector2.ZERO; _look = Vector2.ZERO; look_stick = Vector2.ZERO
 	fire = false; use = false; ads = false; sprint = false; stick_sprint = false; _pulses.clear(); queue_redraw()
 
 func set_use_available(on: bool) -> void:
@@ -114,16 +124,17 @@ func _input(e: InputEvent) -> void:
 					"ads": ads = not ads
 					"sprint": sprint = not sprint
 					"reload", "swap", "skill", "knife", "grenade", "gadget", "jump", "crouch", "pause": _pulses[b] = true
-				if b == "fire" or b == "fire_l": look_idx = e.index if look_idx == -1 else look_idx  # fire also steers aim while held
 			elif e.position.x < size.x * 0.5 and stick_idx == -1:
 				stick_idx = e.index; stick_origin = e.position if floating else stick_home(); stick_pos = e.position
 				if not floating: _set_move()
-			elif e.position.x >= size.x * 0.5 and look_idx == -1:
-				look_idx = e.index
+			elif e.position.x >= size.x * 0.5 and look_idx == -1 and in_aim_zone(e.position):
+				look_idx = e.index; aim_origin = e.position if floating else aim_home(); aim_pos = e.position
+				_set_look()
 		else:
 			if e.index == stick_idx:
 				stick_idx = -1; move = Vector2.ZERO; stick_sprint = false
-			if e.index == look_idx: look_idx = -1
+			if e.index == look_idx:
+				look_idx = -1; look_stick = Vector2.ZERO
 			held.erase(e.index)
 		_update_held()
 		queue_redraw()
@@ -133,7 +144,15 @@ func _input(e: InputEvent) -> void:
 			_set_move()
 			queue_redraw()
 		elif e.index == look_idx:
-			_look += e.relative
+			aim_pos = e.position
+			_set_look()
+			queue_redraw()
+		elif held.has(e.index) and str(held[e.index]).begins_with("fire"):
+			_look += e.relative   # a FIRE finger that slides also steers, so one thumb can fire and aim
+
+## The aim stick starts in the lower part of the right half; the top-right cluster stays free for taps.
+func in_aim_zone(p: Vector2) -> bool:
+	return p.y >= size.y * AIM_ZONE_TOP
 
 ## Layout editor: drag a button; drops that would overlap another button or leave the safe area snap back.
 func _edit_input(e: InputEvent) -> void:
@@ -162,10 +181,21 @@ func _edit_input(e: InputEvent) -> void:
 		_drag = ""; _layout()
 
 func _set_move() -> void:
-	var r := 90.0 * size.y / 720.0
-	var raw := (stick_pos - stick_origin) / r
+	var raw := (stick_pos - stick_origin) / stick_radius()
 	move = AimAssist.stick(raw.limit_length(1.0))
 	stick_sprint = stick_sprint_state(stick_sprint, raw)
+
+func _set_look() -> void:
+	look_stick = aim_shape((aim_pos - aim_origin) / stick_radius())
+
+const AIM_ZONE_TOP := 0.22   ## fraction of the height below which a right-half touch starts the aim stick
+
+## Pure: aim-stick shaping. Radial dead zone, then a power curve (direction preserved), length <= 1.
+static func aim_shape(v: Vector2, deadzone := LOOK_DEADZONE, curve := LOOK_CURVE) -> Vector2:
+	var l := v.length()
+	if l < deadzone or l < 0.0001: return Vector2.ZERO
+	var k := (minf(l, 1.0) - deadzone) / (1.0 - deadzone)
+	return v / l * pow(k, curve)
 
 ## Pure: whether the stick sprint is on after this stick sample (raw deflection in stick radii, -y = forward).
 static func stick_sprint_state(was: bool, raw: Vector2) -> bool:
@@ -188,21 +218,31 @@ func _draw() -> void:
 		var col := NEON_FIRE if n.begins_with("fire") else (NEON_USE if n == "use" else NEON)
 		_disc(b[0], b[1], col, active)
 		_icon(n, b[0], b[1] * 0.5, Color(col, clampf(opacity * 1.5, 0.3, 1.0)))
-	var r := 90.0 * size.y / 720.0
+	var r := stick_radius()
 	var a := opacity
-	if stick_idx != -1:
-		draw_circle(stick_origin, r, Color(0, 0, 0, 0.18 * a))
-		draw_arc(stick_origin, r, 0, TAU, 48, Color(NEON, 0.5 * a), 2.5, true)
-		draw_circle(stick_origin + move * r, r * 0.42, Color(NEON, 0.35 * a))
-		if stick_sprint:   # v10.22: sprint marker above the ring
-			_icon("sprint", stick_origin + Vector2(0, -r * 1.45), r * 0.28, Color(NEON, 0.9))
-	else:
-		var home := stick_home()
-		draw_arc(home, r, 0, TAU, 48, Color(NEON, (0.22 if floating else 0.4) * a), 2.0, true)
-		if not floating: draw_circle(home, r * 0.42, Color(NEON, 0.2 * a))
+	_stick(stick_idx != -1, stick_origin, stick_home(), move, r, a, NEON)
+	if stick_idx != -1 and stick_sprint:   # v10.22: sprint marker above the ring
+		_icon("sprint", stick_origin + Vector2(0, -r * 1.45), r * 0.28, Color(NEON, 0.9))
+	_stick(look_idx != -1, aim_origin, aim_home(), look_stick, r, a, AIM_NEON)
 	if edit_mode:
 		var sf := safe_rect()
 		draw_rect(sf, Color(1, 0.8, 0.2, 0.6), false, 2.0)
+
+const AIM_NEON := Color(1.0, 0.169, 0.839)   # #FF2BD6: the aim stick reads apart from the cyan move stick
+
+func _stick(active: bool, origin: Vector2, home: Vector2, v: Vector2, r: float, a: float, col: Color) -> void:
+	if active:
+		draw_circle(origin, r, Color(0.043, 0.059, 0.102, 0.32 * a))
+		draw_arc(origin, r, 0, TAU, 48, Color(col, 0.55 * a), 2.5, true)
+		draw_circle(origin + v * r, r * 0.42, Color(col, 0.38 * a))
+		draw_arc(origin + v * r, r * 0.42, 0, TAU, 32, Color(col, 0.9 * a), 2.0, true)
+	else:
+		draw_circle(home, r, Color(0.043, 0.059, 0.102, 0.16 * a))
+		draw_arc(home, r, 0, TAU, 48, Color(col, (0.42 if floating else 0.6) * a), 2.4, true)
+		draw_circle(home, r * 0.42, Color(col, (0.2 if floating else 0.3) * a))
+		# small direction ticks so the ring reads as a stick
+		for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			draw_line(home + d * r * 0.78, home + d * r * 0.94, Color(col, 0.45 * a), 2.0, true)
 
 func _disc(c: Vector2, r: float, col: Color, active: bool) -> void:
 	var a := opacity

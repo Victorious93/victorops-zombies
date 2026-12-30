@@ -8,8 +8,8 @@ func before_each():
 	CrateLook.enabled = true
 
 func test_version_is_10_24():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.33.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/code=43'))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.34.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/code=44'))
 
 func test_downed_banner_is_magenta_and_plate_stays_red_pink():
 	assert_eq(BannerLook.color("LAST STAND", BannerLook.Kind.STAND), BannerLook.MAGENTA)

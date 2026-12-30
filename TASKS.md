@@ -3,6 +3,9 @@
 Concrete, self-contained tasks to pick up next. Follow `AGENTS.md` on every PR.
 
 ## Visual & UI Polish
+- [x] **Dual-stick touch controls with a FIRE button on each side** (v10.34, PR open, not merged: needs the owner's OK)
+  - Left stick moves, right stick aims, FIRE above each stick, other actions regrouped clear of both sticks.
+  - Next: try it on a phone and tune the aim-stick speed (`TOUCH_STICK_LOOK`) if turning feels too slow or too fast.
 - [x] v10.28 sharper faces and outfit marks, larger head read, softer magenta halo/rim (merged in #59).
 - [x] **Far-side diner UPSTAIRS sign readability on Low preset** (v10.31 check: clear from the diner's far wall on Low and High, no change needed)
   - Verify whether the v10.26 lowered `UPSTAIRS` signs (`StairLook.UP_Y = 2.05`) remain crisp from the far side of the Victory Diner on the Low preset; adjust outline/font size if needed without reintroducing the mid-distance overlap.

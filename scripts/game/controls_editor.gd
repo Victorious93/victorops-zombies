@@ -1,6 +1,6 @@
 class_name ControlsEditor
 extends Control
-## Settings > Controls: button size / opacity / FIRE size sliders, left-FIRE toggle, and a live
+## Settings > Controls: button size / opacity / FIRE size sliders and a live
 ## drag-to-customize copy of the touch HUD. Every change is written to GameSettings and saved
 ## locally via on_change (user://settings). Reset restores the default thumb-arc layout.
 
@@ -28,8 +28,6 @@ func _ready() -> void:
 	_slider(top, "Opacity", 0.15, 1.0, st.button_opacity, func(x): st.button_opacity = x)
 	_slider(top, "Fire button size", 1.0, 1.8, st.fire_size, func(x): st.fire_size = x)
 	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 14); top.add_child(row)
-	var lf := CheckButton.new(); lf.text = "Left FIRE"; lf.button_pressed = st.left_fire; lf.add_theme_font_size_override("font_size", 20)
-	lf.toggled.connect(func(on): st.left_fire = on; _apply()); row.add_child(lf)
 	for pair in [["Reset layout", func(): st.layout = {}; _apply()], ["Done", func(): queue_free()]]:
 		var b := Button.new(); b.text = pair[0]; b.custom_minimum_size = Vector2(170, 46); b.add_theme_font_size_override("font_size", 20)
 		b.pressed.connect(pair[1]); row.add_child(b)
