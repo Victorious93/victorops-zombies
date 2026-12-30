@@ -83,6 +83,11 @@ func on_zombie_stuck(_z) -> void: stuck_respawns += 1
 
 # ---------------------------------------------------------------- v11.0 co-op (M1: one process, no network)
 func coop() -> bool: return players.size() > 1
+## v10.34 co-op M2: the Wi-Fi session (null in a solo or one-device game). On the host the game runs as before
+## and sends snapshots; on a joining phone zombies are puppets and hits go to the host (docs/coop_scope.md).
+var net: NetSession = null
+func net_host() -> bool: return net != null and net.is_host()
+func net_client() -> bool: return net != null and net.is_client()
 var coop_revives := 0      ## sim/test stats
 var coop_bleedouts := 0
 
@@ -150,13 +155,113 @@ func _respawn_spectators() -> void:
 		if not is_instance_valid(p) or not p.spectating: continue
 		var mate := spectate_target(p)
 		p.respawn((mate.global_position + Vector3(0.8, 0.0, 0.0)) if mate else Vector3(0, 0.1, 3))
+# ------------------------------------------------------------------ v10.34 co-op M2 (Wi-Fi), called by NetSession
+## Someone on another phone: no camera, HUD or device input here; their moves (host) or the host's
+## snapshots (joining phone) place them.
+func add_net_player(id: int, p_char: String, at: Vector3) -> Player:
+	var p := Player.new(); p.game = self; p.local = false; p.net_driven = true; p.net_id = id
+	p.char_id = p_char
+	p.position = at; add_child(p); p.process_mode = Node.PROCESS_MODE_ALWAYS
+	players.append(p)
+	return p
+
+func net_player(id: int) -> Player:
+	for q in players:
+		if is_instance_valid(q) and q.net_id == id: return q
+	return null
+
+## Host: the joining phone moved.
+func net_move(id: int, d: Dictionary) -> void:
+	var q := net_player(id)
+	if q == null or not q.net_driven: return
+	q.net_clock.on_sample(d.t); q.net_interp.push(d.t, d.pos, d.yaw)
+	q.net_pitch = d.pitch; q.net_flags = d.flags
+
+## Host: the joining phone hit a zombie. The host checks it (a live zombie in sensible range of a player who is
+## in play) and applies it as that player's hit, so their points and kills count the usual way.
+func net_hit(id: int, d: Dictionary) -> bool:
+	var p := net_player(id)
+	if p == null or p.spectating or over: return false
+	var z = net.zmap.get(d.nid)
+	if z == null or not is_instance_valid(z) or z.state == Zombie.State.DEAD: return false
+	if z.global_position.distance_to(p.global_position) > 90.0: return false
+	var before := p.economy.points
+	p.economy.on_hit()
+	z.explosive_hit = (d.flags & NetCodec.H_EXPLOSIVE) != 0
+	z.take_damage(d.dmg, (d.flags & NetCodec.H_HEAD) != 0, p, d.part, d.force, (d.flags & NetCodec.H_KNIFE) != 0)
+	if is_instance_valid(z) and z.state != Zombie.State.DEAD: z.explosive_hit = false
+	_pay(p, z.global_position, before)
+	return true
+
+func net_player_left(id: int) -> void:
+	var q := net_player(id)
+	if q == null or q == player: return
+	players.erase(q); q.queue_free()
+	hud.info("Your teammate left the game", 5.0)
+	if net_host() and not over and _team_out(): _game_over()
+
+## Joining phone: the host's round number and whether it is between rounds.
+func net_round(r: int, between: bool) -> void:
+	if r != round and r > 0:
+		round = r; round_clock = 0.0; intermission = 0.0
+		_round_start_fx()
+	elif between and intermission <= 0.0 and round > 0:
+		round_times[round] = round_clock
+		intermission = Rounds.INTERMISSION
+		_round_end_banner(); _round_end_mood()
+
+## Joining phone: this player's points, health and state as the host has them.
+var net_counts := {"downs": 0, "revived": 0, "bled_out": 0, "back": 0}   ## sim report
+func net_local(you: Dictionary, p: Dictionary) -> void:
+	var me := player
+	me.economy.points = int(you.points)
+	me.max_health = maxf(float(you.max_health), 1.0)
+	var hp := float(you.health)
+	if hp < me.health - 0.5 and not me.is_downed and not me.spectating:
+		me.add_trauma(0.35); hud.damage_flash(); sfx.play("hurt", -3)
+	me.health = hp
+	var f: int = p.flags
+	if (f & NetCodec.P_SPECTATING) != 0:
+		if not me.spectating:
+			me.start_spectating(); net_counts.bled_out += 1
+			hud.banner("Bled out: back next round", 2.5, BannerLook.Kind.DANGER)
+		return
+	if me.spectating: me.respawn(p.pos); net_counts.back += 1
+	if (f & NetCodec.P_DOWNED) != 0 and not me.is_downed: me.go_down(); net_counts.downs += 1
+	elif (f & NetCodec.P_DOWNED) == 0 and me.is_downed: me.revive_by_teammate(); net_counts.revived += 1
+	if me.is_downed: me.last_stand.left = float(you.bleed)
+
+## Joining phone: board counts per window (sorted ids), as the host has them.
+func net_planks(counts: Array) -> void:
+	var wids: Array = map.windows.keys(); wids.sort()
+	for i in mini(counts.size(), wids.size()):
+		var w: WindowBarricade = map.windows[wids[i]]
+		var want: int = counts[i]; var have := w.bar.planks()
+		if want < have:
+			for k in have - want:
+				w.rip_plank(); w.bar.damage(w.bar.plank_hp)
+			w.refresh()
+		elif want > have:
+			w.bar.hp = mini(want, w.bar.max_planks) * w.bar.plank_hp; w.refresh()
+
+func net_end(reason: int) -> void:
+	if reason == NetCodec.End.GAME_OVER: _game_over()
+
+func net_host_left(reason := "The host left the game") -> void:
+	if over: return
+	hud.banner(reason, 3.5, BannerLook.Kind.DANGER)
+	_game_over()
+
 const SETTINGS_PATH := "user://settings.cfg"
 const BASE_FOG := DuskLook.FOG_COLOR   ## v10.1 dusk pass (v10: 0.24, 0.28, 0.36)
 const AMBIENT_OFF := 0.5    ## before the generator runs
 const AMBIENT_ON := 0.62
 
 func _ready() -> void:
-	rng.randomize()
+	if net:   # both phones build the same map, quest spots and crate spots from the host's seed
+		rng.seed = net.match_seed; seed(net.match_seed)
+	else:
+		rng.randomize()
 	load_settings(settings)
 	sfx = Sfx.new(); add_child(sfx)
 	fx = Fx.new(); fx.game = self; add_child(fx)
@@ -182,6 +287,9 @@ func _ready() -> void:
 	crate_mover = CrateMover.new(map.crate_spots, rng)
 	if not touch.visible and not OS.has_feature("headless"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if net:
+		randomize()
+		net.attach(self)
 
 const SATURATION := 0.94
 func _build_env() -> void:
@@ -315,7 +423,7 @@ func toggle_pause() -> void:
 	hud.show_pause(paused)
 	if not touch.visible:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
-	get_tree().paused = paused
+	get_tree().paused = paused and net == null   # v10.34: a Wi-Fi game keeps running behind the menu
 
 ## v8: the match pauses itself when the app loses focus or is backgrounded (Android home / task switch /
 ## incoming call), and the Android back gesture opens the pause menu instead of quitting.
@@ -346,7 +454,9 @@ func add_interactable(pos: Vector3, radius: float, prompt: Callable, use: Callab
 # ---------------------------------------------------------------- loop
 func _process(dt: float) -> void:
 	if sfx and is_instance_valid(player): sfx.update_beds(player.global_position, dt)
-	if over or player == null or paused: return
+	if net_client():
+		_client_process(dt); return
+	if over or player == null or (paused and net == null): return
 	_update_prompt()
 	_update_rounds(dt)
 	_update_pickups(dt)
@@ -369,6 +479,10 @@ func _process(dt: float) -> void:
 		for z in zombies:   # a second Brute takes over the bar
 			if is_instance_valid(z) and z.ztype == "brute" and z.state != Zombie.State.DEAD: elite = z; break
 	hud.boss_bar(boss if boss else elite)
+	_ambience(dt)
+
+## Distant groans and the round's colour grade (host, solo and joining phone alike).
+func _ambience(dt: float) -> void:
 	# distant groans from outside the walls
 	groan_t -= dt
 	if groan_t <= 0.0:
@@ -378,6 +492,24 @@ func _process(dt: float) -> void:
 	tint = move_toward(tint, 0.0, dt * 0.35)
 	env.adjustment_saturation = SATURATION - tint * 0.3
 	env.fog_light_color = fog_base().lerp(Color(0.35, 0.03, 0.02), tint) if not Rounds.is_special(round) else Color(0.2, 0.03, 0.02)
+
+## v10.34 co-op M2, joining phone: the host runs rounds, spawns, damage and points; this phone draws them,
+## moves its own player and sends its hits. Shops, doors and the crate are host-only until stage M3.
+func _client_process(dt: float) -> void:
+	if over or player == null: return
+	current_prompt = ""; current_target = null
+	if touch: touch.set_use_available(false)
+	_track_area(player.global_position)
+	_update_grenades(dt)
+	_update_gas(dt)
+	round_clock += dt
+	stats.time += dt
+	if elite == null or not is_instance_valid(elite) or elite.state == Zombie.State.DEAD:
+		elite = null
+		for z in zombies:
+			if is_instance_valid(z) and (z.ztype == "brute" or z.ztype == "warden") and z.state != Zombie.State.DEAD: elite = z; break
+	hud.boss_bar(elite)
+	_ambience(dt)
 
 func _update_prompt() -> void:
 	current_prompt = ""; current_target = null
@@ -422,25 +554,8 @@ func _update_rounds(dt: float) -> void:
 			boss_pending = Rounds.is_boss(round)
 			if boss_pending:
 				to_spawn = Rounds.boss_escort(round)
-				announce("ann_boss_v7"); sfx.play("boss_roar_v7", 0)
-			hud.banner(WaveSequence.banner(round), 4.0 if boss_pending else (3.5 if Rounds.is_special(round) or ZombieTypes.brute_count(round) > 0 else 3.0), WaveSequence.banner_kind(round))
-			if Rounds.is_special(round):
-				hud.info(WaveSequence.PACK_HINT, 7.0)
-				sfx.play("pack_sting_v104", -2)
-			_set_music(_music_for(round))
-			cue("round_sting_v10", ROUND_MIX.round_sting_v10, CueQueue.Prio.ROUND)
-			sfx.play("round_start_v6", ROUND_MIX.round_start_v6)
-			sfx.play("round_start_v104", -4)
-			if not boss_pending: cue("ann_round_v7", 0, CueQueue.Prio.VOICE, true, ROUND_MIX.ann_round_delay)
-			duck_music(5.0)
-			sfx.play("rumble", -3); player.add_trauma(0.45)
+			_round_start_fx()
 			brutes_pending = ZombieTypes.brute_count(round)
-			if brutes_pending > 0:
-				hud.banner("Round %d · BRUTE" % round, 3.5, BannerLook.Kind.DANGER)
-				if not elite_hint_shown: elite_hint_shown = true; hud.info(ZombieTypes.BRUTE_HINT, 9.0)
-			_apply_atmosphere()
-			tint = 1.0
-			hud.round_flash(); hud.tally_flip(round); hud.round_slam(round); hud.round_transition(true)
 			if round > 1:
 				for q in players: q.equipment.on_round_start()
 	elif to_spawn > 0:
@@ -462,17 +577,46 @@ func _update_rounds(dt: float) -> void:
 	if to_spawn == 0 and zombies.is_empty() and intermission <= 0.0:
 		round_times[round] = round_clock
 		intermission = Rounds.INTERMISSION
-		hud.banner("Round %d survived" % round, 3.0, BannerLook.Kind.GOOD)
-		hud.info("Round %d complete — restock and rebuild" % round)
-		sfx.play("round_end", -7)
-		sfx.play("round_end_v6", -1)
-		sfx.play("round_end_v104", -3)
+		_round_end_banner()
 		if pact.on_round_end(round): _seal_pact()
-		duck_music(4.0)
-		hud.round_transition(false)
-		tint = 0.6
+		_round_end_mood()
 		for q in players:
 			if _alive(q) and not q.is_downed: q.health = q.max_health
+
+## The look and sound of a round starting (the host's rules decided it; a joining phone plays it too).
+func _round_start_fx() -> void:
+	var is_boss := Rounds.is_boss(round)
+	if is_boss:
+		announce("ann_boss_v7"); sfx.play("boss_roar_v7", 0)
+	hud.banner(WaveSequence.banner(round), 4.0 if is_boss else (3.5 if Rounds.is_special(round) or ZombieTypes.brute_count(round) > 0 else 3.0), WaveSequence.banner_kind(round))
+	if Rounds.is_special(round):
+		hud.info(WaveSequence.PACK_HINT, 7.0)
+		sfx.play("pack_sting_v104", -2)
+	_set_music(_music_for(round))
+	cue("round_sting_v10", ROUND_MIX.round_sting_v10, CueQueue.Prio.ROUND)
+	sfx.play("round_start_v6", ROUND_MIX.round_start_v6)
+	sfx.play("round_start_v104", -4)
+	if not is_boss: cue("ann_round_v7", 0, CueQueue.Prio.VOICE, true, ROUND_MIX.ann_round_delay)
+	duck_music(5.0)
+	sfx.play("rumble", -3); player.add_trauma(0.45)
+	if ZombieTypes.brute_count(round) > 0:
+		hud.banner("Round %d · BRUTE" % round, 3.5, BannerLook.Kind.DANGER)
+		if not elite_hint_shown: elite_hint_shown = true; hud.info(ZombieTypes.BRUTE_HINT, 9.0)
+	_apply_atmosphere()
+	tint = 1.0
+	hud.round_flash(); hud.tally_flip(round); hud.round_slam(round); hud.round_transition(true)
+
+func _round_end_banner() -> void:
+	hud.banner("Round %d survived" % round, 3.0, BannerLook.Kind.GOOD)
+	hud.info("Round %d complete — restock and rebuild" % round)
+	sfx.play("round_end", -7)
+	sfx.play("round_end_v6", -1)
+	sfx.play("round_end_v104", -3)
+
+func _round_end_mood() -> void:
+	duck_music(4.0)
+	hud.round_transition(false)
+	tint = 0.6
 
 ## Window a stuck zombie should re-enter from: the one nearest the player.
 func respawn_window_for(z: Zombie) -> WindowBarricade:
@@ -491,21 +635,34 @@ func inside_count() -> int:
 	return n
 
 var _last_archetype := ""
-func spawn_zombie(win_id := "", ztype := "walker") -> Zombie:
+## spec (v10.34 co-op M2, joining phone only): {nid, archetype, round, look_seed, pos} from the host's SPAWN,
+## so this phone builds the same zombie. In a Wi-Fi game both phones seed the look rolls with look_seed.
+func spawn_zombie(win_id := "", ztype := "walker", spec := {}) -> Zombie:
 	var ids := facility.active_windows()
 	if win_id == "": win_id = ids[rng.randi() % ids.size()]
+	if not map.windows.has(win_id): win_id = map.windows.keys()[0]
 	var w: WindowBarricade = map.windows[win_id]
+	var look_seed := 0
+	if net:
+		look_seed = int(spec.get("look_seed", rng.randi()))
+		seed(look_seed)
 	var z := Zombie.new()
-	if HordeLook.uses_archetype(ztype):
+	if spec.has("archetype"):
+		z.archetype = spec.archetype
+	elif HordeLook.uses_archetype(ztype):
 		z.archetype = HordeLook.pick_archetype(_last_archetype, rng.randi())
 		_last_archetype = z.archetype
-	z.setup(self, w, maxi(round, 1), ztype)
+	z.setup(self, w, maxi(int(spec.get("round", round)), 1), ztype)
 	type_counts[ztype] = type_counts.get(ztype, 0) + 1
+	z.position = spec.pos if spec.has("pos") else w.spawn_point + Vector3(rng.randf_range(-1.5, 1.5), 0, rng.randf_range(-1.5, 1.5))
+	if net_client():
+		z.puppet = true; z.nid = int(spec.get("nid", 0))
+	add_child(z)
+	if net: randomize()
 	if ztype == "warden": sfx.play_at("boss_roar_v7", w.spawn_point + Vector3.UP * 2, 6)
 	if ztype == "brute": sfx.play_at("brute_roar", w.spawn_point + Vector3.UP * 2, 4)
-	z.position = w.spawn_point + Vector3(rng.randf_range(-1.5, 1.5), 0, rng.randf_range(-1.5, 1.5))
-	add_child(z)
 	zombies.append(z)
+	if net_host(): net.on_spawned(z, win_id, look_seed)
 	return z
 
 # ---------------------------------------------------------------- combat
@@ -516,7 +673,9 @@ func _part_of(z: Zombie, y: float) -> String:
 
 func _pay(p: Player, at: Vector3, before: int) -> void:
 	var gain := p.economy.points - before
-	if gain > 0: fx.points_popup(at, gain); stats.points_earned += gain; hud.points_pop(gain)
+	if gain <= 0: return
+	stats.points_earned += gain
+	if p == player: fx.points_popup(at, gain); hud.points_pop(gain)   # a teammate's points pop on their own screen
 
 ## Can a zombie at `from` reach a player at `to` with a swing? Walls and closed doors (world layer)
 ## stop melee; furniture boxes do not (a zombie leans over a table).
@@ -559,7 +718,7 @@ func hitscan(p: Player, origin: Vector3, dir: Vector3, w: WeaponDef) -> void:
 			var before := p.economy.points
 			p.economy.on_hit()
 			var was_alive := z.state != Zombie.State.DEAD
-			z.take_damage(dmg, head, p, part, dir * (3.0 + w.damage * 0.02) * w.kick_mult())
+			_damage(z, dmg, head, p, part, dir * (3.0 + w.damage * 0.02) * w.kick_mult())
 			var killed := was_alive and z.state == Zombie.State.DEAD
 			_pay(p, r.position + Vector3.UP * 0.3, before)
 			var armored := ZombieTypes.is_heavy(z.ztype) and not head and not z.exposed
@@ -576,7 +735,7 @@ func hitscan(p: Player, origin: Vector3, dir: Vector3, w: WeaponDef) -> void:
 			if w.fire_interval >= 0.09 or now_ms - _blood_ms >= 120:
 				_blood_ms = now_ms; fx.blood_hit(r.position, dir)
 			if w.splash > 0.0: _splash(p, r.position, w, z)
-			_alt_ammo(p, z, w, dmg, killed)
+			if not net_client(): _alt_ammo(p, z, w, dmg, killed)
 			if pierce > 0:
 				pierce -= 1; exclude.append(z.get_rid()); from = r.position; continue
 			break
@@ -595,6 +754,17 @@ func hitscan(p: Player, origin: Vector3, dir: Vector3, w: WeaponDef) -> void:
 			break
 	var m: Node3D = p.vm.muzzle if p.vm and p.vm.muzzle else null
 	_tracer(m.global_position if m else origin, end_point, w)
+
+## Damage to a zombie. v10.34: on a joining phone the hit goes to the host, which owns zombie health; this
+## phone only flashes the body (the kill, if it is one, comes back from the host).
+func _damage(z: Zombie, dmg: int, head: bool, p: Player, part: String, force: Vector3, knife := false) -> void:
+	if net_client():
+		var fl := (NetCodec.H_HEAD if head else 0) | (NetCodec.H_KNIFE if knife else 0) | (NetCodec.H_EXPLOSIVE if z.explosive_hit else 0)
+		if p == player: net.send_hit(z.nid, dmg, part, fl, force)
+		z.flash_t = CombatLook.HIT_FLASH_TIME
+		if fx: fx.flesh_flash(z.global_position + Vector3.UP * (1.55 if head else 1.1), force)
+		return
+	z.take_damage(dmg, head, p, part, force, knife)
 
 func _shoot_fuse(p: Player, col: Object) -> void:
 	var id: String = col.get_meta("fuse")
@@ -636,7 +806,7 @@ func melee(p: Player) -> void:
 	var before := p.economy.points
 	p.economy.on_hit()
 	var was_alive := best.state != Zombie.State.DEAD
-	best.take_damage(Equipment.KNIFE_DAMAGE, false, p, "body", fwd * 3.0, true)
+	_damage(best, Equipment.KNIFE_DAMAGE, false, p, "body", fwd * 3.0, true)
 	_pay(p, best.global_position + Vector3.UP * 1.6, before)
 	hud.hitmarker(was_alive and best.state == Zombie.State.DEAD)
 	sfx.play("knife_hit", -2, randf_range(0.9, 1.1))
@@ -677,7 +847,7 @@ func explode(p: Player, at: Vector3, radius: float, dmg: int) -> void:
 		var before := p.economy.points
 		var dirv: Vector3 = (z.global_position - at); dirv.y = 0
 		z.explosive_hit = true
-		z.take_damage(int(dmg * Equipment.grenade_falloff(d / radius * Equipment.GRENADE_RADIUS_M)), false, p, "legs" if d < radius * 0.5 else "body", dirv.normalized() * 8.0 + Vector3.UP * 4.0)
+		_damage(z, int(dmg * Equipment.grenade_falloff(d / radius * Equipment.GRENADE_RADIUS_M)), false, p, "legs" if d < radius * 0.5 else "body", dirv.normalized() * 8.0 + Vector3.UP * 4.0)
 		if is_instance_valid(z) and z.state != Zombie.State.DEAD: z.explosive_hit = false
 		_pay(p, z.global_position + Vector3.UP * 1.8, before)
 	var pd := player.global_position.distance_to(at)
@@ -688,7 +858,7 @@ func _splash(p: Player, at: Vector3, w: WeaponDef, skip) -> void:
 	for z in zombies.duplicate():
 		if z == skip or not is_instance_valid(z) or z.state == Zombie.State.DEAD: continue
 		if (z.global_position + Vector3.UP).distance_to(at) < r + 0.5:
-			z.take_damage(w.damage / 2, false, p)
+			_damage(z, w.damage / 2, false, p, "body", Vector3.ZERO)
 	var sp := _fx_sphere(at, r, Color(0.3, 1.0, 0.8, 0.5)); sp.scale = Vector3.ONE * 0.2
 
 func _fx_sphere(at: Vector3, radius: float, c: Color) -> MeshInstance3D:
@@ -716,6 +886,13 @@ func _tracer(a: Vector3, b: Vector3, w: WeaponDef) -> void:
 	get_tree().create_timer(0.04).timeout.connect(mi.queue_free)
 
 func on_zombie_killed(z: Zombie, p: Player, headshot: bool, knife := false) -> void:
+	if net_client():   # v10.34: the host counted, paid and rolled drops; this phone shows it
+		zombies.erase(z); kills += 1; stats.kills = kills
+		if headshot: stats.headshots += 1
+		if z.ztype == "brute": stats.elites += 1
+		if p == player:
+			hud.kill_feed(headshot); hud.hitmarker(true, headshot, false); sfx.play("kill_confirm", -10)
+		return
 	zombies.erase(z)
 	kills += 1
 	stats.kills = kills
@@ -745,7 +922,7 @@ func on_zombie_killed(z: Zombie, p: Player, headshot: bool, knife := false) -> v
 		p.economy.points += ZombieTypes.ALL[z.ztype].points * p.economy.mult
 		stats.points_earned += ZombieTypes.ALL[z.ztype].points * p.economy.mult
 	# last kill of the round: brief slow-motion
-	if to_spawn == 0 and zombies.is_empty() and round >= 1 and not headless_sim():
+	if to_spawn == 0 and zombies.is_empty() and round >= 1 and not headless_sim() and net == null:
 		slowmo_t = 1.1; Engine.time_scale = 0.3; sfx.play("slowmo", -2)
 	if p:
 		var before := p.economy.points
@@ -959,6 +1136,13 @@ func collect_power(id: String) -> void:
 
 # ---------------------------------------------------------------- last stand
 func on_player_downed(p: Player) -> void:
+	if net_client():   # v10.34: the host decided it; this phone shows it (game over comes from the host)
+		if p != player: return
+		downs += 1; stats.downs = downs
+		sfx.play("downed", 0); tint = 1.0
+		hud.banner("DOWN", 1.8, BannerLook.Kind.STAND)
+		hud.info("Hold on: a teammate can revive you")
+		return
 	if coop() and p != player:   # a teammate went down: no banner on your screen, a call-out instead
 		downs += 1; stats.downs = downs
 		hud.info("Teammate down: hold USE next to them to revive")
@@ -988,7 +1172,7 @@ func on_player_revived(p: Player) -> void:
 			z.push((z.global_position - p.global_position).normalized() * 12.0)
 
 func on_player_bled_out(p: Player) -> void:
-	if over: return
+	if over or net_client(): return
 	if coop():
 		p.start_spectating(); coop_bleedouts += 1
 		if p == player: hud.banner("Bled out: back next round", 2.5, BannerLook.Kind.DANGER)
@@ -999,6 +1183,7 @@ func on_player_bled_out(p: Player) -> void:
 func _game_over() -> void:
 	if over: return
 	over = true
+	if net_host(): net.on_game_over()
 	Engine.time_scale = 1.0; slowmo_t = 0.0
 	stats.power = facility.power_on; stats.districts = facility.districts_open()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

@@ -103,6 +103,15 @@ var spectating := false   ## bled out in co-op: out until the next round starts
 var revive_t := 0.0       ## seconds a teammate has held USE on this downed player
 var use_held := false     ## USE held this frame (a teammate revive reads it)
 var body: MeshInstance3D  ## what the others see of a teammate (a simple original figure for M1)
+## v10.34 co-op M2 (Wi-Fi): a player on another phone. The host's copy follows that phone's moves and keeps
+## its health, downs and points; a joining phone's copy of anyone else follows the host's snapshots.
+var net_driven := false
+var net_id := 0
+var net_interp := NetInterp.new()
+var net_clock := NetInterp.Clock.new()   ## host only: that phone's clock, from its moves
+var net_pitch := 0.0
+var net_flags := 0
+var times := {"down": 0, "revived": 0, "bled_out": 0}   ## v10.35 sim report: what happened to this player
 
 func _ready() -> void:
 	collision_layer = 4
@@ -241,6 +250,9 @@ func _read_pad(dt: float) -> Dictionary:
 		jump = Input.is_joy_button_pressed(dev, JOY_BUTTON_A), crouch = Input.is_joy_button_pressed(dev, JOY_BUTTON_B)}
 
 func _physics_process(dt: float) -> void:
+	if net_driven:
+		if not game.over: _net_tick(dt)
+		return
 	if game.paused and touch and touch.visible and touch.take("pause"): game.toggle_pause()
 	if game.paused or game.over: _read_pad(dt)   # Start still toggles the pause menu
 	if game.over or game.paused: return
@@ -525,6 +537,7 @@ func _heartbeat(dt: float) -> void:
 
 func take_damage(d: float, from := Vector3.INF) -> void:
 	if is_downed or game.over: return
+	if game.has_method("net_client") and game.net_client(): return   # v10.34: the host owns everyone's health
 	if game.god_mode: d = 0.0
 	if d > 0.0 and since_hit < HIT_GRACE: return
 	d = game.aegis_filter(d)
@@ -547,7 +560,7 @@ func take_damage(d: float, from := Vector3.INF) -> void:
 
 ## Last stand: drop to the floor with a sidearm; Lazarus Fizz gets you back up, otherwise bleed out.
 func go_down() -> void:
-	is_downed = true; slide_t = 0.0; ads = false
+	is_downed = true; slide_t = 0.0; ads = false; times.down += 1
 	var has_laz: bool = perks.get("lazarus", false)
 	last_stand.start(has_laz, Coop.bleed_out(game.standing_teammates(self)))
 	saved_loadout = loadout
@@ -558,6 +571,8 @@ func go_down() -> void:
 	game.on_player_downed(self)
 
 func _downed_tick(dt: float) -> void:
+	if game.has_method("net_client") and game.net_client():   # the host decides revive and bleed-out
+		last_stand.update(dt); return
 	match last_stand.update(dt):
 		"revive": revive()
 		"dead": game.on_player_bled_out(self)
@@ -573,7 +588,7 @@ func revive() -> void:
 
 ## v11.0 co-op: a teammate held USE on you for Coop.REVIVE_TIME. You keep your perks and guns.
 func revive_by_teammate() -> void:
-	is_downed = false; last_stand.active = false; revive_t = 0.0
+	is_downed = false; last_stand.active = false; revive_t = 0.0; times.revived += 1
 	if saved_loadout: loadout = saved_loadout
 	apply_reload_perk()
 	health = max_health; since_hit = 99.0
@@ -581,13 +596,14 @@ func revive_by_teammate() -> void:
 
 ## v11.0 co-op: bled out. Out of play (no body, no collision) until the next round, then back with a pistol.
 func start_spectating() -> void:
-	spectating = true; is_downed = false; last_stand.active = false; revive_t = 0.0
+	spectating = true; is_downed = false; last_stand.active = false; revive_t = 0.0; times.bled_out += 1
 	visible = false; collision_layer = 0
 	perks = {}; set_max_health_from_perks(); apply_reload_perk()
 	saved_loadout = null; loadout = Loadout.new(Weapons.make(Weapons.STARTER))
 
 func respawn(at: Vector3) -> void:
 	spectating = false; visible = true; collision_layer = 4
+	if net_driven: net_interp = NetInterp.new()   # v10.34: start over from the respawn spot
 	global_position = at; velocity = Vector3.ZERO
 	health = max_health; since_hit = 99.0
 	if vm: vm.set_weapon(weapon())
@@ -598,6 +614,32 @@ func _spectate(_dt: float) -> void:
 	var t: Player = game.spectate_target(self)
 	if t == null: return
 	cam.global_transform = t.cam.global_transform
+
+## v10.34 co-op M2: a player driven over Wi-Fi. Drawn a little behind the newest sample; on the host it
+## also ticks the last stand, regenerates and reads USE (for revives) from that phone's moves.
+func _net_tick(dt: float) -> void:
+	var host: bool = game.net_host()
+	var rt: float = net_clock.render_time() if host else game.net.clock.render_time()
+	if host: net_clock.advance(dt)
+	var sm := net_interp.sample(rt)
+	if not sm.is_empty():
+		global_position = sm.pos; yaw = sm.yaw; rotation.y = yaw
+	pitch = lerpf(pitch, net_pitch, clampf(dt * 12.0, 0.0, 1.0)); head.rotation.x = pitch
+	crouched = (net_flags & NetCodec.P_CROUCHED) != 0
+	if body:
+		body.rotation.x = lerpf(body.rotation.x, -1.3 if is_downed else 0.0, clampf(dt * 8.0, 0.0, 1.0))
+		body.position.y = lerpf(body.position.y, 0.35 if is_downed else (0.7 if crouched else 0.9), clampf(dt * 8.0, 0.0, 1.0))
+	if not host:
+		is_downed = (net_flags & NetCodec.P_DOWNED) != 0
+		var out := (net_flags & NetCodec.P_SPECTATING) != 0
+		if out != spectating: spectating = out; visible = not out
+		return
+	use_held = (net_flags & NetCodec.P_USE) != 0 and not spectating
+	if spectating: return
+	since_hit += dt
+	if is_downed: _downed_tick(dt)
+	if since_hit > REGEN_DELAY and health < max_health and not is_downed:
+		health = minf(max_health, health + REGEN_RATE * dt)
 
 ## Screen-space angle (radians, 0 = ahead, +right) of a world position, or NAN.
 func _dir_angle(from: Vector3) -> float:

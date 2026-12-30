@@ -17,9 +17,9 @@ func _drag(t: TouchControls, idx: int, pos: Vector2, rel := Vector2.ZERO) -> voi
 	t._input(e)
 
 func test_version_is_10_34():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.34.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=44"))
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.34.0"'))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.35.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=45"))
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.35.0"'))
 
 func test_aim_stick_dead_zone():
 	assert_eq(TouchControls.aim_shape(Vector2(0.1, 0.0)), Vector2.ZERO, "inside the dead zone nothing turns")

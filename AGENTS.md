@@ -5,7 +5,7 @@ Read `CLAUDE.md` and this file first before making any change to `Victorious93/v
 ## Project Summary
 - **Name:** Victor Zombies (repo: `Victorious93/victorops-zombies`, package ID: `com.victorious.zombie`)
 - **Attribution:** Victorious / Victorious93.
-- **Genre:** Original offline, single-player, first-person, round-based zombie survival for Android (round-based survival, barricades, wall buys, mystery crate, perks, Overcharge Forge upgrades, Victory Diner two-storey map + districts).
+- **Genre:** Original first-person, single-player (plus a two-phone Wi-Fi co-op test, local network only), round-based zombie survival for Android (round-based survival, barricades, wall buys, mystery crate, perks, Overcharge Forge upgrades, Victory Diner two-storey map + districts).
 - **Stack:** Godot 4.7.2 (GDScript, Mobile / GL Compatibility renderer) exported to Android APK.
 - **Android Spec (locked):** `minSdk 24`, `targetSdk 35`, 64-bit + 32-bit native ABIs (`arm64-v8a` + `armeabi-v7a`), APK Signature Scheme `v2` and `v3` enabled (`v1` off), own fixed debug signing key in CI (`65ddb24bef1ef8e8d7191fe82916561ae71ab77b4a00ba7204c5941332dd0766`). Never commit release keys or secrets.
 

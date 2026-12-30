@@ -42,7 +42,15 @@ compatibility build. Its ideas are ported here as original content.
 
 - [`AGENTS.md`](AGENTS.md) — Repo rules, Android spec, build/test commands, and report-back format for all agents (Claude, ChatGPT, Grok Bot).
 - [`TASKS.md`](TASKS.md) — Open backlog with acceptance criteria.
-- [`docs/coop_scope.md`](docs/coop_scope.md) — Co-op (v11+) plan draft: LAN listen server over ENet, authority split, message budget, revive/spectate loop, milestones M0-M5. No co-op code until the owner approves it.
+- [`docs/coop_scope.md`](docs/coop_scope.md) — Co-op plan (approved 2026-12-29): LAN listen server over ENet, authority split, message budget, revive/spectate loop, milestones M0-M5. M1 done in v10.33, M2 (Wi-Fi play) in v10.35.
+
+## v10.35 notes
+
+- Co-op stage M2, Wi-Fi play (`docs/coop_scope.md`, top section). `NetSession` (in `Main.net`, survives the menu to match switch) runs ENet on UDP `NetCodec.PORT`; `Game.net` is null in solo, so solo paths are unchanged. `Game.net_host()` / `net_client()` gate everything.
+- Host: `spawn_zombie` gives each zombie a `nid` and a look seed (`seed()` before `Zombie.new()`, `randomize()` after `add_child`; the brute and warden roars moved after `add_child` so audio can't shift the rolls) and broadcasts SPAWN; `Zombie.die` broadcasts KILL; snapshots go out at 15 Hz per client. A remote player is a `Player` with `net_driven = true` (`Game.add_net_player`), placed from that phone's moves through `NetInterp` and its own clock; it keeps its health, last stand and regen on the host, and `use_held` from the move flags drives revives.
+- Joining phone: `auto_rounds` off, `Game._client_process` instead of the host loop, zombies are puppets (`Zombie.puppet`, `_puppet_tick`: position from snapshots 100 ms behind, clip from the host's state, crawl and attack flags), `Game._damage` sends hits instead of applying them, `Player.take_damage` does nothing (host's health wins), `Game.net_local` mirrors points, health, down, revive, spectate and respawn. Round start and end look and sound were split into `_round_start_fx` / `_round_end_banner` / `_round_end_mood` so both phones play them.
+- In a Wi-Fi match: no tree pause, no slow motion, no tutorial, no auto-pause; Restart returns to the menu. `_pay` now pops points only for the local player (a teammate's pop was on the wrong screen since M1).
+- CI: `tools/net_sim.sh` runs `--sim=10 --net-host --speed=3` and `--sim=10 --net-join=127.0.0.1 --speed=3`, knocks the joining player down in rounds 2 (revived) and 4 (bleeds out, back next round) via `VOZ_NET_DOWNS`, compares every zombie's look and the map seed on both sides (`VOZ_NET_LOOKS`), and checks traffic against section 4. `--speed` keeps the physics step at 1/60 s.
 
 ## v10.34 notes
 

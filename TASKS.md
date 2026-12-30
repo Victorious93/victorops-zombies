@@ -3,7 +3,7 @@
 Concrete, self-contained tasks to pick up next. Follow `AGENTS.md` on every PR.
 
 ## Visual & UI Polish
-- [x] **Dual-stick touch controls with a FIRE button on each side** (v10.34, PR open, not merged: needs the owner's OK)
+- [x] **Dual-stick touch controls with a FIRE button on each side** (v10.34, PR #68, merged 2026-12-30)
   - Left stick moves, right stick aims, FIRE above each stick, other actions regrouped clear of both sticks.
   - Next: try it on a phone and tune the aim-stick speed (`TOUCH_STICK_LOOK`) if turning feels too slow or too fast.
 - [x] v10.28 sharper faces and outfit marks, larger head read, softer magenta halo/rim (merged in #59).
@@ -27,8 +27,10 @@ Concrete, self-contained tasks to pick up next. Follow `AGENTS.md` on every PR.
 ## Roadmap (Larger Milestones)
 - [x] **Multiplayer co-op scoping (v11+)** ([`docs/coop_scope.md`](docs/coop_scope.md), approved 2026-12-29 with the six recommended choices)
 - [x] **Co-op M1: player list, teammate revive and spectate, 2-bot sim** (v10.33)
-- [ ] **Co-op M2: LAN transport (ENet listen server, lobby, join by IP or QR)**
-  - Needs the owner's yes to turn on the Android INTERNET permission first.
-  - **Acceptance criteria:** two headless instances play 10 bot rounds over localhost in CI; measured bandwidth against `docs/coop_scope.md` section 4.
+- [x] **Co-op M2: LAN transport (ENet listen server, lobby, join by IP)** (v10.35; INTERNET approved by the owner 2026-12-30; `tools/net_sim.sh` runs in CI: 10 bot rounds over localhost, about 2.1 KB/s down, 0.5 KB/s up)
+- [ ] **Co-op M3: gameplay sync** (buying, doors, the crate, perks, power-ups and window repairs from the joining phone)
+  - **Acceptance criteria:** the two-copy CI test covers a buy, a door, a revive, a bleed-out and game over from the joining side.
+- [ ] **Co-op M4: phone pass** (two real phones, frame rate, latency smoothing, reconnect, join by QR code)
+  - **Acceptance criteria:** the owner plays a full match on two phones.
   - Draft an architecture design doc (`docs/coop_scope.md`) for local LAN / online co-op (lobby, authoritative host vs client sync for wave state, doors, revives, and horde archetype seeds) without blocking single-player polish.
   - **Acceptance criteria:** Written scope doc with network message budget, revive/spectate loop, and milestone breakdown approved by the owner before implementation.

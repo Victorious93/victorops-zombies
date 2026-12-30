@@ -4,7 +4,7 @@
 
 # VICTOR ZOMBIES
 
-**Offline first-person round-based zombie survival for Android and desktop, by Victorious Framework.**
+**First-person round-based zombie survival for Android and desktop, solo or two phones on one Wi-Fi (test), by Victorious Framework.**
 
 <p>
   <a href="https://github.com/Victorious93/victorops-zombies/actions/workflows/godot.yml"><img src="https://img.shields.io/github/actions/workflow/status/Victorious93/victorops-zombies/godot.yml?branch=main&style=flat-square&labelColor=0B0F1A&logo=githubactions&logoColor=00E5FF&label=CI" alt="CI"/></a>
@@ -20,7 +20,7 @@
 
 ---
 
-Original offline, single-player, first-person, round-based zombie survival for **Android** (first-class) and desktop. Engine: **Godot 4.7.2 stable**, GDScript only, Mobile renderer (GL Compatibility fallback). Version **10.18.0**, package `com.victorious.zombie`.
+Original first-person, single-player (plus a Wi-Fi co-op test on the local network), round-based zombie survival for **Android** (first-class) and desktop. Engine: **Godot 4.7.2 stable**, GDScript only, Mobile renderer (GL Compatibility fallback). Version **10.18.0**, package `com.victorious.zombie`.
 
 > This README is also the project's living guide: status, controls, architecture, how to run, export and verify, attribution, and what is left. The game has **never been installed or run on a device or emulator**; see the status table.
 
@@ -58,6 +58,10 @@ Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Re
 
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
+
+## Status (v10.35.0 — Wi-Fi co-op test: two phones, one game)
+
+**v10.35:** **Play with a friend on the same Wi-Fi (test).** Tap **Wi-Fi co-op** on the menu. One phone taps **Host** and shows its address (like 192.168.1.20); the other types it and taps **Join**, then the host taps **Start**. Both phones need this same version. The host phone runs the game: zombies, rounds, damage and points are decided there, and the joining phone sees the same zombies, shoots them, earns its own points, can be downed and revived, and watches until the next round if it bleeds out. **Not yet on the joining phone:** buying, doors, the mystery crate, perks, power-ups and repairing windows (the next stage). The app now asks for internet access, which it uses only for this: the host listens on one port on your local network while its co-op screen or match is open. There is no online play and nothing goes to a server. Tested with two copies of the game on one computer (10 bot rounds, about 2 KB/s of traffic); **not tried on two phones yet**. Version **10.35.0** (code 45). Built on v10.34.
 
 ## Status (v10.34.0 — dual-stick touch controls, a FIRE button on each side)
 
