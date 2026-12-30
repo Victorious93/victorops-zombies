@@ -86,6 +86,7 @@ var net_seen := 0.0
 var interp := NetInterp.new()
 var _net_attack_prev := false
 
+const DEATH_SINK_TIME := 1.0   ## v10.37: seconds at the end of the corpse timer spent sinking
 const MAX_RAGDOLLS := 6      ## mobile budget: older bodies fall back to the animated death
 const LUNGE_RANGE := 2.9
 const LUNGE_SPEED := 5.5
@@ -1117,6 +1118,8 @@ func _physics_process(dt: float) -> void:
 		State.DEAD:
 			t -= dt
 			if ragdoll:
+				# v10.37: the fallen body lies, then sinks into the floor before it is removed
+				if t < DEATH_SINK_TIME: global_position.y -= dt * 0.45
 				if t <= 0.0: queue_free()
 				return
 			if death_fling.length() > 0.05:
@@ -1125,7 +1128,7 @@ func _physics_process(dt: float) -> void:
 			# topple in the direction of the fling (relative to our own facing)
 			model.rotation.x = lerpf(model.rotation.x, -death_tilt.x * 0.6, dt * 6)
 			model.rotation.z = lerpf(model.rotation.z, death_tilt.z, dt * 6)
-			if t < 1.2: model.position.y -= dt * 0.5
+			if t < DEATH_SINK_TIME: model.position.y -= dt * 0.6   # v10.37: lies for most of the 4 s, then sinks
 			if t <= 0.0: queue_free()
 			return
 		State.RISE:

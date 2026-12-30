@@ -119,8 +119,9 @@ func bullet_hole(at: Vector3, normal: Vector3, heavy := false) -> void:
 ## Brief unshaded flesh burst at a hit (visual only; blood decals stay on blood_hit).
 func flesh_flash(at: Vector3, dir: Vector3) -> void:
 	var n := (-dir if dir.length() > 0.01 else Vector3.UP).normalized()
-	surface_quad(at, n, CombatLook.FLESH_FLASH_SIZE, _quad_mat("flesh_flash", _soft_tex, Color(0.85, 0.12, 0.08, 0.9), true, true), CombatLook.FLESH_FLASH_TIME)
-	sparks(at, n, Color(0.75, 0.05, 0.04), 6, 0.2, 3.0, 0.035)
+	# v10.37: a small dark red-black blood spray instead of the bright flesh flash and sparks
+	surface_quad(at, n, CombatLook.FLESH_FLASH_SIZE * 0.8, _quad_mat("flesh_flash_dark", _soft_tex, Color(0.32, 0.02, 0.02, 0.75), true, false), CombatLook.FLESH_FLASH_TIME)
+	sparks(at, n, Color(0.30, 0.01, 0.01), 5, 0.28, 2.6, 0.03)
 
 const PUFF_MIN_DIST := 2.5
 func near_camera(at: Vector3) -> bool:
@@ -198,32 +199,13 @@ func sparks(at: Vector3, normal: Vector3, color: Color, amount: int, life := 0.1
 func splinters(at: Vector3) -> void:
 	sparks(at, Vector3.UP, Color(0.45, 0.3, 0.15), 10, 0.5, 3.0)
 
-## Chunky physics gibs (dark red boxes) that settle and fade.
+## v10.37: torn flesh used to fly off as chunky dark red boxes (they read as beads / pixels). It is now a
+## short dark red-black blood spray: a few soft droplets, no rigid bodies. Same call sites.
 func gibs(at: Vector3, n: int, z: Node3D = null, force := Vector3.ZERO) -> void:
-	n = maxi(1, int(n * particle_scale))
-	var flesh: StandardMaterial3D = _mats.get("gib")
-	if flesh == null:
-		flesh = StandardMaterial3D.new(); flesh.albedo_color = Color(0.32, 0.03, 0.03); flesh.roughness = 0.25
-		_mats.gib = flesh
-	for i in n:
-		var rb := RigidBody3D.new(); rb.collision_layer = 0; rb.collision_mask = 1; rb.mass = 0.3
-		var s := randf_range(0.07, 0.16)
-		var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = Vector3.ONE * s; cs.shape = sh; rb.add_child(cs)
-		var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(s, s * randf_range(0.6, 1.4), s); mi.mesh = bm
-		mi.material_override = flesh; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rb.add_child(mi)
-		add_child(rb); rb.global_position = at + Vector3(randf_range(-0.2, 0.2), randf_range(-0.1, 0.2), randf_range(-0.2, 0.2))
-		rb.linear_velocity = Vector3(randf_range(-3, 3), randf_range(2, 5), randf_range(-3, 3)) + force * 0.4
-		rb.angular_velocity = Vector3(randf_range(-10, 10), randf_range(-10, 10), randf_range(-10, 10))
-		gibs_alive.append(rb)
-		var rid := rb.get_instance_id()
-		get_tree().create_timer(randf_range(4.0, 6.0)).timeout.connect(func():
-			var o := instance_from_id(rid)
-			if o: (o as Node).queue_free()
-			gibs_alive = gibs_alive.filter(func(g): return is_instance_valid(g)))
-	while gibs_alive.size() > MAX_GIBS:
-		var old = gibs_alive.pop_front()
-		if is_instance_valid(old): old.queue_free()
-	sparks(at, Vector3.UP, Color(0.5, 0.0, 0.0), 14, 0.4, 4.0)
+	var k := clampf(float(n) / 8.0, 0.5, 1.6)
+	var dir := (force.normalized() * 0.6 + Vector3.UP * 0.5).normalized() if force.length() > 0.01 else Vector3.UP
+	sparks(at, dir, Color(0.28, 0.01, 0.012), maxi(3, int(6 * k)), 0.45, 3.0, 0.045)
+	sparks(at, Vector3.UP, Color(0.16, 0.005, 0.008), maxi(2, int(3 * k)), 0.6, 1.6, 0.07)
 
 ## Ejected brass: a small cylinder thrown right/up from the viewmodel, then dropped in world.
 func shell(from: Vector3, right: Vector3, up: Vector3, big := false) -> void:
@@ -369,12 +351,12 @@ func grave_scar(at: Vector3) -> MeshInstance3D:
 func rebuild_burst(at: Vector3, normal: Vector3) -> void:
 	sparks(at, normal + Vector3.UP * 0.4, Color(0.3, 1.0, 1.0), 14, 0.35, 2.6, 0.05)
 
+## v10.37: neon burst removed (it read as beads / pixels); now a dark blood spray.
 ## v10.7 kill read: original neon "soul spark" burst where an undead drops, magenta on a body kill, cyan on a
 ## headshot, so a kill reads at a glance in a crowd. Uses the shared spark pool (capped emitters).
 func kill_burst(at: Vector3, headshot: bool) -> void:
-	sparks(at, Vector3.UP, Color(0.4, 1.0, 1.0) if headshot else Color(1.0, 0.35, 0.9), 16 if headshot else 10, 0.5, 3.2, 0.06)
+	sparks(at, Vector3.UP, Color(0.30, 0.01, 0.012), 9 if headshot else 6, 0.4, 2.8, 0.04)
 	kills_burst += 1
-	kill_pop(at, headshot)
 
 ## v10.9 kill flash: a quick neon bloom that swells and vanishes where the undead falls
 ## (cyan, bigger for a headshot; magenta for a body kill). One additive quad, cheap on every tier.

@@ -54,7 +54,15 @@ Every completed PR / milestone report must include:
 7. **Bot sim comparison** (branch vs baseline if gameplay/roster/performance could be affected).
 8. **Labelled claims** (`[Certain]` / `[Likely]` / `[Guessing]`) and **open questions / next tasks**.
 
-## v10.34 touch controls (dual stick)
+## v10.37 classic touch controls, title screen and death look
+- Touch: the pre-v10.34 scheme is back. Left half = floating move stick (`stick_idx`, `move`); right half = drag-to-look (`look_idx`, drag deltas go to `consume_look()`). There is no right aim stick.
+- FIRE buttons `fire` (bottom-right) and `fire_l` (left) are both always shown and both set `fire`; a finger on either FIRE that drags still steers the look. The old `left_fire` setting is kept only so saved settings load.
+- `scripts/rules/touch_layout.gd`: the v10.22 thumb arc (`ARC`) around the right FIRE plus `LEFT` (sprint, skill) and the always-on left FIRE.
+- Title screen (`show_menu` in `scripts/main.gd`, styles in `scripts/game/menu_look.gd`): the game name is rendered as text from the single `TITLE` constant. The owner will rename the game later; change `TITLE` (and `config/name`) only, never bake the name into art. Package id `com.victorious.zombie` stays locked.
+- Hits and kills: no box gibs, no neon kill burst or bloom. `Fx.gibs` and `Fx.kill_burst` are dark red-black blood sprays; corpses fall, lie, then sink in the last `Zombie.DEATH_SINK_TIME` seconds.
+- Tests: `tests/test_v10_37.gd`, `tests/test_v10_37_menu.gd`, `tests/test_v10_37_death.gd`.
+
+## v10.34 touch controls (dual stick, removed in v10.37)
 - `scripts/game/touch_controls.gd`: left stick = move (`stick_idx`, `move`), right stick = aim (`look_idx`, `look_stick`, shaped by `TouchControls.aim_shape`). FIRE buttons `fire` (right) and `fire_l` (left) both set `fire`; both are always present.
 - `scripts/rules/touch_layout.gd`: button positions (`RIGHT`, `LEFT`), stick homes (`stick_home`), `stick_overlaps`. Keep buttons clear of both stick rings and of the centre prompt band.
 - `scripts/game/player.gd`: turns from `touch.look_stick` at `TOUCH_STICK_LOOK` rad/s, plus any FIRE-finger drag from `consume_look()`.

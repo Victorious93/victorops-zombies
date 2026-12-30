@@ -99,88 +99,168 @@ func _process(dt: float) -> void:
 		var t := Time.get_ticks_msec() / 1000.0
 		cam.position = Vector3(sin(t * 0.15) * 0.8, 1.5 + sin(t * 0.3) * 0.08, 3.2)
 		cam.look_at(Vector3(0, 1.2, -4))
+	if menu_title and is_instance_valid(menu_title) and menu_title.material is ShaderMaterial:
+		var t := Time.get_ticks_msec() / 1000.0
+		var fl := 1.0 - 0.06 * (0.5 + 0.5 * sin(t * 9.0)) - (0.18 if fmod(t, 3.7) < 0.06 else 0.0)
+		(menu_title.material as ShaderMaterial).set_shader_parameter("flicker", fl)
 
 func _menu_btn(text: String, size: int, w: float, h: float) -> Button:
 	var b := Button.new(); b.text = text; b.custom_minimum_size = Vector2(w, h)
 	b.add_theme_font_size_override("font_size", size); b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return b
 
+## v10.37 title screen: full-bleed foggy diorama with a slow camera drift, a dark neon wash, the emblem,
+## the game name drawn as text from the single TITLE constant (a rename is a one-line change), and a
+## vertical list of large thumb-friendly buttons on the left. Every earlier menu action stays reachable.
+var menu_buttons := {}   ## action id -> Button (tests read this)
+var menu_title: Label
+
+func _safe_margins() -> Vector4:
+	var vp := get_viewport().get_visible_rect().size
+	var ws := Vector2(DisplayServer.window_get_size())
+	var sa := Rect2(DisplayServer.get_display_safe_area())
+	if ws.x <= 0 or sa.size.x <= 0: return Vector4(24, 16, 24, 16)
+	var k := vp / ws
+	var l := maxf(24.0, sa.position.x * k.x + 12.0)
+	var t := maxf(16.0, sa.position.y * k.y + 8.0)
+	var rr := maxf(24.0, (ws.x - sa.end.x) * k.x + 12.0)
+	var b := maxf(16.0, (ws.y - sa.end.y) * k.y + 8.0)
+	return Vector4(l, t, rr, b)
+
+func _menu_label(text: String, size: int, col: Color, font_path := MenuLook.BODY_FONT) -> Label:
+	var l := Label.new(); l.text = text
+	l.add_theme_font_override("font", MenuLook.font(font_path))
+	l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.02, 0.85)); l.add_theme_constant_override("outline_size", 6)
+	return l
+
 func show_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = false; Engine.time_scale = 1.0
 	if game: game.queue_free(); game = null
+	if menu: menu.queue_free(); menu = null
 	Game.load_settings(settings)
 	settings.apply_audio_startup()
 	settings.apply_engine(get_viewport())
 	_build_diorama()
 	menu = CanvasLayer.new(); add_child(menu)
-	var shade := ColorRect.new(); shade.color = Color(0, 0, 0, 0.35); shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE; menu.add_child(shade)
-	var box := VBoxContainer.new(); box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER; box.add_theme_constant_override("separation", 9); menu.add_child(box)
+	menu_buttons.clear()
+	var wash := ColorRect.new(); wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/menu_vignette.gdshader"); wash.material = wm
+	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE; menu.add_child(wash)
+	var m := _safe_margins()
+	var root := MarginContainer.new(); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_theme_constant_override("margin_left", int(m.x)); root.add_theme_constant_override("margin_top", int(m.y))
+	root.add_theme_constant_override("margin_right", int(m.z)); root.add_theme_constant_override("margin_bottom", int(m.w))
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu.add_child(root)
+	var cols := HBoxContainer.new(); cols.add_theme_constant_override("separation", 30); root.add_child(cols)
+	cols.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	# ---- left column: emblem, title, buttons
+	var left := VBoxContainer.new(); left.add_theme_constant_override("separation", 6)
+	left.size_flags_vertical = Control.SIZE_SHRINK_CENTER; left.custom_minimum_size = Vector2(440, 0)
+	cols.add_child(left)
+	var head := HBoxContainer.new(); head.add_theme_constant_override("separation", 16); left.add_child(head)
 	var logo := TextureRect.new(); logo.texture = load(LOGO)
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.custom_minimum_size = Vector2(0, 112); box.add_child(logo)
-	var title := Label.new(); title.text = TITLE; title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 68); title.add_theme_color_override("font_color", Color(0.9, 0.1, 0.07))
-	title.add_theme_color_override("font_outline_color", Color(0.05, 0.0, 0.0)); title.add_theme_constant_override("outline_size", 14)
-	box.add_child(title)
-	var by := Label.new(); by.text = BYLINE; by.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	by.add_theme_font_size_override("font_size", 22); by.add_theme_color_override("font_color", Color(0.3, 0.95, 1.0))
-	by.add_theme_color_override("font_outline_color", Color.BLACK); by.add_theme_constant_override("outline_size", 6)
-	box.add_child(by)
-	var pick := HBoxContainer.new(); pick.alignment = BoxContainer.ALIGNMENT_CENTER; pick.add_theme_constant_override("separation", 20)
-	box.add_child(pick)
-	var desc := Label.new(); desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc.add_theme_font_size_override("font_size", 22); desc.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
-	desc.add_theme_color_override("font_outline_color", Color.BLACK); desc.add_theme_constant_override("outline_size", 6)
+	logo.custom_minimum_size = Vector2(92, 92); head.add_child(logo)
+	var tcol := VBoxContainer.new(); tcol.add_theme_constant_override("separation", 0)
+	tcol.size_flags_vertical = Control.SIZE_SHRINK_CENTER; head.add_child(tcol)
+	var title := _menu_label(TITLE, 54, Color.WHITE, MenuLook.TITLE_FONT)
+	var tm := ShaderMaterial.new(); tm.shader = load("res://shaders/title_gradient.gdshader"); title.material = tm
+	title.add_theme_constant_override("outline_size", 10)
+	menu_title = title
+	tcol.add_child(title)
+	var rule := ColorRect.new(); rule.custom_minimum_size = Vector2(0, 3); rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rg := Gradient.new(); rg.set_color(0, MenuLook.CYAN); rg.set_color(1, MenuLook.MAGENTA)
+	var rgt := GradientTexture2D.new(); rgt.gradient = rg; rgt.fill_from = Vector2(0, 0); rgt.fill_to = Vector2(1, 0)
+	var rule_tex := TextureRect.new(); rule_tex.texture = rgt; rule_tex.custom_minimum_size = Vector2(0, 3)
+	rule_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; rule_tex.stretch_mode = TextureRect.STRETCH_SCALE
+	rule_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tcol.add_child(rule_tex); rule.queue_free()
+	var by := _menu_label(BYLINE.to_upper(), 18, Color(0.75, 0.9, 1.0), MenuLook.UI_FONT)
+	tcol.add_child(by)
+	var gap := Control.new(); gap.custom_minimum_size = Vector2(0, 10); left.add_child(gap)
+
+	var entries := [
+		["play", "PLAY   ·   SURVIVAL", start_game],
+		["coop", "CO-OP   ·   WI-FI", _show_coop],
+		["settings", "SETTINGS", Callable()],
+		["help", "HOW TO PLAY", Callable()],
+		["armory", "ARMORY", _show_armory],
+	]
+	if not OS.has_feature("mobile") and not OS.has_feature("web"):
+		entries.append(["quit", "QUIT", get_tree().quit])
+	var i := 0
+	for e in entries:
+		var primary: bool = e[0] == "play"
+		var b := Button.new(); b.text = e[1]
+		b.custom_minimum_size = Vector2(420, 70 if primary else 58)
+		MenuLook.style_button(b, primary, 32 if primary else 27)
+		var id: String = e[0]
+		match id:
+			"settings":
+				b.pressed.connect(func():
+					var panel := SettingsPanel.make(settings, func(): settings.apply_engine(get_viewport()); Game.save_settings(settings), [])
+					var close := _menu_btn("Back", 28, 320, 64)
+					panel.get_child(0).add_child(close)
+					close.pressed.connect(panel.queue_free)
+					menu.add_child(panel))
+			"help":
+				b.pressed.connect(func(): menu.add_child(HelpPanel.make(args.has("touch") or DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"))))
+			_:
+				b.pressed.connect(e[2])
+		left.add_child(b)
+		menu_buttons[id] = b
+		# subtle entrance: slide in from the left and fade, staggered
+		b.modulate.a = 0.0
+		var tw := b.create_tween(); tw.tween_interval(0.08 * i + 0.15)
+		tw.tween_property(b, "modulate:a", 1.0, 0.28)
+		i += 1
+	if menu_buttons.has("play"): (menu_buttons["play"] as Button).call_deferred("grab_focus")
+
+	# ---- right column: survivor pick, records, version
+	var spacer := Control.new(); spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE; cols.add_child(spacer)
+	var right := VBoxContainer.new(); right.add_theme_constant_override("separation", 8)
+	right.size_flags_vertical = Control.SIZE_SHRINK_END; right.custom_minimum_size = Vector2(420, 0)
+	cols.add_child(right)
+	var pick_lbl := _menu_label("CHOOSE YOUR SURVIVOR", 18, MenuLook.CYAN, MenuLook.UI_FONT)
+	pick_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; right.add_child(pick_lbl)
+	var pick := HBoxContainer.new(); pick.alignment = BoxContainer.ALIGNMENT_END; pick.add_theme_constant_override("separation", 12)
+	right.add_child(pick)
+	var desc := _menu_label("", 19, Color(0.85, 0.9, 0.95))
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size = Vector2(420, 52)
 	var group := ButtonGroup.new()
 	for id in Characters.ALL:
 		var c: Dictionary = Characters.ALL[id]
-		var b := _menu_btn("%s\n%s" % [c.name, c.role], 22, 300, 78); b.toggle_mode = true; b.button_group = group
-		b.button_pressed = id == selected
-		b.pressed.connect(func(): selected = id; desc.text = c.tagline)
+		var b := Button.new(); b.text = "%s\n%s" % [c.name, c.role]; b.custom_minimum_size = Vector2(204, 70)
+		b.toggle_mode = true; b.button_group = group; b.button_pressed = id == selected
+		MenuLook.style_button(b, false, 20); b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_stylebox_override("pressed", MenuLook.box(Color(MenuLook.MAGENTA.darkened(0.7), 0.9), MenuLook.MAGENTA, 2, 0.4))
+		var cid: String = id
+		b.pressed.connect(func(): selected = cid; desc.text = c.tagline)
 		pick.add_child(b)
+		menu_buttons["char_" + cid] = b
 	desc.text = Characters.ALL[selected].tagline
-	box.add_child(desc)
-	var play := _menu_btn("START MATCH", 36, 360, 76); play.pressed.connect(start_game); box.add_child(play)
-	var row := HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 16); box.add_child(row)
-	var sb := _menu_btn("Settings", 24, 220, 54); row.add_child(sb)
-	sb.pressed.connect(func():
-		var panel := SettingsPanel.make(settings, func(): settings.apply_engine(get_viewport()); Game.save_settings(settings), [])
-		var close := _menu_btn("Back", 28, 320, 64)
-		panel.get_child(0).add_child(close)
-		close.pressed.connect(panel.queue_free)
-		menu.add_child(panel))
-	var hb := _menu_btn("How to play", 24, 220, 54); row.add_child(hb)
-	hb.pressed.connect(func(): menu.add_child(HelpPanel.make(args.has("touch") or DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"))))
-	var ab := _menu_btn("Armory", 24, 220, 54); row.add_child(ab)
-	ab.pressed.connect(_show_armory)
-	var cb := _menu_btn("Wi-Fi co-op", 24, 220, 54); row.add_child(cb)
-	cb.pressed.connect(_show_coop)
-	if not OS.has_feature("mobile") and not OS.has_feature("web"):
-		var qb := _menu_btn("Quit", 24, 220, 54); row.add_child(qb); qb.pressed.connect(get_tree().quit)
-	var rec := Label.new(); rec.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	right.add_child(desc)
 	var hs := HighScore.new(); var r := hs.load_records()
-	rec.text = Hud.records_text(r) if int(r.round) > 0 or int(r.score) > 0 else "No record yet — survive your first round"
-	rec.add_theme_font_size_override("font_size", 22); rec.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	rec.add_theme_color_override("font_outline_color", Color.BLACK); rec.add_theme_constant_override("outline_size", 6)
-	box.add_child(rec)
+	var rec := _menu_label(Hud.records_text(r) if int(r.round) > 0 or int(r.score) > 0 else "No record yet — survive your first round", 20, Color(1.0, 0.85, 0.3))
+	rec.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; right.add_child(rec)
 	var tot := hs.load_totals()
 	if int(tot.matches) > 0:
-		var tl := Label.new(); tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; tl.text = HighScore.totals_text(tot)
-		tl.add_theme_font_size_override("font_size", 18); tl.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
-		tl.add_theme_color_override("font_outline_color", Color.BLACK); tl.add_theme_constant_override("outline_size", 5)
-		box.add_child(tl)
-	var note := Label.new(); note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	note.text = "Single-player or Wi-Fi co-op (test)  ·  touch, keyboard + mouse or gamepad  ·  v%s" % ProjectSettings.get_setting("application/config/version", "")
-	note.add_theme_font_size_override("font_size", 18); note.add_theme_color_override("font_color", Color(0.65, 0.65, 0.65))
-	box.add_child(note)
+		var tl := _menu_label(HighScore.totals_text(tot), 17, Color(0.75, 0.9, 1.0))
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; right.add_child(tl)
+	var note := _menu_label("v%s  ·  touch, keyboard + mouse or gamepad" % ProjectSettings.get_setting("application/config/version", ""), 16, Color(0.62, 0.68, 0.78))
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; right.add_child(note)
 	if _net_msg != "":
-		var nm := Label.new(); nm.text = _net_msg; nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		nm.add_theme_font_size_override("font_size", 20); nm.add_theme_color_override("font_color", Color(1.0, 0.6, 0.4))
-		nm.add_theme_color_override("font_outline_color", Color.BLACK); nm.add_theme_constant_override("outline_size", 5)
-		box.add_child(nm); _net_msg = ""
+		var nm := _menu_label(_net_msg, 20, Color(1.0, 0.6, 0.4))
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; right.add_child(nm); _net_msg = ""
+	# title entrance
+	head.modulate.a = 0.0
+	var ht := head.create_tween(); ht.tween_property(head, "modulate:a", 1.0, 0.6)
 
 ## v10.34 co-op M2: host a game on this phone, or join a friend's by typing their address. Both phones must
 ## be on the same Wi-Fi and run the same version. Nothing here reaches the internet: the host opens one UDP
