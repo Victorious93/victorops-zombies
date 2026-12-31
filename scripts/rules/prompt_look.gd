@@ -67,7 +67,7 @@ static func split(prompt: String) -> PackedStringArray:
 static func kind(prompt: String) -> String:
 	var p := prompt.to_lower()
 	if p.contains("barricade") or p.contains("rebuild") or p.contains("board"): return "board"
-	if p.contains("generator") or p.contains("power") or p.contains("lever") or p.contains("switch"): return "power"
+	if p.contains("generator") or p.contains("power") or p.contains("lever") or p.contains("switch") or p.contains("breaker"): return "power"
 	if p.contains("revive"): return "revive"
 	if p.begins_with("open"): return "door"
 	if p.begins_with("pick up") or p.begins_with("take "): return "pick"

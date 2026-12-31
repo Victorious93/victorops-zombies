@@ -166,7 +166,8 @@ func _t_town() -> void:
 	var bad := []
 	for id in game.map.windows:
 		var w: WindowBarricade = game.map.windows[id]
-		for off in [Vector3(-3.5, 0, 0), Vector3.ZERO, Vector3(3.5, 0, 0)]:
+		var lat := 3.5 if w.spawn_out > 5.0 else w.spawn_spread   # v10.42: an upstairs window's balcony is narrower
+		for off in [Vector3(-lat, 0, 0), Vector3.ZERO, Vector3(lat, 0, 0)]:
 			var from: Vector3 = w.spawn_point + w.global_basis * off
 			var path := NavigationServer3D.map_get_path(nav, from, w.outside_point, true)
 			if path.is_empty() or Vector2(path[path.size() - 1].x - w.outside_point.x, path[path.size() - 1].z - w.outside_point.z).length() > 0.9 \
@@ -254,14 +255,14 @@ func _t_forge_and_pickups() -> void:
 	pl.economy.points = 6000
 	ok(game.forge_prompt(pl).contains("no power"), "upgrade station explains it needs power", game.forge_prompt(pl))
 	# v10 power objective: walk to the generator and hold USE; each tick is one crank
-	ok(game.facility.objective().contains("crank the generator"), "objective points at the generator once the Back Alley is open", game.facility.objective())
+	ok(game.facility.objective().contains("Hollis Auto Repair"), "objective points at the main breaker's room once the Back Alley is open", game.facility.objective())
 	ok(game.perk_prompt(pl, "ironhide").contains("no power"), "tonic machine explains it needs power")
 	pl.economy.points = 6000; game.buy_perk(pl, "ironhide")
 	ok(pl.economy.points == 6000 and not pl.perks.has("ironhide"), "no tonic is sold without power")
-	pl.global_position = Vector3(3, 0.1, -22.6); pl.yaw = 0.0; pl.velocity = Vector3.ZERO
+	pl.global_position = FacilityMap.BREAKER_AT + Vector3(-1.2, 0.1, 0); pl.yaw = -PI / 2.0; pl.velocity = Vector3.ZERO
 	await frames(4)
 	game._update_prompt()
-	ok(game.current_prompt.begins_with("Hold to crank the generator  0/%d" % Facility.POWER_CRANKS), "generator prompt shows progress", game.current_prompt)
+	ok(game.current_prompt.begins_with("Hold to pull the main breaker  0/%d" % Facility.POWER_CRANKS), "breaker prompt shows progress", game.current_prompt)
 	game.player_use(pl, true, true)
 	ok(game.facility.cranks == 1 and not game.facility.power_on, "one press is one crank, not instant power")
 	for i in Facility.POWER_CRANKS + 3: game.player_use(pl, false, true)

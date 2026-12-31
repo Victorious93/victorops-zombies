@@ -246,6 +246,13 @@ func wall(a: Vector2, b: Vector2, gaps: Array = [], style: Dictionary = {}) -> v
 				_wall_piece(a, dir, along_x, c[0], c[1], 2.3, top, style)
 				_frame(p, along_x, g.w, 1.0, 2.3, mats.plank)
 				_make_window(p, along_x, g)
+			"upper_window":   # v10.42: a window on the diner's upper floor, with a balcony outside for zombies to climb onto
+				var y0 := UPPER_Y + 1.0; var y1 := UPPER_Y + 2.3
+				_wall_piece(a, dir, along_x, c[0], c[1], 0.0, y0, style)
+				_wall_piece(a, dir, along_x, c[0], c[1], y1, top, style)
+				_frame(p, along_x, g.w, y0, y1, mats.plank)
+				_make_window(p, along_x, g, UPPER_Y)
+				_balcony(p, along_x, g)
 			"door":
 				_wall_piece(a, dir, along_x, c[0], c[1], 3.0, top, style)
 				_frame(p, along_x, g.w, 0.0, 3.0, mats.trim, true)
@@ -302,23 +309,50 @@ func _frame(p: Vector2, along_x: bool, w: float, y0: float, y1: float, m: Materi
 			var o := Vector3(0, 0, s * (d / 2.0 + 0.05)) if along_x else Vector3(s * (d / 2.0 + 0.05), 0, 0)
 			kit.box(mats.amber_glow, Vector3(0.36, 0.12, 0.1) if along_x else Vector3(0.1, 0.12, 0.36), Vector3(p.x, y1 + 0.3, p.y) + o, 0.0, Vector2.ZERO, false)
 
-func _make_window(p: Vector2, along_x: bool, g: Dictionary) -> void:
+func _make_window(p: Vector2, along_x: bool, g: Dictionary, y := 0.0) -> void:
 	var w := WindowBarricade.new()
 	w.id = g.id; w.area = Facility.WINDOWS[g.id]
 	add_child(w)
-	w.position = Vector3(p.x, 0, p.y)
+	w.position = Vector3(p.x, y, p.y)
 	var outv: Vector2 = g.out
 	w.rotation.y = atan2(outv.x, outv.y)
+	if y > 0.0: w.spawn_out = BALCONY_D * 0.6; w.spawn_spread = g.w * 0.5
 	w.build(g.w)
 	windows[g.id] = w
 	# invisible blocker that stops players (layer 4) but not zombies or the navmesh
-	collider(Vector3(g.w, 1.4, T) if along_x else Vector3(T, 1.4, g.w), Vector3(p.x, 1.65, p.y), 0.0, 8)
+	collider(Vector3(g.w, 1.4, T) if along_x else Vector3(T, 1.4, g.w), Vector3(p.x, y + 1.65, p.y), 0.0, 8)
 	game.add_interactable(w.center() - Vector3(outv.x, 0, outv.y) * 0.6, 2.0,
 		func(pl): return "Hold to rebuild barricade (+%d points)" % Economy.REPAIR if w.bar.hp < w.bar.max_hp() else "",
 		func(pl): game.repair_window(pl, w), true, "shared")
 	# a dim cool light outside to silhouette whatever is climbing in
 	var ol := OmniLight3D.new(); ol.light_color = Color(0.45, 0.55, 0.75); ol.light_energy = 0.8; ol.omni_range = 6
-	ol.position = Vector3(p.x + outv.x * 3, 2.5, p.y + outv.y * 3); add_child(ol)
+	ol.position = Vector3(p.x + outv.x * 3, y + 2.5, p.y + outv.y * 3); add_child(ol)
+
+## v10.42: a steel balcony outside an upstairs window, at floor height, with a railing on three sides and
+## two struts down to the ground. Upstairs zombies rise onto it, tear the boards and climb in like any other.
+const BALCONY_D := 2.8
+func _balcony(p: Vector2, along_x: bool, g: Dictionary) -> void:
+	var outv: Vector2 = g.out
+	var o := Vector3(outv.x, 0, outv.y)
+	var wid: float = g.w + 2.6
+	var c := Vector3(p.x, UPPER_Y - 0.1, p.y) + o * (T / 2.0 + BALCONY_D / 2.0)
+	kit.outdoor = true
+	var deck := Vector3(wid, 0.2, BALCONY_D) if along_x else Vector3(BALCONY_D, 0.2, wid)
+	box(deck, c, mats.trim)
+	var side := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
+	var rail_h := 1.05
+	var front := c + o * (BALCONY_D / 2.0 - 0.04) + Vector3(0, rail_h / 2.0 + 0.1, 0)
+	collider(Vector3(wid, rail_h, 0.08) if along_x else Vector3(0.08, rail_h, wid), front)
+	kit.box(mats.chrome, Vector3(wid, 0.06, 0.06) if along_x else Vector3(0.06, 0.06, wid), front + Vector3(0, rail_h / 2.0, 0), 0.0, Vector2.ZERO, false)
+	for s: float in [-1.0, 1.0]:
+		var sc := c + side * s * (wid / 2.0 - 0.04) + Vector3(0, rail_h / 2.0 + 0.1, 0)
+		collider(Vector3(0.08, rail_h, BALCONY_D) if along_x else Vector3(BALCONY_D, rail_h, 0.08), sc)
+		kit.box(mats.chrome, Vector3(0.06, 0.06, BALCONY_D) if along_x else Vector3(BALCONY_D, 0.06, 0.06), sc + Vector3(0, rail_h / 2.0, 0), 0.0, Vector2.ZERO, false)
+		var strut := c + side * s * (wid / 2.0 - 0.3) + o * (BALCONY_D / 2.0 - 0.3)
+		kit.box(mats.trim, Vector3(0.12, UPPER_Y - 0.2, 0.12), Vector3(strut.x, (UPPER_Y - 0.2) / 2.0, strut.z), 0.0, Vector2.ZERO, false)
+	for k in 5:   # balusters along the front
+		var bx := c + o * (BALCONY_D / 2.0 - 0.04) + side * (-wid / 2.0 + wid * (k + 0.5) / 5.0) + Vector3(0, rail_h / 2.0 + 0.1, 0)
+		kit.box(mats.chrome, Vector3(0.04, rail_h, 0.04), bx, 0.0, Vector2.ZERO, false)
 
 ## Buyable door. skin: "steel" (default), "shutter" (corrugated roller door), "wood" (boarded door),
 ## "gate" (iron bars you can see through).
@@ -511,12 +545,14 @@ func _build_diner() -> void:
 	wall(Vector2(-10, 10), Vector2(-10, -10), [
 		{at = 3.8, w = 2.6, kind = "shop"},
 		{at = 8.0, w = 1.8, kind = "window", id = "w_west", out = Vector2(-1, 0)},
+		{at = 14.0, w = 1.8, kind = "upper_window", id = "w_up_w", out = Vector2(-1, 0)},
 		{at = 17.4, w = 2.6, kind = "shop"}], {core = mats.diner_wall, neg = ext, top = DINER_H})
 	wall(Vector2(-10, 10), Vector2(10, 10), [
 		{at = 2.2, w = 2.2, kind = "shop"},
 		{at = 7.0, w = 1.8, kind = "window", id = "w_south", out = Vector2(0, 1)},
 		{at = 10.4, w = 2.6, kind = "shop"}], {core = mats.diner_wall, pos = ext, top = DINER_H})
-	wall(Vector2(-10, -10), Vector2(10, -10), [{at = 10.0, w = 2.4, kind = "door", id = "north", skin = "wood"}], {core = mats.diner_wall, neg = ext, top = DINER_H})
+	wall(Vector2(-10, -10), Vector2(10, -10), [{at = 4.5, w = 1.8, kind = "upper_window", id = "w_up_n", out = Vector2(0, -1)},
+		{at = 10.0, w = 2.4, kind = "door", id = "north", skin = "wood"}], {core = mats.diner_wall, neg = ext, top = DINER_H})
 	wall(Vector2(10, 10), Vector2(10, -10), [{at = 10.0, w = 2.4, kind = "door", id = "east"}], {core = mats.diner_wall, pos = [mats.store_wall, false], top = DINER_H})
 	roof(Rect2(-10, -10, 20, 20), mats.ceiling, mats.cream, mats.diner_red, 0.7, Vector2.ZERO, DINER_H)
 	kit.outdoor = true
@@ -1123,15 +1159,15 @@ func _place_machines() -> void:
 	game.add_interactable(_front(tl), 2.2,
 		func(pl): return game.tech_locker_prompt(pl),
 		func(pl): game.use_tech_locker(pl))
-	# Power switch: the breaker box bolted to the generator trailer in the Back Alley
+	# the generator trailer in the Back Alley keeps its breaker box, now dead: the switch moved (v10.42)
 	var sw := Node3D.new(); sw.position = Vector3(3, 0, -24.3); add_child(sw)
 	box(Vector3(0.8, 1.2, 0.3), Vector3(0, 1.4, 0), mats.metal, true, 1, sw)
 	box(Vector3(0.12, 0.8, 0.12), Vector3(0, 0.4, 0), mats.trim, false, 1, sw)
-	var lever := box(Vector3(0.1, 0.5, 0.1), Vector3(0, 1.5, 0.25), _emit(Color(1, 0.2, 0.1), 2.0), false, 1, sw)
-	lever.rotation.x = 0.6; lever.name = "Lever"
-	power_label = label("GENERATOR\nNO POWER", Vector3(3, 2.45, -24.1), 0.0, 44, Color(1, 0.3, 0.2))
-	# v10 power objective: hold USE to crank the starter (Facility.POWER_CRANKS pulls)
-	game.add_interactable(Vector3(3, 1.0, -23.3), 2.2,
+	power_label = label("GENERATOR\nBREAKER OFF", Vector3(3, 2.45, -24.1), 0.0, 44, Color(1, 0.3, 0.2))
+	# v10.42 (owner: the power switch was too close to the first room, and wanted a lever): the main breaker is a
+	# big wall lever at the back of Hollis Auto Repair. Hold USE to haul it down (Facility.POWER_CRANKS pulls).
+	var lever := _breaker(BREAKER_AT)
+	game.add_interactable(BREAKER_AT + Vector3(-0.9, 1.0, 0), 2.2,
 		func(pl): return game.crank_prompt(pl),
 		func(pl): game.crank_power(lever), true, "shared")
 	_power_cues()
@@ -1177,25 +1213,42 @@ var power_cue_mat: StandardMaterial3D
 var power_signs: Array = []
 const POWER_CUE_OFF := Color(1.0, 0.6, 0.1)
 const POWER_CUE_ON := Color(0.3, 1.0, 0.45)
+## v10.42 main breaker: a grey cabinet on the Garage's east wall with a long red lever (pivot at its base).
+const BREAKER_AT := Vector3(25.55, 0, -18.0)
+func _breaker(at: Vector3) -> Node3D:
+	var root := Node3D.new(); root.position = at; root.rotation.y = -PI / 2.0; add_child(root)   # faces into the Garage (-x)
+	box(Vector3(1.1, 1.6, 0.35), Vector3(0, 1.5, 0), mats.metal, true, 1, root)
+	box(Vector3(1.2, 0.08, 0.4), Vector3(0, 2.34, 0), mats.trim, false, 1, root)
+	box(Vector3(0.9, 0.28, 0.04), Vector3(0, 2.0, 0.19), _emit(Color(0.9, 0.75, 0.2), 0.6), false, 1, root)   # warning plate
+	var pivot := Node3D.new(); pivot.position = Vector3(0.0, 1.2, 0.26); pivot.name = "Lever"; root.add_child(pivot)
+	box(Vector3(0.08, 0.7, 0.08), Vector3(0, 0.35, 0), mats.chrome, false, 1, pivot)
+	box(Vector3(0.36, 0.12, 0.12), Vector3(0, 0.72, 0), _emit(Color(1, 0.2, 0.1), 2.0), false, 1, pivot)   # grip
+	pivot.rotation.x = 0.6
+	label("MAIN BREAKER\nHOLD TO PULL", Vector3(at.x - 0.25, 2.75, at.z), -PI / 2.0, 40, Color(1, 0.85, 0.3))
+	return pivot
+
 func _power_cues() -> void:
 	power_cue_mat = _emit(POWER_CUE_OFF, 2.2)
 	var cable := _mat(Color(0.03, 0.03, 0.035), 0.7)
-	# cable: diner back door (0,-10) -> along the alley -> breaker (3,-24.3); two straight runs
-	var pts := [Vector3(1.6, 0.04, -10.6), Vector3(1.6, 0.04, -22.6), Vector3(3.0, 0.04, -22.6), Vector3(3.0, 0.04, -24.0)]
+	# v10.42 cable: diner back door (0,-10) -> into the alley -> through the Garage door (10,-18) -> the breaker
+	var bz := BREAKER_AT.z
+	var pts := [Vector3(1.6, 0.04, -10.6), Vector3(1.6, 0.04, bz), Vector3(BREAKER_AT.x - 0.3, 0.04, bz)]
 	for i in pts.size() - 1:
 		var a: Vector3 = pts[i]; var b: Vector3 = pts[i + 1]
 		var along_x := absf(b.x - a.x) > absf(b.z - a.z)
 		var len := a.distance_to(b) + 0.1
 		box(Vector3(len, 0.08, 0.1) if along_x else Vector3(0.1, 0.08, len), (a + b) / 2.0, cable, false)
-	for z: float in [-12.0, -15.0, -18.0, -21.0]:
+	for z: float in [-12.0, -15.0]:
 		box(Vector3(0.16, 0.1, 0.16), Vector3(1.6, 0.1, z), power_cue_mat, false)
-	# strobing beacon on a post above the breaker
-	box(Vector3(0.22, 0.22, 0.22), Vector3(3, 3.0, -24.3), power_cue_mat, false)
+	for x: float in [5.0, 8.5, 13.0, 17.0, 21.0]:
+		box(Vector3(0.16, 0.1, 0.16), Vector3(x, 0.1, bz), power_cue_mat, false)
+	# strobing beacon above the breaker
+	box(Vector3(0.22, 0.22, 0.22), BREAKER_AT + Vector3(-0.2, 3.1, 0), power_cue_mat, false)
 	power_beacon_light = OmniLight3D.new(); power_beacon_light.light_color = POWER_CUE_OFF; power_beacon_light.light_energy = 2.0
-	power_beacon_light.omni_range = 7.0; power_beacon_light.position = Vector3(3, 2.9, -23.8); add_child(power_beacon_light)
-	# signs: inside the diner over the back door, and on the alley side
-	for s in [[Vector3(0, 3.25, -9.72), 0.0], [Vector3(0, 3.25, -10.28), PI]]:
-		var l := label("NO POWER\nGENERATOR ▸ BACK ALLEY", s[0], s[1], 60, POWER_CUE_OFF)
+	power_beacon_light.omni_range = 7.0; power_beacon_light.position = BREAKER_AT + Vector3(-0.8, 2.9, 0); add_child(power_beacon_light)
+	# signs: inside the diner over the back door, on the alley side, and by the Garage door in the alley
+	for s in [[Vector3(0, 3.25, -9.72), 0.0], [Vector3(0, 3.25, -10.28), PI], [Vector3(9.7, 3.25, -18.0), -PI / 2.0]]:
+		var l := label(POWER_SIGN_OFF, s[0], s[1], 60, POWER_CUE_OFF)
 		power_signs.append(l)
 
 ## Called once the generator runs: cues go green and stop strobing.
@@ -1203,9 +1256,11 @@ func power_beacon(on: bool) -> void:
 	var c := POWER_CUE_ON if on else POWER_CUE_OFF
 	if power_cue_mat: power_cue_mat.albedo_color = c; power_cue_mat.emission = c
 	if power_beacon_light: power_beacon_light.light_color = c
-	if power_label: power_label.text = "GENERATOR\nRUNNING" if on else "GENERATOR\nNO POWER"; power_label.modulate = c
+	if power_label: power_label.text = "GENERATOR\nRUNNING" if on else "GENERATOR\nBREAKER OFF"; power_label.modulate = c
 	for l in power_signs:
-		(l as Label3D).text = "POWER ON\nFORGE ▸ HOLLIS AUTO REPAIR" if on else "NO POWER\nGENERATOR ▸ BACK ALLEY"; (l as Label3D).modulate = c
+		(l as Label3D).text = "POWER ON\nFORGE ▸ HOLLIS AUTO REPAIR" if on else POWER_SIGN_OFF; (l as Label3D).modulate = c
+
+const POWER_SIGN_OFF := "NO POWER\nBREAKER ▸ HOLLIS AUTO REPAIR"
 
 func move_crate(pos: Vector3, rot_y: float) -> void:
 	var c: CrateNode = game.crate_node

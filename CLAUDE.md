@@ -60,6 +60,11 @@ compatibility build. Its ideas are ported here as original content.
 - In a Wi-Fi match: no tree pause, no slow motion, no tutorial, no auto-pause; Restart returns to the menu. `_pay` now pops points only for the local player (a teammate's pop was on the wrong screen since M1).
 - CI: `tools/net_sim.sh` runs `--sim=10 --net-host --speed=3` and `--sim=10 --net-join=127.0.0.1 --speed=3`, knocks the joining player down in rounds 2 (revived) and 4 (bleeds out, back next round) via `VOZ_NET_DOWNS`, compares every zombie's look and the map seed on both sides (`VOZ_NET_LOOKS`), and checks traffic against section 4. `--speed` keeps the physics step at 1/60 s.
 
+## v10.42 notes
+
+- Upstairs windows (owner, 2026-12-30: no zombies coming in upstairs). Wall gap kind `upper_window` in `FacilityMap`: diner `w_up_w` (west) and `w_up_n` (north), both in Facility.WINDOWS area "intake" so they are live from round 1. Each has a `BALCONY_D` 2.8 m deck with railings; zombies spawn on the deck (`WindowBarricade.spawn_out` / `spawn_spread`) and tear and vault in like downstairs. The self-check's spawn-lane test uses the narrower balcony spread.
+- Power (owner: the switch is too close to the first room; wants a lever or some method). The alley box is now dead ("BREAKER OFF"); the real switch is the main breaker lever at `BREAKER_AT` in Hollis Auto Repair (behind the "cold" door). Same `Facility.POWER_CRANKS` hold ticks, new prompt "Hold to pull the main breaker". A cable, cue blocks, a beacon and signs lead from the alley to it.
+
 ## v10.41 notes
 
 - Health (owner, 2026-12-30: no health bar to see, health should come back slowly once you get away). `Player.REGEN_DELAY` 3.5 s, `REGEN_RATE` 14 HP/s (was 4 s and 60, too fast to notice). HUD health bar 300x26 with the number beside it, armour 300x10 under it; `HUD.health_colour` pulses green while healing and red when low (`LOW_HEALTH` 0.35).

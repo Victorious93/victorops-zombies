@@ -1606,7 +1606,7 @@ func buy_door(p: Player, id: String) -> void:
 ## v10 power objective: each hold tick is one pull on the generator's starter; the last one starts it.
 func crank_prompt(_p: Player) -> String:
 	if facility.power_on: return ""
-	return "Hold to crank the generator  %d/%d" % [facility.cranks, Facility.POWER_CRANKS]
+	return "Hold to pull the main breaker  %d/%d" % [facility.cranks, Facility.POWER_CRANKS]
 
 func crank_power(lever: Node3D) -> void:
 	if facility.power_on: return
@@ -1615,7 +1615,7 @@ func crank_power(lever: Node3D) -> void:
 	player.add_trauma(0.1)
 	if is_instance_valid(lever): lever.rotation.x = 0.6 - 1.2 * float(facility.cranks) / Facility.POWER_CRANKS
 	if done: _power_restored(lever)
-	else: hud.info("Generator turning over...  %d/%d" % [facility.cranks, Facility.POWER_CRANKS])
+	else: hud.info("The breaker is giving...  %d/%d" % [facility.cranks, Facility.POWER_CRANKS])
 
 func throw_power(lever: Node3D) -> void:
 	if not facility.throw_power(): return
@@ -1639,7 +1639,7 @@ func _power_restored(lever: Node3D) -> void:
 
 func perk_prompt(p: Player, id: String) -> String:
 	var d: Dictionary = Perks.ALL[id]
-	if not facility.power_on: return "%s — no power (start the generator in the Back Alley)" % d.name
+	if not facility.power_on: return "%s — no power (pull the main breaker in Hollis Auto Repair)" % d.name
 	if p.perks.get(id, false) == true: return ""
 	if id == "lazarus" and int(p.perks.get("_lazarus_buys", 0)) >= Perks.LAZARUS_MAX: return "%s — sold out" % d.name
 	return price_text(p.economy.points, "%s (%s)" % [d.name, d.desc], d.cost)
@@ -1657,13 +1657,13 @@ func buy_perk(p: Player, id: String) -> void:
 
 func forge_prompt(p: Player) -> String:
 	if forge_busy > 0.0: return ""
-	if not facility.power_on: return "%s — no power (start the generator in the Back Alley)" % OverchargeForge.NAME
+	if not facility.power_on: return "%s — no power (pull the main breaker in Hollis Auto Repair)" % OverchargeForge.NAME
 	var c := forge.cost_for(p.weapon())
 	if c < 0: return "%s — %s is fully upgraded" % [OverchargeForge.NAME, p.weapon().display_name()]
 	return price_text(p.economy.points, "Upgrade %s to Mk.%d" % [p.weapon().name, p.weapon().tier + 2], c)
 
 func use_forge(p: Player) -> void:
-	if not facility.power_on: _deny("Power required — crank the generator in the Back Alley"); return
+	if not facility.power_on: _deny("Power required — pull the main breaker in Hollis Auto Repair"); return
 	if forge_busy > 0.0: return
 	var up := forge.upgrade(p.weapon(), p.economy)
 	if up == null:

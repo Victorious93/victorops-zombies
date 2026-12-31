@@ -17,7 +17,7 @@ const DOORS := {
 	"alley": {"cost": 1000, "opens": "pump", "also": "lab", "label": "Side Alley"},
 }
 ## Window id -> area it belongs to (only opened areas spawn zombies).
-const WINDOWS := {"w_west": "intake", "w_south": "intake", "w_gen": "generator", "w_lab": "lab", "w_cold": "cold", "w_yard_n": "yard", "w_yard_s": "yard", "w_pump_s": "pump", "w_pump_e": "pump"}
+const WINDOWS := {"w_west": "intake", "w_south": "intake", "w_up_n": "intake", "w_up_w": "intake", "w_gen": "generator", "w_lab": "lab", "w_cold": "cold", "w_yard_n": "yard", "w_yard_s": "yard", "w_pump_s": "pump", "w_pump_e": "pump"}
 
 ## v10: the six rooms are grouped into three districts (the three combat areas of the match).
 ## Each district is one closed loop with its neighbour, so there is always a second way out.
@@ -84,10 +84,12 @@ func districts_open() -> int:
 
 ## The current objective line for the HUD ("" once everything is done).
 func objective() -> String:
-	if not power_on:
-		if not open_areas.get("generator", false):
-			return "Restore power  ·  open the Back Alley (%d) behind the diner" % DOORS.north.cost
-		return "Restore power  ·  crank the generator in the Back Alley  %d/%d" % [cranks, POWER_CRANKS]
+	if not power_on:   # v10.42: the main breaker is in Hollis Auto Repair (area "cold"), past the Back Alley
+		if not open_areas.get("cold", false):
+			if not open_areas.get("generator", false) and not open_areas.get("lab", false):
+				return "Restore power  ·  open the Back Alley (%d) behind the diner" % DOORS.north.cost
+			return "Restore power  ·  open Hollis Auto Repair (%d)" % DOORS.cold.cost
+		return "Restore power  ·  pull the main breaker in Hollis Auto Repair  %d/%d" % [cranks, POWER_CRANKS]
 	if districts_open() < DISTRICT_ORDER.size():
 		for id in DISTRICT_ORDER:
 			if not district_open(id): return "Power on  ·  open %s" % DISTRICTS[id].name
