@@ -52,3 +52,9 @@ func test_help_mentions_it():
 func test_version_is_10_47():
 	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.47.0")
 	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=57"))
+
+func test_dome_end_throws_the_crowd_back():
+	# knock decays at 12 m/s2 in Zombie._nav_move: v^2 / 24 metres of push
+	var push := HavenDome.SHOVE_PUSH * HavenDome.SHOVE_PUSH / 24.0
+	assert_gt(push, 2.0, "the ring round the dome is pushed a couple of metres clear")
+	assert_gt(HavenDome.RADIUS + HavenDome.SHOVE, 4.5, "the second ring is shoved too")

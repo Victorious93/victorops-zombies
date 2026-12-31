@@ -785,7 +785,10 @@ func _t_dome() -> void:
 	ok(pl.health > 40.0, "standing in it heals you", "%.0f" % pl.health)
 	await frames(int(HavenDome.TIME * 60.0) + 10)
 	ok(game.domes.is_empty(), "the dome is gone after its time")
+	var dome_at: Vector3 = pl.global_position
 	ok(not is_instance_valid(z) or z.stagger_t > 1.0, "when it ends, the zombie waiting at its edge staggers back", "%.2f" % (z.stagger_t if is_instance_valid(z) else -1.0))
+	await frames(40)
+	ok(not is_instance_valid(z) or HavenDome.flat(z.global_position, dome_at) > HavenDome.RADIUS + HavenDome.BODY + 1.0, "and is thrown back, clear of where the dome stood", "%.2f m" % (HavenDome.flat(z.global_position, dome_at) if is_instance_valid(z) else -1.0))
 	if is_instance_valid(z): z.queue_free(); game.zombies.erase(z)
 	pl.health = pl.max_health
 

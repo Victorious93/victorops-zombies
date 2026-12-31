@@ -1995,6 +1995,9 @@ func _update_domes(dt: float) -> void:
 				for z in zombies:
 					if is_instance_valid(z) and z.state == Zombie.State.CHASE and HavenDome.flat(z.global_position, d.at) < HavenDome.RADIUS + HavenDome.SHOVE:
 						z.emp_stun(HavenDome.SHOVE_STUN, HavenDome.SHOVE_SLOW)
+						# v10.47: and thrown outward, so the ring that built up round it opens a path out
+						var out := Vector3(z.global_position.x - d.at.x, 0.0, z.global_position.z - d.at.z)
+						z.knock += (out.normalized() if out.length() > 0.05 else Vector3.RIGHT) * HavenDome.SHOVE_PUSH
 			e.node.queue_free(); domes.erase(e); continue
 		if net_client(): continue   # the host keeps zombies out and heals; this phone only shows the dome
 		for q in players:
