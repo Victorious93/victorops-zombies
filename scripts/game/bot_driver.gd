@@ -144,7 +144,7 @@ func _physics_process(dt: float) -> void:
 	var crowd := 0
 	for z in game.zombies:
 		if is_instance_valid(z) and z.state == Zombie.State.CHASE and z.global_position.distance_to(p.global_position) < 3.0: crowd += 1
-	if game.dome_left(p.global_position) > HavenDome.FADE:
+	if game.dome_left(p.global_position) > 0.0:
 		bi.mv = Vector2.ZERO   # v10.46: under a Haven Dome nothing can hurt it, so it holds still and shoots
 	elif crowd >= 2 or (target.ztype == "bloater" and bd < BLOATER_KEEP and not tearing) or (bd < 3.2 and not tearing and p.health < 70.0) or (bd < 1.6 and p.knife_cd > 0.0) or (tearing and bd < 3.0):
 		var away := (p.global_position - target.global_position); away.y = 0
@@ -189,7 +189,7 @@ func _teammate_tick(p: Player, dt: float) -> void:
 	elif p.ammo().rounds > 0: bi.fire = Engine.get_physics_frames() % 2 == 0 or p.weapon().automatic; bi.ads = bd > 6.0
 	elif not p.ammo().is_empty(): p.reload()
 	else: _shop()
-	if bd < 2.6 and game.dome_left(p.global_position) <= HavenDome.FADE:
+	if bd < 2.6 and game.dome_left(p.global_position) <= 0.0:
 		var away := p.global_position - target.global_position; away.y = 0
 		var local := away.normalized().rotated(Vector3.UP, -p.yaw)
 		bi.mv = Vector2(local.x, local.z)
@@ -205,6 +205,9 @@ func _revive_mate(p: Player) -> bool:
 		var d: float = q.global_position.distance_to(p.global_position)
 		if d < md: md = d; mate = q
 	if mate == null: return false
+	# v10.47: under its own Haven Dome it waits for the dome to end before going out to a mate (bleed-out is
+	# longer than a dome); walking out mid-dome took it into the crowd ringing the dome
+	if game.dome_left(p.global_position) > 0.0 and not game.in_dome(mate.global_position): return false
 	for z in game.zombies:
 		if is_instance_valid(z) and z.state == Zombie.State.CHASE and z.global_position.distance_to(p.global_position) < 2.0: return false
 	var bi: Dictionary = p.bot_input
