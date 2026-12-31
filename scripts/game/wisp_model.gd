@@ -21,7 +21,7 @@ static func _mats() -> void:
 	_core_mat.albedo_color = CORE
 	_shell_mat = StandardMaterial3D.new(); _shell_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_shell_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _shell_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_shell_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; _shell_mat.albedo_color = Color(GLOW.r, GLOW.g, GLOW.b, 0.32)
+	_shell_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; _shell_mat.albedo_color = Color(GLOW.r, GLOW.g, GLOW.b, 0.45)
 	_shell_mat.albedo_texture = AtmosFx.soft_tex()
 	_spark_mat = _core_mat.duplicate(); _spark_mat.albedo_color = Color(0.7, 0.9, 1.0)
 	_arc_mat = StandardMaterial3D.new(); _arc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -43,9 +43,9 @@ static func build() -> Array:
 	var core := SphereMesh.new(); core.radius = ZombieTypes.WISP_CORE_R; core.height = ZombieTypes.WISP_CORE_R * 2.0
 	core.radial_segments = 12; core.rings = 6
 	_mesh(body, core, _core_mat, Vector3.ZERO, "Core")
-	var shell := QuadMesh.new(); shell.size = Vector2(1.1, 1.1)
+	var shell := QuadMesh.new(); shell.size = Vector2(1.4, 1.4)
 	_mesh(body, shell, _shell_mat, Vector3.ZERO, "Shell")
-	var inner := QuadMesh.new(); inner.size = Vector2(0.55, 0.55)
+	var inner := QuadMesh.new(); inner.size = Vector2(0.7, 0.7)
 	_mesh(body, inner, _shell_mat, Vector3.ZERO, "Inner")
 	var sparks: Array = []
 	for i in SPARKS:
