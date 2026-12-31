@@ -43,9 +43,9 @@ static func hud_rects(s: Vector2) -> Dictionary:
 	}
 
 func test_version_is_10_37():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.46.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=56"))
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.46.0"'))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.47.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=57"))
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.47.0"'))
 
 func test_no_aim_stick():
 	var t := _tc()

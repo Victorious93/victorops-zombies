@@ -1146,7 +1146,8 @@ func _front(root: Node3D) -> Vector3:
 	return root.to_global(Vector3(0, 1.0, -1.0))
 
 func _place_machines() -> void:
-	var perk_spots := {"marksman": [Vector3(44.8, 0, 22), PI / 2, "circle"], "ironhide": [Vector3(-8.8, 0, -14), -PI / 2, "heart"], "quickhand": [Vector3(24.8, 0, 6), PI / 2, "circle"], "fleetfoot": [Vector3(8.8, 0, 7.5), PI / 2, "bolt"], "lazarus": [Vector3(3.5, 0, 9.1), 0.0, "heart"]}
+	var perk_spots := {"marksman": [Vector3(44.8, 0, 22), PI / 2, "circle"], "ironhide": [Vector3(-8.8, 0, -14), -PI / 2, "heart"], "quickhand": [Vector3(24.8, 0, 6), PI / 2, "circle"], "fleetfoot": [Vector3(8.8, 0, 7.5), PI / 2, "bolt"], "lazarus": [Vector3(3.5, 0, 9.1), 0.0, "heart"],
+		"holster": [Vector3(8.8, UPPER_Y, -8.4), PI / 2, "circle"]}   # v10.47: upstairs in the Victory Diner, on the east wall
 	for id in perk_spots:
 		var pd: Dictionary = Perks.ALL[id]
 		var m := _machine(perk_spots[id][0], perk_spots[id][1], pd.color, pd.name, perk_spots[id][2])

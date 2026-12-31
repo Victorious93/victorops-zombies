@@ -41,5 +41,5 @@ func test_hand_vertices_are_marked():
 	scn.free()
 
 func test_version_is_10_44():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.46.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=56"))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.47.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=57"))

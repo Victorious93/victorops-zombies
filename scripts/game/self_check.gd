@@ -46,6 +46,7 @@ func _ready() -> void:
 	await _t_diner_upper()
 	await _t_terminal()
 	await _t_dome()
+	await _t_holster()
 	await _t_coop()
 	await _t_death_and_restart()
 	print("[check] %d passed, %d failed" % [passes, fails])
@@ -787,6 +788,35 @@ func _t_dome() -> void:
 	ok(not is_instance_valid(z) or z.stagger_t > 1.0, "when it ends, the zombie waiting at its edge staggers back", "%.2f" % (z.stagger_t if is_instance_valid(z) else -1.0))
 	if is_instance_valid(z): z.queue_free(); game.zombies.erase(z)
 	pl.health = pl.max_health
+
+## v10.47 Holster Brew: the tonic upstairs lets you carry a third gun.
+func _t_holster() -> void:
+	var keep := pl.loadout; var keep_pts := pl.economy.points
+	pl.perks.erase("holster"); pl.loadout = Loadout.new(Weapons.make("sidearm")); pl.apply_reload_perk()
+	pl.global_position = Vector3(7.4, FacilityMap.UPPER_Y + 0.1, -8.4); pl.yaw = -PI / 2; pl.velocity = Vector3.ZERO
+	await frames(4)
+	game._update_prompt()
+	ok(game.current_prompt.begins_with("Holster Brew"), "the Holster Brew machine stands upstairs in the diner", game.current_prompt)
+	pl.global_position = Vector3(7.4, 0.1, -8.4); pl.velocity = Vector3.ZERO
+	await frames(4)
+	game._update_prompt()
+	ok(not game.current_prompt.begins_with("Holster Brew"), "it cannot be bought from the floor below it", game.current_prompt)
+	pl.economy.points = Perks.ALL.holster.cost + 100
+	game.buy_perk(pl, "holster")
+	ok(pl.perks.get("holster", false) and pl.loadout.max_slots == 3, "Holster Brew gives a third gun slot", str(pl.loadout.max_slots))
+	pl.loadout.give(Weapons.make("rifle")); pl.loadout.give(Weapons.make("scatter")); pl.apply_reload_perk()
+	ok(pl.loadout.slots.size() == 3 and pl.weapon().id == "scatter", "you carry three guns with it", str(pl.loadout.slots.size()))
+	var seen := {}
+	for i in 3:
+		seen[pl.weapon().id] = true; pl.loadout.cycle()
+	ok(seen.size() == 3 and pl.weapon().id == "scatter", "swapping goes through all three guns")
+	pl.loadout.give(Weapons.make("smg"))
+	ok(pl.loadout.slots.size() == 3 and pl.weapon().id == "smg" and pl.loadout.has("scatter") < 0, "a fourth gun replaces the one in hand")
+	pl.perks.erase("holster"); pl.apply_reload_perk()
+	ok(pl.loadout.slots.size() == 2 and pl.weapon().id == "smg", "losing it drops a gun you are not holding", str(pl.loadout.slots.size()))
+	pl.loadout = keep; pl.apply_reload_perk(); pl.economy.points = keep_pts
+	pl.global_position = Vector3(0, 0.1, 3); pl.velocity = Vector3.ZERO
+	await frames(3)
 
 # ---------------------------------------------------------------- death, records, restart
 # ---------------------------------------------------------------- v11.0 co-op M1 (one process, no network)

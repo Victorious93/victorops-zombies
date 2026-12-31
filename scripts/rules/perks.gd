@@ -8,6 +8,7 @@ const ALL := {
 	"fleetfoot": {"name": "Fleetfoot Phial", "cost": 2000, "desc": "Sprint 60% longer, move 15% faster", "color": Color(0.2, 0.5, 1.0)},
 	"lazarus": {"name": "Lazarus Fizz", "cost": 2000, "desc": "Solo: get back up once when downed (max 3 buys)", "color": Color(0.35, 0.85, 1.0)},
 	"marksman": {"name": "Marksman Mist", "cost": 2500, "desc": "Headshots hit 1.5x harder, steadier aim down sights", "color": Color(1.0, 0.75, 0.15)},
+	"holster": {"name": "Holster Brew", "cost": 4000, "desc": "Carry a third gun", "color": Color(0.85, 0.5, 0.2)},
 }
 ## The three core enhancements (health, reload, sprint); the other two are side-grades.
 const CORE := ["ironhide", "quickhand", "fleetfoot"]
@@ -17,6 +18,7 @@ const SPRINT_MULT := 1.7       ## sprint speed factor with Fleetfoot (1.5 withou
 const RELOAD_MULT := 0.5
 const HEALTH_MULT := 2.0
 const MARKSMAN_HEAD := 1.5
+const HOLSTER_SLOTS := 3       ## v10.47: guns carried with Holster Brew (Loadout.MAX_SLOTS without)
 const MARKSMAN_ADS_SPREAD := 0.6
 
 ## Headshot multiplier for a player's perks (base 2x, Marksman Mist 3x).

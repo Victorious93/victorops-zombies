@@ -324,6 +324,7 @@ func net_inv(id: int, d: Dictionary) -> void:
 	var pk := {"_lazarus_buys": keep_buys}
 	for k in d.perks: pk[k] = true
 	p.perks = pk
+	p.apply_reload_perk()   # v10.47: Holster Brew's third slot
 	p.max_health = p.cdef.max_health * (Perks.HEALTH_MULT if pk.get("ironhide", false) else 1.0)
 	p.health = minf(p.health, p.max_health)
 	p.armor.tier = d.armor_tier
@@ -710,6 +711,9 @@ func _client_process(dt: float) -> void:
 	hud.boss_bar(elite)
 	_ambience(dt)
 
+## How far above or below your feet something can be and still be used.
+const USE_REACH_Y := 2.6
+
 func _update_prompt() -> void:
 	current_prompt = ""; current_target = null
 	var best := 1e9
@@ -722,7 +726,9 @@ func _update_prompt() -> void:
 	var on_client := net_client()
 	for it in interactables:
 		if on_client and it.net == "host": continue
-		var off: Vector3 = it.pos - pp; off.y = 0
+		var off: Vector3 = it.pos - pp
+		if absf(off.y) > USE_REACH_Y: continue   # v10.47: nothing upstairs is used from the floor below it
+		off.y = 0
 		var d := off.length()
 		if d > it.r: continue
 		var score := d - fwd.dot(off.normalized()) * 0.8
@@ -1672,7 +1678,7 @@ func buy_perk(p: Player, id: String) -> void:
 	sfx.play("perk")
 	p.vm.drink(Perks.ALL[id].color)
 	if id == "ironhide": p.set_max_health_from_perks()
-	if id == "quickhand": p.apply_reload_perk()
+	if id == "quickhand" or id == "holster": p.apply_reload_perk()
 	if id == "fleetfoot": p.stamina = p.stamina_max()
 	hud.info("%s active — %s" % [Perks.ALL[id].name, Perks.ALL[id].desc], 4.0)
 
@@ -1723,7 +1729,7 @@ func crate_prompt(p: Player) -> String:
 	match crate_node.state:
 		CrateNode.State.ROLLING: return ""
 		CrateNode.State.READY: return "Take %s (%ds)" % [Weapons.make(crate_node.result).name, ceili(crate_node.t)]
-	return price_text(p.economy.points, "Mystery Crate (random weapon, replaces the gun in hand)" if p.loadout.slots.size() >= Loadout.MAX_SLOTS else "Mystery Crate (random weapon)", crate.cost)
+	return price_text(p.economy.points, "Mystery Crate (random weapon, replaces the gun in hand)" if p.loadout.slots.size() >= p.loadout.max_slots else "Mystery Crate (random weapon)", crate.cost)
 
 func use_crate(p: Player) -> void:
 	match crate_node.state:

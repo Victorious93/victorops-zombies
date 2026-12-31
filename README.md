@@ -59,6 +59,10 @@ Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Re
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
+## Status (v10.47.0 — a third gun)
+
+**v10.47:** You still carry two guns, and a new tonic, Holster Brew (4000 points, needs power), lets you carry a third. Its machine is upstairs in the Victory Diner. Swap goes through all three guns; buying a fourth replaces the one in your hands. If you lose your tonics (getting yourself back up with Lazarus Fizz costs all of them), you drop the extra gun you aren't holding. Not tried on a phone yet. Version **10.47.0** (code 57). Built on v10.46.
+
 ## Status (v10.46.0 — Haven Dome)
 
 **v10.46:** The Aegis Bubble is now the Haven Dome. Throw it down and a green force field forms over you for 10 seconds: zombies can't get inside, nothing hurts you while you stand in it, and you heal fast (from nearly dead to full before it ends). You can carry one at a time. In co-op, both phones see every dome and it protects whoever stands in it. Not tried on a phone yet. Version **10.46.0** (code 56). Built on v10.45.

@@ -21,8 +21,8 @@ func test_breaker_is_far_from_the_first_room():
 	assert_gt(Vector2(FacilityMap.BREAKER_AT.x, FacilityMap.BREAKER_AT.z).length(), 20.0)
 
 func test_version_is_10_42():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.46.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=56"))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.47.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=57"))
 
 func test_bot_buys_armour_once_health_heals_slowly():
 	assert_eq(BotDriver.want_armor(0.0, 5000, 2), "", "not before round 3")
