@@ -10,9 +10,9 @@ func after_all():
 	HpLook.enabled = true
 
 func test_version_is_10_26():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.44.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=54"))
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.44.0"'))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.45.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=55"))
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.45.0"'))
 
 func test_floor_side_downstairs_is_raised_but_stays_under_the_spawn_banner():
 	assert_gt(StairLook.DOWN_FLOOR_Y, 1.2, "higher than the v10.25 placement that crossed the UPSTAIRS sign")

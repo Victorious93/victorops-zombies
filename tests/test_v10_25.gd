@@ -10,9 +10,9 @@ func after_all():
 	StairLook.far_readable = true
 
 func test_version_is_10_25():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.44.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/code=54'))
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.44.0"'))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.45.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/code=55'))
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.45.0"'))
 
 func test_objective_line_is_larger_and_larger_still_on_touch():
 	assert_eq(ObjectiveLook.font_size(false), 28)

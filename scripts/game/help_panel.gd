@@ -52,6 +52,13 @@ static func settings_lines() -> Array:
 		"Save log file writes a timestamped report (game log, FPS and frame times, device and renderer, current settings) to the app folder, and tries a copy in Downloads or Documents.",
 	]
 
+## v10.45: the recorded sounds are CC BY 4.0, which asks for this credit wherever the game goes. Everything
+## else third-party is CC0 (see ASSETS.md).
+const SOUND_CREDIT := "Recorded sounds: \"Oculus Audio Pack 01\" by Oculus VR, LLC, CC BY 4.0"
+static func credit_lines() -> Array:
+	return ["VictorOps Zombies by Victorious Framework", SOUND_CREDIT,
+		"Models and textures: Quaternius and others, CC0", "Arms: WRAD arms by wriks, CC0"]
+
 static func shop_lines() -> Array:
 	var out := []
 	for id in Perks.CORE:
@@ -87,6 +94,7 @@ static func make(touch: bool) -> Control:
 	_section(box, "CONTROLS (%s)" % ("touch" if touch else "keyboard + mouse / gamepad"), controls(touch))
 	_section(box, "WHAT POINTS BUY", shop_lines())
 	_section(box, "SETTINGS", settings_lines())
+	_section(box, "CREDITS", credit_lines())
 	var b := Button.new(); b.text = "Back"; b.custom_minimum_size = Vector2(300, 60); b.add_theme_font_size_override("font_size", 28)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; b.pressed.connect(root.queue_free); box.add_child(b)
 	return root

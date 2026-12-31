@@ -1616,7 +1616,7 @@ func crank_prompt(_p: Player) -> String:
 func crank_power(lever: Node3D) -> void:
 	if facility.power_on: return
 	var done := facility.crank_power()
-	sfx.play("rack", -2, 0.55 + 0.12 * facility.cranks); sfx.play("rumble", -12, 1.4 + 0.2 * facility.cranks)
+	sfx.play("lever_pull", -2, 0.9 + 0.05 * facility.cranks); sfx.play("rumble", -12, 1.4 + 0.2 * facility.cranks)   # v10.45: a real lever
 	player.add_trauma(0.1)
 	if is_instance_valid(lever): lever.rotation.x = 0.6 - 1.2 * float(facility.cranks) / Facility.POWER_CRANKS
 	if done: _power_restored(lever)
