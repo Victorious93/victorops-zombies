@@ -156,11 +156,19 @@ func _physics_process(dt: float) -> void:
 
 ## A teammate bot: the same fight logic as the lead, without the report, stall check or quit.
 var _mate_round := 0
+var _mate_shop_t := 0.0
+const MATE_SHOP_EVERY := 5.0
 func _teammate_tick(p: Player, dt: float) -> void:
 	if game.over or p.spectating: return
 	if game.net_client() and _client_door(p, dt): return
 	if game.net_client(): _client_gear(p); _client_blackout()
 	if game.round != _mate_round: _mate_round = game.round; _shop()
+	# v10.42: the one shop at the round change came while this bot was scripted down (rounds 2 and 4 in the
+	# two-phone test) or walking to the door (round 3), so the joining bot fought every round with the pistol.
+	# It looks at the shop every few seconds instead (_shop buys nothing it already has).
+	_mate_shop_t -= dt
+	if _mate_shop_t <= 0.0 and not p.is_downed:
+		_mate_shop_t = MATE_SHOP_EVERY; _shop()
 	var bi: Dictionary = p.bot_input
 	bi.fire = false; bi.mv = Vector2.ZERO; bi.ads = false; bi.sprint = false; bi.use = false
 	if _revive_mate(p): return
