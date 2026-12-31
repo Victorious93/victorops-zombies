@@ -24,6 +24,12 @@ var stick_origin := Vector2.ZERO
 var stick_pos := Vector2.ZERO
 var look_idx := -1
 var held := {}  # touch index -> button name
+## v10.40: grenade and gadget act only after a short hold, and a finger that slides off them starts aiming
+## instead, so a thumb that brushes them mid-fight throws nothing.
+const HOLD_TIME := 0.22
+const HOLD_SLIP := 26.0   ## px @720p a held finger may drift before it counts as aiming
+const HOLD_BUTTONS := ["grenade", "gadget"]
+var _holds := {}   # touch index -> {name, t, at, done}
 var buttons := {}  # name -> [center, radius]
 
 var floating := true     ## floating stick appears under the thumb; fixed stays at home
@@ -97,7 +103,7 @@ func on_prompt(p: Vector2) -> bool:
 ## Drops every finger: called when the game pauses or loses focus, where release events may never arrive
 ## (otherwise the stick or FIRE would stay stuck after resuming). Toggles (ADS, sprint) are cleared too.
 func reset() -> void:
-	held.clear(); stick_idx = -1; look_idx = -1; move = Vector2.ZERO; _look = Vector2.ZERO
+	held.clear(); _holds.clear(); stick_idx = -1; look_idx = -1; move = Vector2.ZERO; _look = Vector2.ZERO
 	fire = false; use = false; ads = false; sprint = false; stick_sprint = false; _pulses.clear(); queue_redraw()
 
 func set_use_available(on: bool) -> void:
@@ -114,7 +120,8 @@ func _input(e: InputEvent) -> void:
 				match b:
 					"ads": ads = not ads
 					"sprint": sprint = not sprint
-					"reload", "swap", "skill", "knife", "grenade", "gadget", "jump", "crouch", "pause": _pulses[b] = true
+					"reload", "swap", "skill", "knife", "jump", "crouch", "pause": _pulses[b] = true
+					"grenade", "gadget": _holds[e.index] = {"name": b, "t": 0.0, "at": e.position, "done": false}
 				if b == "fire" or b == "fire_l": look_idx = e.index if look_idx == -1 else look_idx  # fire also steers aim while held
 			elif e.position.x < size.x * 0.5 and stick_idx == -1:
 				stick_idx = e.index; stick_origin = e.position if floating else stick_home(); stick_pos = e.position
@@ -125,7 +132,7 @@ func _input(e: InputEvent) -> void:
 			if e.index == stick_idx:
 				stick_idx = -1; move = Vector2.ZERO; stick_sprint = false
 			if e.index == look_idx: look_idx = -1
-			held.erase(e.index)
+			held.erase(e.index); _holds.erase(e.index)
 		_update_held()
 		queue_redraw()
 	elif e is InputEventScreenDrag:
@@ -135,6 +142,19 @@ func _input(e: InputEvent) -> void:
 			queue_redraw()
 		elif e.index == look_idx:
 			_look += e.relative
+		elif _holds.has(e.index) and not _holds[e.index].done and e.position.distance_to(_holds[e.index].at) > HOLD_SLIP * size.y / 720.0:
+			_holds.erase(e.index); held.erase(e.index)   # it was a swipe to aim that started on the button
+			if look_idx == -1: look_idx = e.index; _look += e.relative
+			_update_held(); queue_redraw()
+
+func _process(dt: float) -> void:
+	if _holds.is_empty() or edit_mode: return
+	for i in _holds:
+		var h: Dictionary = _holds[i]
+		if h.done: continue
+		h.t += dt
+		if h.t >= HOLD_TIME: h.done = true; _pulses[h.name] = true
+	queue_redraw()
 
 ## Layout editor: drag a button; drops that would overlap another button or leave the safe area snap back.
 func _edit_input(e: InputEvent) -> void:
@@ -188,7 +208,11 @@ func _draw() -> void:
 		var active: bool = held.values().has(n) or (n == "ads" and ads) or (n == "sprint" and sprint) or n == _drag
 		var col := NEON_FIRE if n.begins_with("fire") else (NEON_USE if n == "use" else NEON)
 		_disc(b[0], b[1], col, active, n.begins_with("fire"))
-		_icon(n, b[0], b[1] * 0.5, Color(col.lerp(Color(0.85, 0.97, 1.0), 0.25 if active else 0.0), clampf(opacity * 1.6, 0.35, 1.0)))
+		_icon(n, b[0], b[1] * 0.5, Color(ICON if not active else Color.WHITE, clampf(opacity * 1.6, 0.35, 1.0)))
+		for i in _holds:   # v10.40: the hold fills a ring before a grenade or gadget goes
+			var h: Dictionary = _holds[i]
+			if h.name == n and not h.done:
+				draw_arc(b[0], b[1] + 4.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(h.t / HOLD_TIME, 0.0, 1.0), 40, Color(col, 0.95), 4.0, true)
 	var r := 90.0 * size.y / 720.0
 	var a := opacity
 	if stick_idx != -1:
@@ -215,27 +239,20 @@ func _draw() -> void:
 		var sf := safe_rect()
 		draw_rect(sf, Color(1, 0.8, 0.2, 0.6), false, 2.0)
 
-## v10.37 premium disc: dark #0B0F1A glass base, a thin neon ring, a soft outer glow and a faint inner
-## highlight. Pressed buttons light up with a stronger fill and a wider glow. FIRE buttons carry a
-## second magenta ring so they read as the main action.
+## v10.40 disc (owner: the controller "is just ugly"): a plain smoked-glass circle with a thin light rim and
+## a light icon, no neon glow or second rings. Pressed buttons fill with their colour. FIRE keeps a coloured
+## rim and a slightly darker body so it still reads as the main action.
+const ICON := Color(0.92, 0.95, 1.0)
 func _disc(c: Vector2, r: float, col: Color, active: bool, primary := false) -> void:
 	var a := opacity
-	draw_circle(c, r, Color(BASE, (0.78 if active else 0.58) * a))
-	if active:
-		draw_circle(c, r * 0.96, Color(col, 0.30 * a))
-		draw_arc(c, r + 5.0, 0, TAU, 56, Color(col, 0.22 * a), 10.0, true)
-		draw_arc(c, r + 2.0, 0, TAU, 56, Color(col, 0.40 * a), 5.0, true)
-	else:
-		draw_arc(c, r + 2.5, 0, TAU, 56, Color(col, 0.12 * a), 5.0, true)
-	draw_arc(c, r * 0.80, PI * 1.08, PI * 1.62, 20, Color(col, (0.30 if active else 0.16) * a), 1.6, true)   # top-left sheen
-	draw_arc(c, r, 0, TAU, 56, Color(col, (1.0 if active else 0.82) * a), 2.6 if primary else 2.0, true)
-	if primary:
-		draw_arc(c, r * 0.86, 0, TAU, 56, Color(col, (0.55 if active else 0.32) * a), 1.4, true)
+	draw_circle(c, r, Color(0.02, 0.03, 0.05, (0.62 if primary else 0.46) * a))
+	if active: draw_circle(c, r, Color(col, 0.38 * a))
+	var rim := col if primary else Color(0.85, 0.9, 1.0)
+	draw_arc(c, r, 0, TAU, 56, Color(rim, (0.95 if active else 0.55) * a), 2.4 if primary else 1.6, true)
 
 func _ln(pts: PackedVector2Array, c: Vector2, s: float, col: Color, w := 2.6) -> void:
 	var p := PackedVector2Array()
 	for v in pts: p.append(c + v * s)
-	draw_polyline(p, Color(col, col.a * 0.3), w * 2.6, true)
 	draw_polyline(p, col, w, true)
 
 func _icon(n: String, c: Vector2, s: float, col: Color) -> void:

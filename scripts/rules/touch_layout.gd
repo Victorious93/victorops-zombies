@@ -15,17 +15,26 @@ const PAUSE_AT := Vector2(470.0, 157.0)
 ## v10.22 layout: fewer, bigger buttons on the right thumb. Ring 1 holds the four you press mid-fight, bigger than before;
 ## ring 2 puts USE first (upper-left of the cluster, where the thumb rests, instead of down by the ammo counter), then
 ## grenade / knife / swap / gadget. Sprint and the ability moved to the left thumb (LEFT), above the stick.
+## v10.40 (owner: "some buttons are in the way every time I'm moving", the grenade kept going off): swap joins
+## ring 1 and ring 2 keeps only USE, so the right thumb's aiming space in the middle of the screen is clear. Grenade,
+## gadget and knife moved to SIDE, a short column down the right edge, and grenade and gadget now need a short
+## hold (TouchControls.HOLD_TIME), so a thumb that lands on them while aiming no longer throws anything.
 const ARC := {
 	"ads": [1, 180.0, 56.0],
-	"reload": [1, 136.0, 48.0],
-	"jump": [1, 94.0, 52.0],
-	"crouch": [1, 54.0, 46.0],
-	"use": [2, 160.0, 56.0],      # contextual buy/interact: only drawn when something is in reach
-	"grenade": [2, 136.0, 42.0],
-	"knife": [2, 110.0, 40.0],
-	"swap": [2, 84.0, 44.0],
-	"gadget": [2, 58.0, 38.0],   # v7.13 backpack: use selected gadget
+	"reload": [1, 142.0, 48.0],
+	"jump": [1, 104.0, 52.0],
+	"swap": [1, 66.0, 44.0],
+	"crouch": [1, 28.0, 46.0],
+	"use": [2, 140.0, 56.0],      # contextual buy/interact: only drawn when something is in reach
 }
+## name: [order from the top, radius @720p]: stacked down the right edge, below the points.
+const SIDE := {
+	"grenade": [0, 38.0],
+	"gadget": [1, 36.0],
+	"knife": [2, 38.0],
+}
+const SIDE_TOP := 132.0   ## px @720p from the safe-area top to the first side button's centre (under the points)
+const POINTS_BOTTOM := 76.0   ## px @720p: the points readout's lower edge (Hud)
 ## name: [x from the safe-area left, y up from the safe-area bottom, radius], all at 720p.
 const LEFT := {
 	"sprint": [72.0, 310.0, 40.0],
@@ -76,11 +85,16 @@ static func _arc(s: Vector2, safe: Rect2, k: float, fire_scale: float, left_fire
 		out[n] = [Vector2(cos(a), -sin(a)) * (r1 if d[0] == 1 else r2), d[2] * k]
 	# anchor the cluster so its right/bottom extents sit just inside the safe area
 	var ex := 0.0; var ey := 0.0
-	for n in out:
+	for n in out:   # (only the FIRE cluster is in `out` at this point)
 		ex = maxf(ex, out[n][0].x + out[n][1] * HIT_PAD); ey = maxf(ey, out[n][0].y + out[n][1] * HIT_PAD)
 	var m := MARGIN * s.y / 720.0 + 2.0
 	var fc := Vector2(safe.end.x - ex - m - 14.0 * k, safe.end.y - ey - m - 12.0 * k)
 	for n in out: out[n][0] += fc
+	for n in SIDE:
+		var sd: Array = SIDE[n]
+		var sr: float = sd[1] * k
+		var top := maxf(SIDE_TOP * k, (POINTS_BOTTOM + 8.0) * s.y / 720.0 + sr * HIT_PAD)   # never over the points
+		out[n] = [Vector2(safe.end.x - sr * HIT_PAD - m - 6.0 * k, safe.position.y + top + sd[0] * 92.0 * k), sr]
 	for n in LEFT:
 		var l: Array = LEFT[n]
 		out[n] = [Vector2(safe.position.x + l[0] * k, safe.end.y - l[1] * k), l[2] * k]
