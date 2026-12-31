@@ -59,6 +59,10 @@ Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Re
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
+## Status (v10.48.0 — Static Wisps)
+
+**v10.48:** The special rounds (round 5, then every 4 to 6 rounds) are now a Static Storm instead of a dog-like pack: Static Wisps, floating knots of crackling blue static, drift in through the windows and shock you up close. Shoot the bright core for a headshot; they burst into sparks with no body left behind. Clearing them still drops a Restock. Not tried on a phone yet. Version **10.48.0** (code 58). Built on v10.47.
+
 ## Status (v10.47.0 — a third gun)
 
 **v10.47:** You still carry two guns, and a new tonic, Holster Brew (4000 points, needs power), lets you carry a third. Its machine is upstairs in the Victory Diner. Swap goes through all three guns; buying a fourth replaces the one in your hands. If you lose your tonics (getting yourself back up with Lazarus Fizz costs all of them), you drop the extra gun you aren't holding. Not tried on a phone yet. Version **10.47.0** (code 57). Built on v10.46.

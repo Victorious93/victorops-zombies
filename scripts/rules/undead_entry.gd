@@ -31,7 +31,7 @@ static func stub_visible(slot: int, planks_left: int) -> bool:
 ## Which original voice a zombie uses: heavy types share the deepest throats, the rest spread out.
 static func voice_for(type: String, roll: int) -> int:
 	if type == "brute" or type == "warden": return 4 if posmod(roll, 2) == 0 else 2
-	if type == "sprinter" or type == "courser": return [3, 5][posmod(roll, 2)]
+	if type == "sprinter" or type == "courser" or type == "wisp": return [3, 5][posmod(roll, 2)]
 	return posmod(roll, VOICES) + 1
 
 static func groan_sound(voice: int) -> String:
@@ -40,6 +40,7 @@ static func groan_sound(voice: int) -> String:
 ## v10.32: the idle voice a zombie uses. Anything crawling (the Crawler type, or a walker after a leg shot)
 ## rasps and drags across the floor; a Special hums and shrieks; everyone else groans in their own voice.
 static func idle_sound(type: String, crawling: bool, voice: int, roll: int) -> String:
+	if type == "wisp": return "alt_shock_v7"   # v10.48: a crackle, not a voice
 	if type == "special": return "special_v1032_%d" % (posmod(roll, TELLS) + 1)
 	if crawling: return "crawl_v1032_%d" % (posmod(roll, TELLS) + 1)
 	return groan_sound(voice)

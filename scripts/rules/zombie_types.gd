@@ -6,7 +6,9 @@ class_name ZombieTypes
 ##  brute:    armoured mini-boss every BRUTE_EVERY rounds; slow, huge, chain rattle + roar; drops RESTOCK.
 ##  bloater:  swollen, slow; gurgles when close, bursts into a lingering gas cloud on death or when it reaches you.
 ##  special:  v10.27 glowing anomalous infected; stronger cyan/magenta glow, slightly tougher and brisker.
-##  courser:  v10.4 original Nightcourser pack runner (special rounds only); low, fast, ends in a RESTOCK drop.
+##  courser:  v10.4 original Nightcourser pack runner; low, fast. Kept for old saves, tests and captures.
+##  wisp:     v10.48 Static Wisp, the special-round creature since v10.48: a floating knot of crackling
+##            static that drifts in through the windows and shocks you up close. No body, no blood; it bursts.
 
 const BRUTE_EVERY := 4        ## v10: the elite arrives on rounds 4, 8, 12, ... (was every 8)
 const BRUTE_PAIR_FROM := 12   ## two Brutes per elite round from here on
@@ -35,7 +37,12 @@ const ALL := {
 	"bloater":  {"hp": 1.6, "speed": 0.7, "scale": 1.15, "dmg": 1.0, "armor": 0.0, "tint": Color(0.75, 0.9, 0.45), "points": 60},
 	"special":  {"hp": 1.35, "speed": 1.25, "scale": 1.06, "dmg": 1.1, "armor": 0.0, "tint": Color(0.88, 0.98, 1.0), "points": 80},
 	"courser":  {"hp": 0.45, "speed": 1.85, "scale": 0.72, "dmg": 0.4, "armor": 0.0, "tint": Color(0.55, 0.7, 0.62), "points": 30},
+	"wisp":     {"hp": 0.45, "speed": 1.6, "scale": 1.0, "dmg": 0.4, "armor": 0.0, "tint": Color(0.55, 0.85, 1.0), "points": 30},
 }
+
+## v10.48: creatures that are not undead people (no rig, no limbs, no clothes, never crawl).
+static func is_beast(type: String) -> bool:
+	return type == "courser" or type == "wisp"
 const BLOATER_RADIUS := 3.2      ## burst damage radius (m)
 const BLOATER_BURST := 35        ## burst damage to the player at the centre
 const GAS_TIME := 6.0            ## the cloud lingers this long
@@ -80,13 +87,20 @@ static func pick(round: int, roll: float) -> String:
 const COURSER_BODY_H := 0.7
 const COURSER_HEAD_Y := 0.32
 const STANDING_HEAD_Y := 1.45
+## v10.48 Static Wisp: it floats with its bright core at WISP_CORE_Y; a hit within WISP_CORE_R of it counts
+## as a headshot, the crackling shell around it as a body hit.
+const WISP_CORE_Y := 1.35
+const WISP_CORE_R := 0.16
+const WISP_BODY_H := 1.75   ## its capsule, floor to just above the core (it has to stand on the floor to move)
 
 static func head_height(type: String, scale_y: float) -> float:
+	if type == "wisp": return WISP_CORE_Y
 	return COURSER_HEAD_Y if type == "courser" else STANDING_HEAD_Y * scale_y
 
 ## Which body part a hit at height [rel] above the feet lands on (crawlers handled by the caller).
 static func hit_part(type: String, rel: float, head_y: float, leg_y: float) -> String:
 	if type == "courser": return "head" if rel > COURSER_HEAD_Y - 0.1 else "body"
+	if type == "wisp": return "head" if absf(rel - WISP_CORE_Y) <= WISP_CORE_R else "body"
 	if rel > head_y: return "head"
 	if rel < leg_y: return "legs"
 	return "body"

@@ -47,6 +47,7 @@ func _ready() -> void:
 	await _t_terminal()
 	await _t_dome()
 	await _t_holster()
+	await _t_wisp()
 	await _t_coop()
 	await _t_death_and_restart()
 	print("[check] %d passed, %d failed" % [passes, fails])
@@ -822,6 +823,26 @@ func _t_holster() -> void:
 	pl.loadout = keep; pl.apply_reload_perk(); pl.economy.points = keep_pts
 	pl.global_position = Vector3(0, 0.1, 3); pl.velocity = Vector3.ZERO
 	await frames(3)
+
+## v10.48 Static Wisp, the special-round creature: shot in its core it takes a headshot, and it dies in sparks.
+func _t_wisp() -> void:
+	ok(WaveSequence.spawn_type(5, "walker") == "wisp" and WaveSequence.banner(5).contains("STATIC STORM"), "round 5 is a Static Storm of wisps", WaveSequence.banner(5))
+	var wz: Zombie = game.spawn_zombie("w_yard_n", "wisp")
+	wz.drop_in = false; wz.state = Zombie.State.CHASE; wz.model.position.y = 0.0; wz.set_physics_process(false)
+	wz.global_position = pl.global_position + Vector3(0, 0, -4.0)
+	await frames(3)
+	ok(wz.skel == null and wz.model.name == "StaticWisp", "a wisp is a knot of light, not a body")
+	var whp := wz.hp
+	var eye: Vector3 = pl.cam.global_position
+	var core: Vector3 = wz.global_position + Vector3(0, wz.head_y(), 0)
+	game.hitscan(pl, eye, (core - eye).normalized(), Weapons.make("sidearm"))
+	ok(not is_instance_valid(wz) or wz.hp < whp or wz.state == Zombie.State.DEAD, "a shot at a wisp's core lands", "hp %d" % whp)
+	ok(ZombieTypes.hit_part("wisp", ZombieTypes.WISP_CORE_Y, wz.head_y() if is_instance_valid(wz) else 1.35, Zombie.LEG_Y) == "head", "its core counts as a headshot")
+	if is_instance_valid(wz) and wz.state != Zombie.State.DEAD:
+		wz.take_damage(wz.hp + 10, true, pl, "head")
+	await frames(2)
+	ok(not is_instance_valid(wz) or wz.is_queued_for_deletion(), "it bursts and is gone, leaving no body")
+	game.zombies = game.zombies.filter(func(z): return is_instance_valid(z))
 
 # ---------------------------------------------------------------- death, records, restart
 # ---------------------------------------------------------------- v11.0 co-op M1 (one process, no network)

@@ -50,8 +50,8 @@ func test_help_mentions_it():
 	assert_string_contains("\n".join(HelpPanel.shop_lines()), "Holster Brew")
 
 func test_version_is_10_47():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.47.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=57"))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.48.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=58"))
 
 func test_dome_end_throws_the_crowd_back():
 	# knock decays at 12 m/s2 in Zombie._nav_move: v^2 / 24 metres of push

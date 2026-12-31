@@ -29,8 +29,8 @@ func test_special_gaps_are_four_to_six_and_never_hit_reserved():
 	assert_gte(seen, 10)
 
 func test_pack_identity_is_original():
-	assert_eq(WaveSequence.PACK_TYPE, "courser")
-	assert_eq(WaveSequence.PACK_NAME, "Nightcourser")
+	assert_eq(WaveSequence.PACK_TYPE, "wisp", "v10.48: the special round is a Static Storm")
+	assert_eq(WaveSequence.PACK_NAME, "Static Wisp")
 	assert_eq(WaveSequence.PACK_DROP, "restock")
 	assert_true(ZombieTypes.ALL.has("courser"))
 	assert_false(WaveSequence.PACK_NAME.to_lower().contains("hell"))
@@ -119,12 +119,12 @@ func test_eyes_are_neon_and_skins_stay_grey_green():
 
 func test_help_names_the_pack_and_restock():
 	var loop := "\n".join(HelpPanel.loop_lines())
-	assert_string_contains(loop, "NIGHTCOURSER")
+	assert_string_contains(loop, "STATIC STORM")
 	assert_string_contains(loop, "RESTOCK")
 	assert_false(loop.to_lower().contains("hellhound"))
 
 func test_hud_slam_and_banner_helpers():
-	assert_string_contains(WaveSequence.banner(5), "NIGHTCOURSER")
+	assert_string_contains(WaveSequence.banner(5), "STATIC STORM")
 	assert_string_contains(WaveSequence.banner(4), "BRUTE")
 	assert_string_contains(WaveSequence.banner(15), "WARDEN")
 	assert_eq(WaveSequence.banner(1), "Round 1")

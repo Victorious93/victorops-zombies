@@ -32,7 +32,7 @@ const HEAD_SCALE := 0.76       ## the Quaternius heads are chibi-sized; this bri
 
 ## Head bone scale: walkers and sprinters only (Brutes keep the big ember-lit skull that is their weak point).
 static func head_scale(type: String) -> float:
-	if not grim or type == "brute" or type == "warden" or type == "courser" or type == "bloater": return 1.0
+	if not grim or type == "brute" or type == "warden" or ZombieTypes.is_beast(type) or type == "bloater": return 1.0
 	return HEAD_SCALE
 
 ## Brutes, Wardens and Bloaters keep the v10.4 tints (their type tint already darkens them to the readability floor).
@@ -45,7 +45,7 @@ static func body_scale(type: String) -> Vector3:
 		"sprinter": return GAUNT_SPRINTER if grim else Vector3(0.82, 1.0, 0.82)
 		"brute", "warden": return Vector3(1.25, 1.0, 1.2)
 		"bloater": return Vector3(1.55, 0.95, 1.5)
-		"courser": return Vector3.ONE
+		"courser", "wisp": return Vector3.ONE
 	return GAUNT if grim else Vector3.ONE
 
 ## Hats and caps ("dome", "brim") are left off in grim mode; torn shirts, coats and patches stay.
@@ -89,7 +89,7 @@ static var humans := true
 const WOMEN_SHARE := 0.45
 
 static func pick_variant(type: String, roll: float) -> String:
-	if type == "brute" or type == "warden" or type == "courser": return "zombie_a"
+	if type == "brute" or type == "warden" or ZombieTypes.is_beast(type): return "zombie_a"
 	if type == "bloater": return "zombie_b"
 	if humans and (type == "walker" or type == "sprinter"): return "human_f" if roll < WOMEN_SHARE else "human_m"
 	return "zombie_b" if roll < 0.35 else "zombie_a"
@@ -99,7 +99,7 @@ static func head_scale_for(type: String, variant: String) -> float:
 	return 1.0 if variant.begins_with("human_") else head_scale(type)
 
 static func pick_outfit(type: String, roll: int) -> String:
-	if type == "" or ZombieTypes.is_heavy(type) or type == "bloater" or type == "courser": return ""
+	if type == "" or ZombieTypes.is_heavy(type) or type == "bloater" or ZombieTypes.is_beast(type): return ""
 	return OUTFITS[posmod(roll, OUTFITS.size())]
 
 ## Soft colour jitter so a crowd in the same outfit does not look cloned.
@@ -114,6 +114,7 @@ static func tint_cloth(base: Color, outfit: String, seed: int) -> Color:
 ## Cyan by default; magenta or amber on later and special / elite rounds.
 static func eye_color(round: int, type: String) -> Color:
 	if type == "courser": return NEON_AMBER
+	if type == "wisp": return Color(0.45, 0.85, 1.0)
 	if type == "brute" or type == "warden": return NEON_AMBER
 	if type == "bloater": return Color(0.45, 1.0, 0.2)
 	if WaveSequence.is_special(round): return NEON_MAGENTA
