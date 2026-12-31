@@ -30,3 +30,14 @@ func test_bot_buys_armour_once_health_heals_slowly():
 	assert_eq(BotDriver.want_armor(0.0, int(ArmorState.PACKS.light.cost) + BotDriver.ARMOR_SPARE, 5), "light")
 	assert_eq(BotDriver.want_armor(0.0, 900, 5), "", "keeps points for ammo")
 	assert_eq(BotDriver.want_armor(60.0, 5000, 5), "", "still has armour")
+
+func test_a_pacing_chaser_gives_up_and_reenters():
+	# moving to and fro 6-8 m away never gets 1.5 m nearer: the slow watch calls a respawn by CHASE_GIVE_UP
+	var w := ProgressWatch.make(1.5, 1e9, Zombie.CHASE_GIVE_UP)
+	var got := ""; var t := 0.0
+	while t < Zombie.CHASE_GIVE_UP + 1.0 and got == "":
+		got = w.update(7.0 + sin(t * 2.0), 1.0 / 60.0); t += 1.0 / 60.0
+	assert_eq(got, "respawn")
+	assert_almost_eq(t, Zombie.CHASE_GIVE_UP, 0.1)
+	var d := ProgressWatch.new()
+	assert_eq(d.respawn_after, ProgressWatch.RESPAWN, "the default watch is unchanged")

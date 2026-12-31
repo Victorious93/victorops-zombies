@@ -715,6 +715,16 @@ func _t_diner_upper() -> void:
 	pl.bot_input = null
 	pl.global_position = Vector3(0, 0.1, 3); pl.velocity = Vector3.ZERO
 	await frames(5)
+	# v10.42: a zombie stuck twice in a row comes back through a different window
+	var z := game.spawn_zombie("w_west", "walker")
+	await frames(2)
+	var first := game.respawn_window_for(z)
+	z.window = first; z.stuck_in_row = 2
+	var other_ok := true
+	for i in 8: if game.respawn_window_for(z) == first: other_ok = false
+	ok(other_ok, "a zombie stuck twice comes back through another window", first.name)
+	z.queue_free(); game.zombies.erase(z)
+	await frames(2)
 
 # ---------------------------------------------------------------- death, records, restart
 # ---------------------------------------------------------------- v11.0 co-op M1 (one process, no network)

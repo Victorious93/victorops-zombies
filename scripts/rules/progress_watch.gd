@@ -12,18 +12,26 @@ const RESPAWN := 6.0
 var best := INF
 var since := 0.0
 var sidestepped := false
+## v10.42: per-watch thresholds (default to the constants above), so a second, slower watch can use the same logic.
+var progress := PROGRESS
+var sidestep_after := SIDESTEP
+var respawn_after := RESPAWN
+
+static func make(p: float, side: float, resp: float) -> ProgressWatch:
+	var w := ProgressWatch.new(); w.progress = p; w.sidestep_after = side; w.respawn_after = resp
+	return w
 
 func reset() -> void:
 	best = INF; since = 0.0; sidestepped = false
 
 func update(dist: float, dt: float) -> String:
-	if dist < best - PROGRESS:
+	if dist < best - progress:
 		best = dist; since = 0.0; sidestepped = false
 		return ""
 	if best == INF: best = dist
 	since += dt
-	if since >= RESPAWN:
+	if since >= respawn_after:
 		reset(); return "respawn"
-	if since >= SIDESTEP and not sidestepped:
+	if since >= sidestep_after and not sidestepped:
 		sidestepped = true; return "sidestep"
 	return ""

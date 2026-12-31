@@ -818,7 +818,11 @@ func _round_end_mood() -> void:
 ## Window a stuck zombie should re-enter from: the one nearest the player.
 func respawn_window_for(z: Zombie) -> WindowBarricade:
 	var best: WindowBarricade = z.window; var bd := 1e9
-	for id in facility.active_windows():
+	var ids: Array = facility.active_windows()
+	if z.stuck_in_row >= 2 and ids.size() > 1:   # v10.42: stuck again: try another way in
+		var others := ids.filter(func(id): return map.windows.get(id) != z.window)
+		return map.windows[others[rng.randi() % others.size()]]
+	for id in ids:
 		var w: WindowBarricade = map.windows[id]
 		var d := w.inside_point.distance_to(player.global_position)
 		if d < bd: bd = d; best = w
