@@ -6,9 +6,9 @@ func after_all():
 	HordeLook.sharp = true
 
 func test_version_is_10_29():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.41.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=51"))
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.41.0"'))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.42.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=52"))
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.42.0"'))
 
 func test_sharper_heads_and_softer_rim():
 	HordeLook.enabled = true

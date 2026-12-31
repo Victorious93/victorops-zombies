@@ -32,7 +32,9 @@ func test_power_objective_steps_and_text() -> void:
 	var f := Facility.new(); var e := Economy.new(); e.points = 10000
 	assert_string_contains(f.objective(), "open the Back Alley")
 	f.buy_door("north", e)
-	assert_string_contains(f.objective(), "crank the generator")
+	assert_string_contains(f.objective(), "open Hollis Auto Repair", "v10.42: the main breaker is in the Garage")
+	f.buy_door("cold", e)
+	assert_string_contains(f.objective(), "pull the main breaker")
 	for i in Facility.POWER_CRANKS - 1:
 		assert_false(f.crank_power(), "crank %d" % i); assert_false(f.power_on)
 	assert_true(f.crank_power(), "the last crank starts it"); assert_true(f.power_on)

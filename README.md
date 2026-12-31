@@ -59,6 +59,10 @@ Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Re
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
+## Status (v10.42.0 — upstairs windows and a main breaker)
+
+**v10.42:** Zombies now come in upstairs too: the Victory Diner has two upstairs windows with small balconies, and zombies climb onto the balcony, tear the boards off and vault in. The power switch next to the first room is gone. The alley box now just says the breaker is off, and a cable and signs lead to a main breaker lever in Hollis Auto Repair, which you hold to pull. Not tried on a phone yet. Version **10.42.0** (code 52). Built on v10.41.
+
 ## Status (v10.41.0 — health bar and buttons)
 
 **v10.41:** The health bar is bigger, with your health number beside it and armour under it. It glows green while you heal and pulses red when you are low. Health now comes back slowly, about 7 seconds from low to full, once you have gone 3.5 seconds without a hit, so you can see it happen. The buttons for boarding windows, opening doors, buying and turning on power are now a dark card with a coloured icon and white text; the touch USE button shows the same icon. Not tried on a phone yet. Version **10.41.0** (code 51). Built on v10.40.

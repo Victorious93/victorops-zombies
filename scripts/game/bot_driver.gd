@@ -49,6 +49,17 @@ static func pick_gadget(bag: Dictionary, health: float, near_25: int, within_5: 
 	return ""
 static func want_pickup(drop_dist: float, nearest_zombie: float) -> bool:
 	return drop_dist <= PICKUP_RANGE and nearest_zombie > PICKUP_SAFE
+## v10.42: which armour pack the bot buys between rounds ("" for none): from round 3, when it has under
+## half a light plate left and can keep ARMOR_SPARE points afterwards; the bigger vest once it can afford it.
+const ARMOR_SPARE := 700
+const BLOATER_FIRST := 8.0   ## v10.42: a visible bloater this close is shot before anything else
+const BLOATER_KEEP := 4.5    ## and the bot backs away from one inside this, out of its burst
+static func want_armor(armor: float, points: int, round_n: int) -> String:
+	if round_n < 3 or armor >= 25.0: return ""
+	if points >= int(ArmorState.PACKS.medium.cost) + ARMOR_SPARE: return "medium"
+	if points >= int(ArmorState.PACKS.light.cost) + ARMOR_SPARE: return "light"
+	return ""
+
 static func want_locker(points: int, round_n: int, bag_full: bool) -> bool:
 	return round_n >= 3 and not bag_full and points >= Backpack.LOCKER_PRICE + LOCKER_SPARE
 
@@ -78,6 +89,7 @@ func _physics_process(dt: float) -> void:
 		_shop(); last_round = game.round; round_t = 0.0
 	if stalled_round(round_t):
 		stalled = true; print("[sim] STALL: round %d passed %.0f s of game time" % [game.round, ROUND_STALL])
+		_dump_stall()
 		_finish(); return
 	if game.over or game.round > max_rounds or t > 60.0 * 40:
 		_finish(); return
@@ -98,6 +110,13 @@ func _physics_process(dt: float) -> void:
 		var d: float = z.global_position.distance_to(p.global_position)
 		var c := OS.has_environment("VOZ_SIM_NOLOS") or game.shot_clear(p, eye0, z.global_position + Vector3(0, z.head_y() if not z.crawler else 0.35, 0), z)
 		if (c and not clear) or (c == clear and d < bd): bd = d; target = z; clear = c
+	# v10.42: with slow healing (v10.41) a bloater bursting at arm's length costs too much: shoot a visible
+	# bloater first while it is still a few metres off
+	for z in game.zombies:
+		if not is_instance_valid(z) or z.state == Zombie.State.DEAD or z.ztype != "bloater" or z == target: continue
+		var dz: float = z.global_position.distance_to(p.global_position)
+		if dz < BLOATER_FIRST and game.shot_clear(p, eye0, z.global_position + Vector3(0, z.head_y(), 0), z):
+			target = z; bd = dz; clear = true; break
 	gadget_cd -= dt
 	_gear(p, bd)
 	if target == null:
@@ -125,7 +144,7 @@ func _physics_process(dt: float) -> void:
 	var crowd := 0
 	for z in game.zombies:
 		if is_instance_valid(z) and z.state == Zombie.State.CHASE and z.global_position.distance_to(p.global_position) < 3.0: crowd += 1
-	if crowd >= 2 or (bd < 3.2 and not tearing and p.health < 70.0) or (bd < 1.6 and p.knife_cd > 0.0) or (tearing and bd < 3.0):
+	if crowd >= 2 or (target.ztype == "bloater" and bd < BLOATER_KEEP and not tearing) or (bd < 3.2 and not tearing and p.health < 70.0) or (bd < 1.6 and p.knife_cd > 0.0) or (tearing and bd < 3.0):
 		var away := (p.global_position - target.global_position); away.y = 0
 		var home := (Vector3(0, 0, 3) - p.global_position); home.y = 0
 		var go := (away.normalized() + home.normalized() * 0.6).normalized()
@@ -137,11 +156,19 @@ func _physics_process(dt: float) -> void:
 
 ## A teammate bot: the same fight logic as the lead, without the report, stall check or quit.
 var _mate_round := 0
+var _mate_shop_t := 0.0
+const MATE_SHOP_EVERY := 5.0
 func _teammate_tick(p: Player, dt: float) -> void:
 	if game.over or p.spectating: return
 	if game.net_client() and _client_door(p, dt): return
 	if game.net_client(): _client_gear(p); _client_blackout()
 	if game.round != _mate_round: _mate_round = game.round; _shop()
+	# v10.42: the one shop at the round change came while this bot was scripted down (rounds 2 and 4 in the
+	# two-phone test) or walking to the door (round 3), so the joining bot fought every round with the pistol.
+	# It looks at the shop every few seconds instead (_shop buys nothing it already has).
+	_mate_shop_t -= dt
+	if _mate_shop_t <= 0.0 and not p.is_downed:
+		_mate_shop_t = MATE_SHOP_EVERY; _shop()
 	var bi: Dictionary = p.bot_input
 	bi.fire = false; bi.mv = Vector2.ZERO; bi.ads = false; bi.sprint = false; bi.use = false
 	if _revive_mate(p): return
@@ -361,6 +388,11 @@ func _shop() -> void:
 			p.swap()
 	if want_locker(p.economy.points, game.round, _bag_full(p)):
 		game.personal_use(p, func(): game.use_tech_locker(p)); print("[sim] r%d tech locker -> bag %s" % [game.round, str(p.backpack.slots)])
+	# v10.42: health now comes back slowly (v10.41), so a bot that only stands and shoots wears down; it buys
+	# armour between rounds like a player who has learned that, keeping enough back for ammo
+	var pack := want_armor(p.armor.value, p.economy.points, game.round)
+	if pack != "":
+		game.personal_use(p, func(): game.buy_armor(p, pack)); print("[sim] r%d bought %s -> armour %d" % [game.round, pack, int(p.armor.value)])
 	for perk in ["ironhide", "lazarus"]:
 		if game.facility.power_on and not p.perks.has(perk) and p.economy.points >= Perks.ALL[perk].cost + 300:
 			game.personal_use(p, func(): game.buy_perk(p, perk)); print("[sim] r%d bought %s -> perks %s" % [game.round, perk, str(p.perks.keys())])
@@ -397,3 +429,13 @@ func _finish() -> void:
 	if f: f.store_string("\n".join(lines))
 	if game.net_host(): game.net.end_sim()
 	get_tree().quit(3 if stalled else (0 if game.round_times.size() >= max_rounds else 2))
+
+## v10.42: what a stalled round looks like, so a stall in CI can be explained from its log.
+func _dump_stall() -> void:
+	print("[stall] to_spawn %d · zombies %d · inside %d" % [game.to_spawn, game.zombies.size(), game.inside_count()])
+	for q in game.players:
+		print("[stall] player %s @%s hp %.0f downed %s spectating %s" % [q.name, str(q.global_position.snapped(Vector3.ONE * 0.1)), q.health, q.is_downed, q.spectating])
+	for z in game.zombies:
+		if not is_instance_valid(z): continue
+		print("[stall] zombie %s %s @%s hp %d window %s stagger %.1f slow %.1f watch %.1f" % [z.ztype, Zombie.State.keys()[z.state],
+			str(z.global_position.snapped(Vector3.ONE * 0.1)), z.hp, z.window.name if z.window else "-", z.stagger_t, z.slow_t, z.watch.since])

@@ -1349,6 +1349,7 @@ func _tells(dt: float) -> void:
 			game.sfx.play_at("bloater_gurgle", global_position + Vector3.UP, -4 if d < 7.0 else -10, randf_range(0.9, 1.05))
 
 func _start_swing() -> void:
+	stuck_in_row = 0
 	var heavy := ZombieTypes.is_heavy(ztype)
 	windup_t = ZombieTypes.HEAVY_SWING_WINDUP if heavy else WINDUP
 	cur_anim = ""; _play("Punch", 0.06, 0.9 if heavy else 1.7); attack_anim_t = 0.8 if heavy else 0.5
@@ -1405,6 +1406,17 @@ func _slam_recover() -> void:
 ## Re-path when blocked: no progress toward the goal -> sidestep, then re-enter from the window nearest
 ## the closest player (out of sight if possible). Runs in TO_WINDOW and CHASE.
 var watch := ProgressWatch.new()
+## v10.42: the walking-counts-as-progress rule below let a chaser pace back and forth at the foot of the stairs
+## for ten minutes without ever getting nearer (a CI round stalled on it). This slower watch has no such
+## exemption: farther than CHASE_FAR and no metre and a half nearer in CHASE_GIVE_UP seconds, it re-enters
+## from a window. Inside CHASE_FAR it stays quiet, so the back of a crowd queuing for you is left alone.
+const CHASE_GIVE_UP := 20.0
+const CHASE_FAR := 5.0
+var chase_watch := ProgressWatch.make(1.5, 1e9, CHASE_GIVE_UP)
+## v10.42: re-entries since this zombie last swung at someone. From the second one it comes back through a
+## different window, so a spot it cannot get past does not catch it again and again (a CI stall: 30 re-entries
+## through the same west window, stopped at the same stair corner each time).
+var stuck_in_row := 0
 func _unstick(dt: float, goal: Vector3) -> void:
 	# chasing a player who is moving around isn't "stuck" just because distance doesn't shrink:
 	# measure progress toward the goal, but count actual movement as progress too.
@@ -1412,17 +1424,26 @@ func _unstick(dt: float, goal: Vector3) -> void:
 	last_pos = global_position
 	var d := _flat_dist(goal)
 	if state == State.CHASE and moved > speed * dt * 0.6 and watch.since < ProgressWatch.SIDESTEP: watch.since = maxf(0.0, watch.since - dt)
-	match watch.update(d, dt):
+	var verdict := watch.update(d, dt)
+	if state == State.CHASE:
+		var other_floor := absf(goal.y - global_position.y) > 1.6   # e.g. on the upper floor right above you
+		if d < CHASE_FAR and not other_floor: chase_watch.reset()
+		elif chase_watch.update(d + (8.0 if other_floor else 0.0), dt) == "respawn":
+			verdict = "respawn"
+	else:
+		chase_watch.reset()
+	match verdict:
 		"sidestep":
 			agent.target_position = global_position + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
 			repath = 1.0
 		"respawn":
 			if game.has_method("on_zombie_stuck"): game.on_zombie_stuck(self)
+			stuck_in_row += 1
 			window = game.respawn_window_for(self)
 			global_position = window.spawn_point + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
 			velocity = Vector3.ZERO; knock = Vector3.ZERO
 			state = State.TO_WINDOW; agent.target_position = window.outside_point
-			watch.reset()
+			watch.reset(); chase_watch.reset()
 
 func _flat_dist(p: Vector3) -> float:
 	return Vector2(p.x - global_position.x, p.z - global_position.z).length()

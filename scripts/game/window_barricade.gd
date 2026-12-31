@@ -39,6 +39,10 @@ func begin_climb(z: Node) -> void:
 	climbers.append(z); gate_cd = WindowClimb.ENTRY_GAP
 const SLAM_FROM := Vector3(0.0, -0.55, -0.9)   ## start offset (local; -Z is inside, toward the player)
 
+## v10.42: how far outside zombies start (7 m on the street; an upstairs window's are on its balcony).
+var spawn_out := 7.0
+var spawn_spread := 2.0
+
 func build(p_width: float) -> void:
 	width = p_width
 	var wood := StandardMaterial3D.new()
@@ -70,7 +74,7 @@ func build(p_width: float) -> void:
 		stubs.append(pair)
 	inside_point = to_global(Vector3(0, 0, -1.0))
 	outside_point = to_global(Vector3(0, 0, 1.1))
-	spawn_point = to_global(Vector3(randf_range(-2, 2), 0, 7.0))
+	spawn_point = to_global(Vector3(randf_range(-spawn_spread, spawn_spread), 0, spawn_out))
 	refresh()
 
 func refresh() -> void:

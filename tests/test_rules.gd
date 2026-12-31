@@ -185,12 +185,12 @@ func test_low_health_trigger():
 
 func test_facility_doors_and_windows():
 	var f := Facility.new(); var e := Economy.new(800)
-	assert_eq(f.active_windows().size(), 2)
+	assert_eq(f.active_windows().size(), 4, "v10.42: the diner has two upstairs windows too")
 	assert_eq(f.buy_door("east", e), "Not enough points"); assert_eq(e.points, 800)
 	assert_eq(f.buy_door("north", e), ""); assert_eq(e.points, 50)
 	assert_eq(f.buy_door("north", e), "Already open")
 	assert_true(f.open_areas.generator)
-	assert_eq(f.active_windows().size(), 3)
+	assert_eq(f.active_windows().size(), 5)
 
 func test_power_switch_once():
 	var f := Facility.new()
