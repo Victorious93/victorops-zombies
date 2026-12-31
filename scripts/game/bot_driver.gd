@@ -49,6 +49,15 @@ static func pick_gadget(bag: Dictionary, health: float, near_25: int, within_5: 
 	return ""
 static func want_pickup(drop_dist: float, nearest_zombie: float) -> bool:
 	return drop_dist <= PICKUP_RANGE and nearest_zombie > PICKUP_SAFE
+## v10.42: which armour pack the bot buys between rounds ("" for none): from round 3, when it has under
+## half a light plate left and can keep ARMOR_SPARE points afterwards; the bigger vest once it can afford it.
+const ARMOR_SPARE := 700
+static func want_armor(armor: float, points: int, round_n: int) -> String:
+	if round_n < 3 or armor >= 25.0: return ""
+	if points >= int(ArmorState.PACKS.medium.cost) + ARMOR_SPARE: return "medium"
+	if points >= int(ArmorState.PACKS.light.cost) + ARMOR_SPARE: return "light"
+	return ""
+
 static func want_locker(points: int, round_n: int, bag_full: bool) -> bool:
 	return round_n >= 3 and not bag_full and points >= Backpack.LOCKER_PRICE + LOCKER_SPARE
 
@@ -362,6 +371,11 @@ func _shop() -> void:
 			p.swap()
 	if want_locker(p.economy.points, game.round, _bag_full(p)):
 		game.personal_use(p, func(): game.use_tech_locker(p)); print("[sim] r%d tech locker -> bag %s" % [game.round, str(p.backpack.slots)])
+	# v10.42: health now comes back slowly (v10.41), so a bot that only stands and shoots wears down; it buys
+	# armour between rounds like a player who has learned that, keeping enough back for ammo
+	var pack := want_armor(p.armor.value, p.economy.points, game.round)
+	if pack != "":
+		game.personal_use(p, func(): game.buy_armor(p, pack)); print("[sim] r%d bought %s -> armour %d" % [game.round, pack, int(p.armor.value)])
 	for perk in ["ironhide", "lazarus"]:
 		if game.facility.power_on and not p.perks.has(perk) and p.economy.points >= Perks.ALL[perk].cost + 300:
 			game.personal_use(p, func(): game.buy_perk(p, perk)); print("[sim] r%d bought %s -> perks %s" % [game.round, perk, str(p.perks.keys())])

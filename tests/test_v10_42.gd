@@ -23,3 +23,10 @@ func test_breaker_is_far_from_the_first_room():
 func test_version_is_10_42():
 	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.42.0")
 	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=52"))
+
+func test_bot_buys_armour_once_health_heals_slowly():
+	assert_eq(BotDriver.want_armor(0.0, 5000, 2), "", "not before round 3")
+	assert_eq(BotDriver.want_armor(0.0, 5000, 3), "medium")
+	assert_eq(BotDriver.want_armor(0.0, int(ArmorState.PACKS.light.cost) + BotDriver.ARMOR_SPARE, 5), "light")
+	assert_eq(BotDriver.want_armor(0.0, 900, 5), "", "keeps points for ammo")
+	assert_eq(BotDriver.want_armor(60.0, 5000, 5), "", "still has armour")
