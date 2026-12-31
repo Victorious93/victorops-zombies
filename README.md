@@ -59,6 +59,10 @@ Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Re
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
+## Status (v10.43.0 — Victor-Net terminals)
+
+**v10.43:** The Tech Locker and the three armour racks are now Victor-Net computer terminals in the same spots. Press USE at one and a wheel opens: drag or scroll it to the item you want, then tap it or BUY. Every terminal sells each gadget by name (Sentry Pod, Aegis Bubble, Pulse Charge, 1500 each, so no more random pick), the three armour packs, and the next Vault Plating armour upgrade once the power is on. It closes with X or when you walk away. Not tried on a phone yet. Version **10.43.0** (code 53). Built on v10.42.
+
 ## Status (v10.42.0 — upstairs windows and a main breaker)
 
 **v10.42:** Zombies now come in upstairs too: the Victory Diner has two upstairs windows with small balconies, and zombies climb onto the balcony, tear the boards off and vault in. The power switch next to the first room is gone. The alley box now just says the breaker is off, and a cable and signs lead to a main breaker lever in Hollis Auto Repair, which you hold to pull. Not tried on a phone yet. Version **10.42.0** (code 52). Built on v10.41.

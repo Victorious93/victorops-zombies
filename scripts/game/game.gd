@@ -699,7 +699,7 @@ func _update_prompt() -> void:
 	var best := 1e9
 	var pp := player.global_position
 	_track_area(pp)
-	if player.is_downed:
+	if player.is_downed or is_instance_valid(terminal_menu):   # v10.43: the open terminal hides the use prompt
 		if touch: touch.set_use_available(false)
 		return
 	var fwd := -player.global_basis.z
@@ -718,6 +718,7 @@ func _update_prompt() -> void:
 
 func player_use(p: Player, just_pressed: bool, repeat_tick: bool) -> void:
 	if current_target == null or over or p.is_downed: return   # no shopping from the floor
+	if p == player and is_instance_valid(terminal_menu): return   # the terminal's own buttons buy
 	var go: bool = repeat_tick if current_target.hold else just_pressed
 	if not go: return
 	if net_client() and current_target.net == "shared":
@@ -2031,12 +2032,42 @@ func _tick_sentry(e: Dictionary, dt: float) -> void:
 	if fx: fx.sparks(muzzle + (aim - muzzle).normalized() * 0.5, (aim - muzzle).normalized(), Color(1, 0.7, 0.3), 5, 0.12, 4.0)
 	_tracer(muzzle, aim, Weapons.make("rifle"))
 
-func tech_locker_prompt(p: Player) -> String:
-	return price_text(p.economy.points, "Tech Locker (random gadget)", Backpack.LOCKER_PRICE)
+## v10.43: the Victor-Net terminal replaces the Tech Locker and the armour racks. USE opens a buy wheel on
+## this phone; each buy runs through personal_use so a joining phone pays the host as before.
+var terminal_menu: TerminalMenu = null
 
-func use_tech_locker(p: Player) -> void:
-	var id: String = Backpack.GADGETS.keys()[rng.randi_range(0, Backpack.GADGETS.size() - 1)]
-	if p.backpack.is_full_for(id): hud.info("Bag full"); sfx.play("bag_full_v13", -4); return
-	if not p.economy.spend(Backpack.LOCKER_PRICE): _deny_cost(p, Backpack.LOCKER_PRICE); return
-	_stat("locker")
-	give_gadget(p, id)
+func terminal_prompt(p: Player) -> String:
+	if is_instance_valid(terminal_menu): return ""
+	return "Use the %s — gadgets, armour, upgrades" % Terminal.NAME
+
+func open_terminal(p: Player, at: Vector3) -> void:
+	if p != player or is_instance_valid(terminal_menu) or over: return
+	if touch: touch.reset()
+	terminal_menu = TerminalMenu.new(); terminal_menu.game = self; terminal_menu.player = p; terminal_menu.at = at
+	terminal_menu.closed.connect(_terminal_closed)
+	hud.add_child(terminal_menu)
+	if not touch.visible: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	sfx.play("buy", -12, 1.4)
+
+func _terminal_closed() -> void:
+	terminal_menu = null
+	if touch: touch.reset()
+	if not touch.visible and not paused and not over: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func terminal_buy(p: Player, id: String) -> void:
+	personal_use(p, func(): _terminal_buy(p, id))
+
+func _terminal_buy(p: Player, id: String) -> void:
+	if id.begins_with("gadget:"):
+		var g := id.trim_prefix("gadget:")
+		if p.backpack.is_full_for(g): hud.info("Bag full"); sfx.play("bag_full_v13", -4); return
+		if not p.economy.spend(Terminal.GADGET_PRICE): _deny_cost(p, Terminal.GADGET_PRICE); return
+		_stat("locker")
+		give_gadget(p, g)
+	elif id.begins_with("armor:"):
+		buy_armor(p, id.trim_prefix("armor:"))
+	elif id == "plating":
+		if not facility.power_on: _deny("Needs power"); return
+		if p.armor.next_tier_cost() < 0: _deny("Plating maxed"); return
+		if not p.armor.buy_tier(p.economy): _deny_cost(p, p.armor.next_tier_cost()); return
+		sfx.play("buy", -4); sfx.play("armor_hit_v12", -2, 0.7); hud.banner(ArmorState.TIERS[p.armor.tier - 1].name, 2.0, BannerLook.Kind.INFO)
