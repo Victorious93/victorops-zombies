@@ -45,6 +45,7 @@ func _ready() -> void:
 	await _t_touch()
 	await _t_diner_upper()
 	await _t_terminal()
+	await _t_dome()
 	await _t_coop()
 	await _t_death_and_restart()
 	print("[check] %d passed, %d failed" % [passes, fails])
@@ -724,6 +725,10 @@ func _t_diner_upper() -> void:
 	var other_ok := true
 	for i in 8: if game.respawn_window_for(z) == first: other_ok = false
 	ok(other_ok, "a zombie stuck twice comes back through another window", first.name)
+	# v10.46: a spectator never comes back inside the stairs beside its teammate
+	var foot := Vector3(-5.5 - 1.2, 0.0, 0.3)   # next to the west staircase, which is 0.8 m to the right
+	var spot := game.respawn_spot(foot)
+	ok(not (absf(spot.x - (-5.5)) < 0.8 and spot.z < 3.0 and spot.z > -3.0), "a respawn next to the stairs lands on open floor", str(spot))
 	z.queue_free(); game.zombies.erase(z)
 	await frames(2)
 
@@ -758,6 +763,30 @@ func _t_terminal() -> void:
 	ok(not is_instance_valid(game.terminal_menu), "walking away closes the terminal")
 	pl.global_position = Vector3(0, 0.1, 3); pl.velocity = Vector3.ZERO; pl.armor.value = 0.0
 	await frames(3)
+
+## v10.46: the Haven Dome keeps zombies out, stops damage, heals, and is gone after its time.
+func _t_dome() -> void:
+	pl.global_position = Vector3(0, 0.1, 3); pl.velocity = Vector3.ZERO
+	await frames(3)
+	pl.backpack = Backpack.new(); game.give_gadget(pl, "aegis")
+	game.use_gadget(pl, pl.backpack.slot_of("aegis"))
+	ok(game.domes.size() == 1, "throwing the Haven Dome puts one down", str(game.domes.size()))
+	if game.domes.is_empty(): return
+	var z := game.spawn_zombie("w_west", "walker")
+	await frames(2)
+	z.global_position = pl.global_position + Vector3(0.8, 0, 0); z.state = Zombie.State.CHASE; z.model.position.y = 0.0
+	await frames(3)
+	ok(HavenDome.flat(z.global_position, game.domes[0].d.at) >= HavenDome.RADIUS, "a zombie inside is pushed out to the edge", str(HavenDome.flat(z.global_position, game.domes[0].d.at)))
+	pl.since_hit = 99.0; pl.health = 30.0
+	pl.take_damage(45.0, z.global_position)
+	ok(pl.health >= 30.0 and not pl.is_downed, "nothing hurts you under the dome", "%.0f" % pl.health)
+	await frames(60)
+	ok(pl.health > 40.0, "standing in it heals you", "%.0f" % pl.health)
+	await frames(int(HavenDome.TIME * 60.0) + 10)
+	ok(game.domes.is_empty(), "the dome is gone after its time")
+	ok(not is_instance_valid(z) or z.stagger_t > 1.0, "when it ends, the zombie waiting at its edge staggers back", "%.2f" % (z.stagger_t if is_instance_valid(z) else -1.0))
+	if is_instance_valid(z): z.queue_free(); game.zombies.erase(z)
+	pl.health = pl.max_health
 
 # ---------------------------------------------------------------- death, records, restart
 # ---------------------------------------------------------------- v11.0 co-op M1 (one process, no network)

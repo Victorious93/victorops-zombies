@@ -55,5 +55,5 @@ func test_the_aiming_space_is_clear():
 	t.free()
 
 func test_version_is_10_40():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.45.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=55"))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.46.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=56"))

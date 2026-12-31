@@ -19,5 +19,5 @@ func test_the_credit_is_in_the_game_and_assets():
 	assert_string_contains(FileAccess.get_file_as_string("res://ASSETS.md"), "Oculus Audio Pack 01")
 
 func test_version_is_10_45():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.45.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=55"))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.46.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=56"))

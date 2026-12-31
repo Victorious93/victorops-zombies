@@ -144,7 +144,9 @@ func _physics_process(dt: float) -> void:
 	var crowd := 0
 	for z in game.zombies:
 		if is_instance_valid(z) and z.state == Zombie.State.CHASE and z.global_position.distance_to(p.global_position) < 3.0: crowd += 1
-	if crowd >= 2 or (target.ztype == "bloater" and bd < BLOATER_KEEP and not tearing) or (bd < 3.2 and not tearing and p.health < 70.0) or (bd < 1.6 and p.knife_cd > 0.0) or (tearing and bd < 3.0):
+	if game.dome_left(p.global_position) > HavenDome.FADE:
+		bi.mv = Vector2.ZERO   # v10.46: under a Haven Dome nothing can hurt it, so it holds still and shoots
+	elif crowd >= 2 or (target.ztype == "bloater" and bd < BLOATER_KEEP and not tearing) or (bd < 3.2 and not tearing and p.health < 70.0) or (bd < 1.6 and p.knife_cd > 0.0) or (tearing and bd < 3.0):
 		var away := (p.global_position - target.global_position); away.y = 0
 		var home := (Vector3(0, 0, 3) - p.global_position); home.y = 0
 		var go := (away.normalized() + home.normalized() * 0.6).normalized()
@@ -187,7 +189,7 @@ func _teammate_tick(p: Player, dt: float) -> void:
 	elif p.ammo().rounds > 0: bi.fire = Engine.get_physics_frames() % 2 == 0 or p.weapon().automatic; bi.ads = bd > 6.0
 	elif not p.ammo().is_empty(): p.reload()
 	else: _shop()
-	if bd < 2.6:
+	if bd < 2.6 and game.dome_left(p.global_position) <= HavenDome.FADE:
 		var away := p.global_position - target.global_position; away.y = 0
 		var local := away.normalized().rotated(Vector3.UP, -p.yaw)
 		bi.mv = Vector2(local.x, local.z)
@@ -347,7 +349,7 @@ func _gear(p: Player, nearest: float) -> void:
 		if d < SENTRY_NEAR and z.state == Zombie.State.CHASE: chasing_10 += 1
 	var bag := {}
 	for g in Backpack.GADGETS: bag[g] = p.backpack.count(g)
-	var g := pick_gadget(bag, p.health, near_25, within_5, chasing_10, game.aegis.up(), game.sentries.size())
+	var g := pick_gadget(bag, p.health, near_25, within_5, chasing_10, game.in_dome(p.global_position), game.sentries.size())
 	if g == "": return
 	game.use_gadget(p, p.backpack.slot_of(g)); gadget_cd = 1.5
 	print("[sim] r%d used %s (hp %.0f, near %d/%d/%d)" % [game.round, g, p.health, near_25, within_5, chasing_10])
