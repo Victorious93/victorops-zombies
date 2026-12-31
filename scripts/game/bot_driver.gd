@@ -78,6 +78,7 @@ func _physics_process(dt: float) -> void:
 		_shop(); last_round = game.round; round_t = 0.0
 	if stalled_round(round_t):
 		stalled = true; print("[sim] STALL: round %d passed %.0f s of game time" % [game.round, ROUND_STALL])
+		_dump_stall()
 		_finish(); return
 	if game.over or game.round > max_rounds or t > 60.0 * 40:
 		_finish(); return
@@ -397,3 +398,13 @@ func _finish() -> void:
 	if f: f.store_string("\n".join(lines))
 	if game.net_host(): game.net.end_sim()
 	get_tree().quit(3 if stalled else (0 if game.round_times.size() >= max_rounds else 2))
+
+## v10.42: what a stalled round looks like, so a stall in CI can be explained from its log.
+func _dump_stall() -> void:
+	print("[stall] to_spawn %d · zombies %d · inside %d" % [game.to_spawn, game.zombies.size(), game.inside_count()])
+	for q in game.players:
+		print("[stall] player %s @%s hp %.0f downed %s spectating %s" % [q.name, str(q.global_position.snapped(Vector3.ONE * 0.1)), q.health, q.is_downed, q.spectating])
+	for z in game.zombies:
+		if not is_instance_valid(z): continue
+		print("[stall] zombie %s %s @%s hp %d window %s stagger %.1f slow %.1f watch %.1f" % [z.ztype, Zombie.State.keys()[z.state],
+			str(z.global_position.snapped(Vector3.ONE * 0.1)), z.hp, z.window.name if z.window else "-", z.stagger_t, z.slow_t, z.watch.since])
