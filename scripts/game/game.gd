@@ -1959,7 +1959,7 @@ func raise_dome(at: Vector3, tell := true) -> Dictionary:
 	ring.material_override = rm; root.add_child(ring)
 	var l := OmniLight3D.new(); l.light_color = Color(0.4, 1.0, 0.65); l.light_energy = 1.4; l.omni_range = HavenDome.RADIUS + 1.5
 	l.position.y = 1.6; l.shadow_enabled = false; root.add_child(l)
-	var e := {d = d, node = root, mat = mat, light = l}
+	var e := {d = d, node = root, mat = mat, light = l, zap = 0.0}
 	domes.append(e)
 	if sfx: sfx.play_at("shield_up_v13", at + Vector3.UP, 2)
 	if hud: hud.pickup_flash(Color(0.35, 1.0, 0.65))
@@ -2003,11 +2003,22 @@ func _update_domes(dt: float) -> void:
 		for q in players:
 			if is_instance_valid(q) and not q.is_downed and not q.spectating and d.covers(q.global_position):
 				q.health = minf(q.max_health, q.health + HavenDome.HEAL * dt)
-		for z in zombies:
+		e.zap += dt
+		var zap: bool = e.zap >= HavenDome.ZAP_EVERY
+		if zap: e.zap = 0.0
+		var zapped := 0
+		for z in zombies.duplicate():
 			if not is_instance_valid(z) or z.state == Zombie.State.DEAD: continue
 			if z.state != Zombie.State.CHASE: continue
 			var to := d.push_out(z.global_position)
 			if to != z.global_position: z.global_position = to
+			if zap and HavenDome.flat(z.global_position, d.at) < HavenDome.RADIUS + HavenDome.BODY + HavenDome.ZAP_REACH and absf(z.global_position.y - d.at.y) < 2.6:
+				var out := Vector3(z.global_position.x - d.at.x, 0.0, z.global_position.z - d.at.z).normalized()
+				z.knock += out * HavenDome.ZAP_PUSH
+				if fx: fx.sparks(z.global_position + Vector3.UP * 1.1, -out, Color(0.45, 1.0, 0.7), 6, 0.2, 3.0)
+				z.take_damage(maxi(1, int(Rounds.zombie_health(round) * HavenDome.ZAP_FRAC)), false, null, "body", out * 2.0)
+				zapped += 1
+		if zapped > 0 and sfx: sfx.play_at("alt_shock_v7", d.at + Vector3.UP * 1.5, -8, 1.3)
 
 ## Damage after the Haven Dome: nothing reaches a player who stands under one.
 func aegis_filter(d: float, p = null) -> float:

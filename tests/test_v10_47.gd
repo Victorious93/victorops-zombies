@@ -58,3 +58,8 @@ func test_dome_end_throws_the_crowd_back():
 	var push := HavenDome.SHOVE_PUSH * HavenDome.SHOVE_PUSH / 24.0
 	assert_gt(push, 2.0, "the ring round the dome is pushed a couple of metres clear")
 	assert_gt(HavenDome.RADIUS + HavenDome.SHOVE, 4.5, "the second ring is shoved too")
+
+func test_dome_zaps_the_ring_pressed_against_it():
+	assert_almost_eq(HavenDome.ZAP_EVERY, 1.0, 0.001)
+	var per_dome := HavenDome.ZAP_FRAC * floor(HavenDome.TIME / HavenDome.ZAP_EVERY)
+	assert_between(per_dome, 0.5, 1.0, "a walker pressed on it all the way loses over half its health, not all of it")

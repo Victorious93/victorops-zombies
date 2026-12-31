@@ -781,8 +781,10 @@ func _t_dome() -> void:
 	pl.since_hit = 99.0; pl.health = 30.0
 	pl.take_damage(45.0, z.global_position)
 	ok(pl.health >= 30.0 and not pl.is_downed, "nothing hurts you under the dome", "%.0f" % pl.health)
+	var zhp := z.hp
 	await frames(60)
 	ok(pl.health > 40.0, "standing in it heals you", "%.0f" % pl.health)
+	ok(z.hp < zhp, "the dome zaps a zombie pressed against it", "%d -> %d" % [zhp, z.hp])
 	await frames(int(HavenDome.TIME * 60.0) + 10)
 	ok(game.domes.is_empty(), "the dome is gone after its time")
 	var dome_at: Vector3 = pl.global_position
