@@ -51,7 +51,9 @@ func test_prices_in_band():
 		assert_between(Weapons.WALL_PRICES[id], 500, 1500, id)
 		assert_eq(Weapons.ammo_price(id), Weapons.WALL_PRICES[id] / 2)
 	assert_eq(MysteryCrate.COST, 950)
-	for id in Perks.ALL: assert_between(Perks.ALL[id].cost, 2000, 3000, id)
+	for id in Perks.ALL:
+		if id == "holster": assert_eq(Perks.ALL[id].cost, 4000, "v10.47: a third gun costs more than the other tonics")
+		else: assert_between(Perks.ALL[id].cost, 2000, 3000, id)
 	assert_eq(OverchargeForge.new().cost, 5000)
 
 func test_ammo_reserve_runs_dry_and_refills():

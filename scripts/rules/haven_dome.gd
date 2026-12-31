@@ -11,7 +11,15 @@ const TIME := 10.0         ## seconds it stands
 const HEAL := 18.0         ## health per second for anyone inside, on top of nothing (no wait after a hit)
 const FADE := 1.5          ## the last seconds it flickers out
 const BODY := 0.4          ## a zombie's body radius, kept outside the edge
-const SHOVE := 1.6         ## when it ends, undead this far past the edge stagger back...
+const SHOVE := 2.4         ## when it ends, undead this far past the edge stagger back...
+## v10.47: every ZAP_EVERY s it zaps the undead pressed against it: ZAP_FRAC of a walker's health this round,
+## and a shove outward. In bot games a crowd ringed the dome, waited, and downed the player the moment it
+## ended; the zaps thin that ring while it stands.
+const ZAP_EVERY := 1.0
+const ZAP_FRAC := 0.08
+const ZAP_REACH := 0.5     ## how far past the edge (m) a zombie counts as pressed against it
+const ZAP_PUSH := 4.0
+const SHOVE_PUSH := 8.0    ## ...thrown outward at this speed (m/s; about 2.7 m before it dies away)...
 const SHOVE_STUN := 2.5    ## ...frozen this long (heavies half)...
 const SHOVE_SLOW := 5.0    ## ...and slowed until this, so you can break out
 

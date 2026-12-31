@@ -651,7 +651,15 @@ func set_max_health_from_perks() -> void:
 	max_health = cdef.max_health * (Perks.HEALTH_MULT if perks.get("ironhide", false) else 1.0)
 	health = max_health
 
+## Applies the perks that change the guns: Quickhand's reload speed and (v10.47) Holster Brew's third slot.
+## Called whenever the perks or the loadout change, so losing Holster Brew drops the extra gun not in hand.
 func apply_reload_perk() -> void:
+	var n := Perks.HOLSTER_SLOTS if perks.get("holster", false) else Loadout.MAX_SLOTS
+	if loadout != stand_loadout or stand_loadout == null:
+		var gone: Array = loadout.set_max_slots(n)
+		if not gone.is_empty() and game and game.player == self and game.hud:
+			game.hud.info("Holster Brew is gone: you dropped the %s" % (gone[0] as WeaponDef).display_name(), 4.0)
+	if saved_loadout and saved_loadout != loadout: saved_loadout.set_max_slots(n)
 	for s in loadout.slots: s.reload_mult = Perks.RELOAD_MULT if perks.get("quickhand", false) else 1.0
 
 ## Seconds of sprint available (Fleetfoot Phial: 60% more).

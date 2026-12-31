@@ -63,6 +63,7 @@ static func shop_lines() -> Array:
 	var out := []
 	for id in Perks.CORE:
 		out.append("%s (%d) — %s" % [Perks.ALL[id].name, Perks.ALL[id].cost, Perks.ALL[id].desc])
+	out.append("%s (%d) — %s. Its machine is upstairs in the Victory Diner. Swap goes through all three guns" % [Perks.ALL.holster.name, Perks.ALL.holster.cost, Perks.ALL.holster.desc])
 	out.append("%s (%d) — Mk.2: double damage and magazine, faster fire and reload, new look and tracer" % [OverchargeForge.NAME, OverchargeForge.new().cost])
 	out.append("Mystery Crate (%d) — a random weapon you do not already carry. When the roll settles, the weapon name floats above the crate in cyan until you take it or it sinks back. With Extra guns on, the pool also includes %s." % [MysteryCrate.COST, _names(Weapons.EXTRA_IDS, Weapons.EXTRA_WONDER)])
 	var pu := []
