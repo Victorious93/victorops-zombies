@@ -48,7 +48,7 @@ static func settings_lines() -> Array:
 		"Wall-buy loadout — Classic hangs %s. Swapped hangs %s. The wall signs change with the loadout; the Armory still picks which of the three starts in the diner." % [_names(WallBuys.guns(WallBuys.CLASSIC)), _names(WallBuys.guns(WallBuys.SWAPPED))],
 		"Frame limit (30 / 60 / Unlimited) and resolution scale (100% / 75% / 50%) apply immediately. Unlimited uses vsync. Resolution scale is the 3D render scale; Preset keeps the Low / Medium / High scale.",
 		"Audio driver is saved and applied on the next launch when the OS allows it; Android usually keeps the engine's built-in driver. Mix presets and an output-device list (when the OS provides one) are also in Settings.",
-		"Graphics — Low keeps the neon signs and barrel fires as glowing cards with no extra lights; Medium adds neon and fire light; High adds drifting ground fog and more embers.",
+		"Graphics — Low keeps the neon signs and barrel fires as glowing cards with no extra lights; Medium adds neon and fire light; High adds drifting ground fog inside the diner and out on the streets, plus more embers.",
 		"Save log file writes a timestamped report (game log, FPS and frame times, device and renderer, current settings) to the app folder, and tries a copy in Downloads or Documents.",
 	]
 

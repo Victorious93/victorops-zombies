@@ -5,26 +5,26 @@ extends RefCounted
 ## damage or economy depends on it.
 
 # ---------------------------------------------------------------- sky, fog, ambient
-## Deep indigo overhead, a narrow dusty-rose band on the western horizon (the last of the light), and a
+## Blue-black overhead, a dirty silver horizon behind the fog, and a
 ## dark ground horizon so the skyline silhouettes read against it.
-const SKY_TOP := Color(0.07, 0.09, 0.17)
-const SKY_HORIZON := Color(0.5, 0.36, 0.38)
+const SKY_TOP := Color(0.045, 0.072, 0.105)
+const SKY_HORIZON := Color(0.46, 0.51, 0.50)
 const SKY_CURVE := 0.12
-const GROUND_HORIZON := Color(0.22, 0.2, 0.24)
+const GROUND_HORIZON := Color(0.24, 0.29, 0.30)
 const GROUND_BOTTOM := Color(0.03, 0.035, 0.05)
 const SKY_ENERGY := 0.9
 ## Fog: still a haze (readability first) but denser low to the ground, so the paving sits in a thin mist
 ## and lamp-lit areas stand out from the dark between them.
-const FOG_COLOR := Color(0.19, 0.2, 0.28)
-const FOG_DENSITY := 0.011
-const FOG_DENSITY_LATE := 0.022      ## round 15 and later
-const FOG_HEIGHT := 0.6
+const FOG_COLOR := Color(0.34, 0.405, 0.42)
+const FOG_DENSITY := 0.019
+const FOG_DENSITY_LATE := 0.028      ## round 15 and later
+const FOG_HEIGHT := 0.85
 const FOG_HEIGHT_DENSITY := 0.16
-const FOG_SKY_AFFECT := 0.3
-const AMBIENT_COLOR := Color(0.36, 0.42, 0.58)
+const FOG_SKY_AFFECT := 0.57
+const AMBIENT_COLOR := Color(0.34, 0.44, 0.475)
 ## Ambient is the floor of readability: never below this fraction of the v10 value.
 const AMBIENT_SCALE := 0.92
-const CONTRAST := 1.1
+const CONTRAST := 1.11
 
 static func fog_density(atmos01: float) -> float:
 	return lerpf(FOG_DENSITY, FOG_DENSITY_LATE, clampf(atmos01, 0.0, 1.0))

@@ -63,6 +63,12 @@ Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Re
 
 **v10.48:** The special rounds (round 5, then every 4 to 6 rounds) are now a Static Storm instead of a dog-like pack: Static Wisps, floating knots of crackling blue static, drift in through the windows and shock you up close. Shoot the bright core for a headshot; they burst into sparks with no body left behind. Clearing them still drops a Restock. Not tried on a phone yet. Version **10.48.0** (code 58). Built on v10.47.
 
+## Last Service
+
+The clocks in Victory Diner, the garage and the street checkpoint stopped at 3:17. Look up from the diner floor. Three empty chairs hang from the rafters, and a trail of wet bootprints runs up the plaster. Beyond the gate, a dead tree has split the courtyard fountain.
+
+Ashgrove starts under cold silver fog that turns rusty as the rounds climb. High adds ground mist across the diner, alley, street and courtyard. The new scenery leaves the old routes, objectives and barricades in place.
+
 ## Status (v10.47.0 — a third gun)
 
 **v10.47:** You still carry two guns, and a new tonic, Holster Brew (4000 points, needs power), lets you carry a third. Its machine is upstairs in the Victory Diner. Swap goes through all three guns; buying a fourth replaces the one in your hands. If you lose your tonics (getting yourself back up with Lazarus Fizz costs all of them), you drop the extra gun you aren't holding. Not tried on a phone yet. Version **10.47.0** (code 57). Built on v10.46.

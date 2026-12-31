@@ -30,6 +30,7 @@ func build() -> void:
 	_area_moods()
 	_rubble()
 	_weeds()
+	_last_service()
 
 # ---------------------------------------------------------------- helpers
 func _p(name: String, size: float, pos: Vector3, rot := 0.0, by_h := false, collide := false) -> Node3D:
@@ -351,7 +352,7 @@ func _court() -> void:
 	# balconies and shutters on the surrounding tenements, laundry lines overhead
 	for z: float in [14.0, 20.0, 26.0]:
 		k.box(m.trim, Vector3(1.0, 0.08, 2.6), Vector3(45.3, 4.5, z)); k.box(m.trim, Vector3(0.04, 0.9, 2.6), Vector3(44.82, 4.95, z), 0.0, Vector2.ZERO, false)
-	for x: float in [30.0, 42.0]:
+	for x: float in [29.3, 42.7]:
 		k.box(m.trim, Vector3(2.6, 0.08, 1.0), Vector3(x, 4.5, 29.3)); k.box(m.trim, Vector3(2.6, 0.9, 0.04), Vector3(x, 4.95, 28.82), 0.0, Vector2.ZERO, false)
 	k.cable(m.dark, Vector3(26.3, 6.2, 22.0), Vector3(45.7, 5.6, 17.0), 0.7, 0.02)
 
@@ -387,7 +388,7 @@ func _outskirts() -> void:
 ## Distant damaged city: two unshaded silhouette rings (fog-free, drawn behind everything), a handful
 ## of mid-distance tower blocks with broken tops, three slow smoke columns and their fire glows.
 func _skyline() -> void:
-	for ring in [[150.0, 46.0, Color(0.85, 0.9, 1.0), 0.0], [190.0, 74.0, Color(0.62, 0.68, 0.8, 0.9), 1.9]]:
+	for ring in [[150.0, 46.0, Color(0.64, 0.72, 0.71, 0.78), 0.0], [190.0, 74.0, Color(0.52, 0.62, 0.63, 0.55), 1.9]]:
 		var cm := CylinderMesh.new(); cm.top_radius = ring[0]; cm.bottom_radius = ring[0]; cm.height = ring[1]
 		cm.radial_segments = 32; cm.rings = 1; cm.cap_top = false; cm.cap_bottom = false
 		var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -532,6 +533,13 @@ func _decals() -> void:
 			[Vector3(45.75, 1.2, -10.0), Vector3.LEFT], [Vector3(34.0, 0.9, 29.75), Vector3.FORWARD], [Vector3(10.25, 1.4, -21.0), Vector3.RIGHT]]:
 		var kind := "grime" if w[0].y < 0.8 else ("blood" if rng.randf() < 0.5 else "crack")
 		decal(kind, w[0], rng.randf_range(1.0, 1.8), w[1])
+	# Bleed under both clock cases. Reuse the existing grime batch without
+	# advancing the placement RNG used for rubble and weeds.
+	for at: Vector3 in STOPPED_CLOCKS:
+		for i in 3:
+			var p := at + Vector3((i - 1) * 0.26, -0.65 - 0.31 * i, -0.07)
+			var stain := Basis.IDENTITY.scaled(Vector3(0.52, 1.4 + 0.29 * i, 1))
+			_decal_xf["grime"].append(Transform3D(stain, p))
 	_flush_decals()
 
 # ---------------------------------------------------------------- area accents
@@ -599,3 +607,87 @@ static func multimesh(mesh: Mesh, xs: Array[Transform3D], nm: String, vis_end: f
 	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.name = nm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mmi.visibility_range_end = vis_end
 	return mmi
+
+# Last Service. All details use the static town batches, with no physics or gameplay RNG.
+const STOPPED_CLOCKS := [Vector3(1.65, 5.9, -9.72), Vector3(15, 2.77, -25.72)]
+const HANGING_CHAIRS := [Vector3(2.4, 3.3, 1.7), Vector3(3.65, 4.05, 2.25), Vector3(4.8, 3.05, 1.5)]
+
+func _last_service() -> void:
+	k.outdoor = false
+	_stopped_clock(STOPPED_CLOCKS[0], 0.84)
+	_stopped_clock(STOPPED_CLOCKS[1], 0.5)
+	# The service bell wires have pulled the last customers' chairs into the rafters.
+	for i in HANGING_CHAIRS.size():
+		var seat: Vector3 = HANGING_CHAIRS[i]
+		var yaw := 0.8 - i * 0.83
+		k.chair(m, seat, yaw)
+		for side: float in [-1.0, 1.0]:
+			var hook := seat + Basis(Vector3.UP, yaw) * Vector3(side * 0.18, 0.94, -0.20)
+			var ceiling := Vector3(hook.x + side * 0.22, FacilityMap.DINER_H, hook.z + 0.3)
+			k.cable(m.dark, hook, ceiling, 0.0, 0.022)
+	k.cable(m.dark, Vector3(-9.8, 7.1, 1.4), Vector3(9.8, 7.3, 2.2), 1.63, 0.056)
+	k.cable(m.dark, Vector3(-9.8, 7.1, 1.4), Vector3(9.8, 7.3, 2.2), 1.15, 0.031)
+	# A wet tread crosses the tile, turns straight up the plaster and stops mid-stride.
+	var tar := map._mat(Color(0.105, 0.045, 0.035), 0.24)
+	for i in 14:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var x := 4.35 + side * 0.115
+		var p := Vector3(x, 0.021, -6.08 - 0.48 * i)
+		var b := Basis(Vector3.RIGHT, -PI / 2)
+		if i >= 8:
+			p = Vector3(x, 0.28 + (i - 8) * 0.47, -9.78)
+			b = Basis.IDENTITY
+		b = b * Basis(Vector3.BACK, -side * 0.11)
+		for tread in 4:
+			var heel := tread == 0
+			var y := -0.094 if heel else 0.004 + (tread - 1) * 0.052
+			k.quad(tar, 0.078 if heel else 0.106, 0.074 if heel else 0.044, Transform3D(b, p + b.y * y))
+	k.outdoor = true
+	_fountain_tree()
+	# A matching clock wired high over the checkpoint. Both posts rest on the stacked containers.
+	for x: float in [29.3, 42.7]:
+		k.box(m.rust, Vector3(0.14, 3.6, 0.14), Vector3(x, 4.28, -17.0))
+	k.box(m.rust, Vector3(13.6, 0.16, 0.16), Vector3(36, 6.0, -17.0))
+	_stopped_clock(Vector3(36, 6, -16.83), 0.94)
+	for side: float in [-1.0, 1.0]:
+		k.cable(m.dark, Vector3(36, 5.86, -17), Vector3(36 + side * 6.7, 5.98, -17), 1.12)
+
+## All three clocks face south. The black hour hand and the thin red minute hand almost
+## overlap at 03:17. A snapped second hand dangles at six.
+func _stopped_clock(at: Vector3, radius: float) -> void:
+	var tilt := Vector3(PI / 2, 0, 0)
+	k.cyl(m.rust, radius, 0.12, at, 32, false, -1, tilt)
+	k.cyl(m.cream, radius * 0.88, 0.025, at + Vector3.BACK * 0.066, 32, false, -1, tilt)
+	for tick in 12:
+		var b := Basis(Vector3.BACK, -tick * TAU / 12.0)
+		var size := Vector3(0.044, 0.18 if tick % 3 == 0 else 0.10, 0.012)
+		k.box_xf(m.dark, size * radius, Transform3D(b, at + b.y * radius * 0.73 + Vector3.BACK * 0.084), Vector2.ZERO, false)
+	for hand in [[(3.0 + 17.0 / 60) / 12, 0.48, 0.085, m.dark], [17.0 / 60, 0.73, 0.041, m.diner_red], [0.5, 0.33, 0.022, m.dark]]:
+		var b := Basis(Vector3.BACK, -TAU * float(hand[0]))
+		var length: float = radius * hand[1]
+		var center := at + b.y * length * 0.5 + Vector3.BACK * (0.10 + length * 0.08)
+		k.box_xf(hand[3], Vector3(radius * hand[2], length, 0.009), Transform3D(b, center), Vector2.ZERO, false)
+	k.cyl(m.dark, radius * 0.07, 0.09, at + Vector3.BACK * 0.119, 10, false, -1, tilt)
+
+## The trunk starts inside the existing stone spout. The crown forks above head height.
+func _fountain_tree() -> void:
+	var bark := map._mat(Color(0.095, 0.076, 0.063), 0.87)
+	var base := Vector3(36, 2.26, 20)
+	var knee := base + Vector3(-0.32, 1.9, 0.04)
+	var crown := knee + Vector3(0.68, 1.5, -0.12)
+	_limb(bark, base, knee, 0.23)
+	_limb(bark, knee, crown, 0.16)
+	for i in 9:
+		var radial := Vector3.RIGHT.rotated(Vector3.UP, 2.4 * i)
+		var start := knee.lerp(crown, i / 8.0)
+		var fork := start + radial * (1.1 + 0.34 * (i % 3)) + Vector3.UP * (0.45 + 0.09 * i)
+		var tip := fork + radial * 0.58 + Vector3.UP * (1.05 + 0.26 * (i % 2))
+		_limb(bark, start, fork, 0.095)
+		_limb(bark, fork, tip, 0.055)
+		_limb(bark, fork, fork + radial.rotated(Vector3.UP, 0.69) * 1.25 + Vector3.UP * 0.34, 0.032)
+		_limb(bark, tip, tip + radial.rotated(Vector3.UP, -0.8) * 0.68 + Vector3.UP * 0.55, 0.025)
+		_limb(bark, tip, tip + Vector3.UP * 0.86 - radial * 0.22, 0.022)
+
+func _limb(bark: Material, a: Vector3, b: Vector3, radius: float) -> void:
+	var tilt := Quaternion(Vector3.UP, (b - a).normalized()).get_euler()
+	k.cyl(bark, radius, a.distance_to(b) + radius, (a + b) * 0.5, 6, false, radius * 0.45, tilt)

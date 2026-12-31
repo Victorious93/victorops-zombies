@@ -20,8 +20,9 @@ const NEON_STRIPS := [
 	[Vector3(36.0, 3.6, 29.74), Vector3(9.0, 0.08, 0.06), 1, 0.0],
 	[Vector3(26.26, 2.9, -6.0), Vector3(0.06, 0.08, 4.0), 1, 0.0],
 ]
-## Ground-fog sheets over the open lanes (High only): [centre, size].
+## Ground-fog sheets across the lanes and diner (High only): [centre, size].
 const FOG_SHEETS := [
+	[Vector3(3, 0.16, 2), Vector2(12, 13)], [Vector3(0, 0.28, -18), Vector2(17, 13)],
 	[Vector3(36, 0.35, -3), Vector2(18, 22)], [Vector3(36, 0.35, 20), Vector2(18, 18)], [Vector3(36, 0.6, -6), Vector2(16, 18)],
 ]
 

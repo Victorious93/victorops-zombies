@@ -120,7 +120,13 @@ func _fog(center: Vector3, size: Vector2) -> void:
 	var mi := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = size; mi.mesh = pm
 	var nt := NoiseTexture2D.new(); nt.width = 128; nt.height = 128; nt.seamless = true
 	var fn := FastNoiseLite.new(); fn.frequency = 0.02; fn.fractal_octaves = 3; nt.noise = fn
-	var m := _unshaded(Color(0.5, 0.58, 0.7, 0.14), false, nt)
+	# Use the noise for opacity so gaps reveal the paving instead of painting it grey.
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.58, 0.66, 0.65, 0.0))
+	ramp.add_point(0.4, Color(0.58, 0.66, 0.65, 0.0))
+	ramp.set_color(1, Color(0.64, 0.72, 0.71, 0.21))
+	nt.color_ramp = ramp
+	var m := _unshaded(Color.WHITE, false, nt)
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; m.uv1_scale = Vector3(1.5, 1.5, 1)
 	mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = center; add_child(mi); fog_sheets.append(mi)
@@ -145,6 +151,7 @@ func _process(dt: float) -> void:
 	for i in mini(glow_pools.size(), barrels.size()):
 		var pm: StandardMaterial3D = glow_pools[i].material_override
 		pm.albedo_color.a = 0.24 + 0.1 * AtmosLook.fire_flicker(_t, barrels[i].seed)
+	if preset != "high": return
 	for i in fog_sheets.size():
 		var m: StandardMaterial3D = fog_sheets[i].material_override
 		m.uv1_offset = Vector3(_t * 0.006 * (1.0 + i * 0.3), _t * 0.003, 0.0)
