@@ -12,7 +12,11 @@ static var sharp := true
 
 const BASE_NAVY := Color(0.043, 0.059, 0.102)      ## #0B0F1A
 const EYE_CYAN := Color(0.0, 0.898, 1.0)           ## #00E5FF
-const RIM_MAGENTA := Color(1.0, 0.169, 0.839)      ## #FF2BD6
+const RIM_MAGENTA := Color(1.0, 0.169, 0.839)      ## #FF2BD6 (v10.44: the special only)
+## v10.44 (owner, 2026-12-30: the undead "look like they're glowing instead of wounds"): ordinary undead get a dull
+## grey-blue dusk edge for their outline instead of the hot pink one, and their punk hair is dark matted crimson.
+const RIM_DUSK := Color(0.30, 0.33, 0.36)
+const MATTED := Color(0.24, 0.05, 0.05)
 const RIM_STRENGTH := 0.34
 const SPECIAL_RIM_STRENGTH := 0.72
 ## v10.28 softer magenta rim so the body and outfit read through the edge light.
@@ -96,8 +100,8 @@ static func eye_color(_ztype := "walker") -> Color:
 static func eye_energy(ztype := "walker") -> float:
 	return 4.2 if ztype == "special" else 2.6
 
-static func rim_color(_ztype := "walker") -> Color:
-	return RIM_MAGENTA
+static func rim_color(ztype := "walker") -> Color:
+	return RIM_MAGENTA if ztype == "special" else RIM_DUSK
 
 static func rim_strength(ztype := "walker") -> float:
 	if sharp:
@@ -197,7 +201,7 @@ static func archetype_parts(arch: String, v := "zombie_a") -> Array:
 				[hd[0], "brim", Vector3(hs.x * 0.82, 0.035, hs.z * 0.62), h + Vector3(0, hs.y * 0.20, hs.z * 0.48), Color(0.28, 0.11, 0.10), false],
 			]
 		"punk":
-			# Punk: spiked black leather jacket, torn dark jeans, silver shoulder spikes, bright magenta mohawk.
+			# Punk: spiked black leather jacket, torn dark jeans, silver shoulder spikes, matted dark red mohawk (v10.44).
 			return [
 				[ch[0], "shell", cs * Vector3(1.04, 1.02, 1.04), c, Color(0.08, 0.08, 0.10), false],
 				[hp[0], "shell", hs_hp * Vector3(1.02, 1.35, 1.02), hc - Vector3(0, hs_hp.y * 0.18, 0), Color(0.11, 0.12, 0.16), false],
@@ -205,7 +209,7 @@ static func archetype_parts(arch: String, v := "zombie_a") -> Array:
 				[ch[0], "spike", Vector3(0.07, 0.13, 0.07), Vector3(-cs.x * 0.46, c.y + cs.y * 0.44, c.z), Color(0.72, 0.74, 0.78), false],
 				[ch[0], "spike", Vector3(0.07, 0.13, 0.07), Vector3(cs.x * 0.46, c.y + cs.y * 0.44, c.z), Color(0.72, 0.74, 0.78), false],
 				[ch[0], "patch", Vector3(0.09, cs.y * 0.65, 0.03), Vector3(0.0, c.y, bz), Color(0.32, 0.08, 0.24), false],
-				[hd[0], "mohawk", Vector3(hs.x * 0.18, hs.y * 0.85, hs.z * 1.08), h + Vector3(0, hs.y * 0.44, 0.0), RIM_MAGENTA, true],
+				[hd[0], "mohawk", Vector3(hs.x * 0.18, hs.y * 0.85, hs.z * 1.08), h + Vector3(0, hs.y * 0.44, 0.0), MATTED, false],
 			]
 		"waitress":
 			# Waitress: dusty-pink retro diner dress + skirt, white half-apron, dark hair bob, frilly white cap.
@@ -301,9 +305,9 @@ static func sharp_details(arch: String, v := "zombie_a") -> Array:
 			]
 		"punk":
 			return [
-				[hd[0], "spike", Vector3(0.045, 0.11, 0.045), h + Vector3(0, hs.y * 0.62, hs.z * 0.18), RIM_MAGENTA, true],
-				[hd[0], "spike", Vector3(0.045, 0.13, 0.045), h + Vector3(0, hs.y * 0.70, 0.0), RIM_MAGENTA, true],
-				[hd[0], "spike", Vector3(0.045, 0.10, 0.045), h + Vector3(0, hs.y * 0.58, -hs.z * 0.18), RIM_MAGENTA, true],
+				[hd[0], "spike", Vector3(0.045, 0.11, 0.045), h + Vector3(0, hs.y * 0.62, hs.z * 0.18), MATTED, false],
+				[hd[0], "spike", Vector3(0.045, 0.13, 0.045), h + Vector3(0, hs.y * 0.70, 0.0), MATTED, false],
+				[hd[0], "spike", Vector3(0.045, 0.10, 0.045), h + Vector3(0, hs.y * 0.58, -hs.z * 0.18), MATTED, false],
 				[ch[0], "patch", Vector3(cs.x * 0.5, 0.035, 0.03), Vector3(0.0, top, bz), Color(0.18, 0.16, 0.18), false],
 				[hp[0], "patch", Vector3(0.05, 0.035, 0.03), Vector3(0.0, hc.y + hs_hp.y * 0.40, bz), Color(0.7, 0.72, 0.76), false],
 			]

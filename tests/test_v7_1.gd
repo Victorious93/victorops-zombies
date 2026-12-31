@@ -18,10 +18,10 @@ func test_zombie_skins_readable():
 	assert_gt(sp, Zombie._skin_mat(src, "walker", 0).albedo_color.get_luminance() * 0.95, "sprinter not darker than walker")
 
 func test_glove_tint_applies():
+	# v10.44: the arms wear the skin-and-sleeve shader; the flat olive material stays as the fallback colour
 	var a := FpsArms.new()
-	assert_null(a.mat.albedo_texture, "flat dyed fabric, no skin map")
 	assert_eq(a.mat.albedo_color, FpsArms.GLOVE_COLOR)
-	assert_lt(a.mat.albedo_color.get_luminance(), 0.3, "dark glove, not bare skin")
+	assert_eq(a.skin_mat, FpsArms.arms_material())
 	a.free()
 
 func test_wrist_offset_wraps_grip():

@@ -96,7 +96,7 @@ Derived files (original work on top of the CC0 sources): `*_Rot.png` (rot, wound
 
 | File | Asset | Author | License | Source |
 |---|---|---|---|---|
-| `models/fps_arms.glb`, `models/fps_arms_arm_albedo_pale.png` | WRAD ARMS (rigged low-poly FPS arms; tinted olive in code) | wriks | CC0 1.0 (repo LICENSE + README: "CC0 License… No attribution required") | https://github.com/wwwriks/wrad-arms |
+| `models/fps_arms.glb`, `models/fps_arms_arm_albedo_pale.png` | WRAD ARMS (rigged low-poly FPS arms; v10.44: skin map on the hands, sleeves drawn in code by `shaders/fps_arms.gdshader`) | wriks | CC0 1.0 (repo LICENSE + README: "CC0 License… No attribution required") | https://github.com/wwwriks/wrad-arms |
 
 ## v7 sky
 

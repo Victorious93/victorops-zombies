@@ -250,6 +250,9 @@ static func grime_tex() -> Texture2D:
 ## gets a light per-zombie tint (the grim palette, brought up to full brightness and half strength), grime and
 ## the faint self-fill; clothes and hair keep their baked dirt. Eyes are left to _eyes(). Shared per source.
 const HUMAN_HUNCH := 0.5
+## v10.44: corpse skin, not a pale mint glow: more of the grey-green tint, a little darker, and no self-fill.
+const HUMAN_TINT_MIX := 0.7
+const HUMAN_SKIN_DIM := 0.8
 const HUMAN_WOUND_SCALE := 2.6   ## finer wound patches on the metre-scale human meshes (zombie_rim wound_scale)
 ## Dark, dusty hair colours (the Quaternius hair maps are light grey, meant to be tinted).
 const HUMAN_HAIR := [Color(0.22, 0.19, 0.16), Color(0.12, 0.11, 0.10), Color(0.30, 0.27, 0.22), Color(0.38, 0.37, 0.35), Color(0.20, 0.13, 0.09)]   ## the zombie clips already stoop; ZombiePose adds half its usual bend on top
@@ -263,7 +266,7 @@ static func human_tint(idx: int, type: String) -> Color:
 	var t: Color = HordeLook.skin_tint(idx) if HordeLook.enabled else UndeadLook.skin_tint(idx, SKINS, type)
 	var mx := maxf(t.r, maxf(t.g, t.b))
 	var full := Color(t.r / mx, t.g / mx, t.b / mx)
-	return Color.WHITE.lerp(full, 0.5)
+	return Color.WHITE.lerp(full, HUMAN_TINT_MIX) * HUMAN_SKIN_DIM
 static func _human_mat(src: StandardMaterial3D, type: String, idx: int) -> StandardMaterial3D:
 	var kind := human_kind(String(src.resource_name))
 	if kind == "eye": return src
@@ -277,7 +280,7 @@ static func _human_mat(src: StandardMaterial3D, type: String, idx: int) -> Stand
 			m.detail_enabled = true; m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
 			m.detail_albedo = grime_tex(); m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
 			m.roughness = 0.82; m.metallic_specular = 0.25
-			m.emission_enabled = true; m.emission = Color(tint.r, tint.g, tint.b) * 0.22; m.emission_energy_multiplier = UndeadLook.fill()
+			m.emission_enabled = false
 		elif kind == "hair":
 			m.albedo_color = HUMAN_HAIR[posmod(idx, HUMAN_HAIR.size())]; m.roughness = 0.85
 		else:
@@ -863,7 +866,7 @@ func _apply_rim() -> void:
 	if last_glow: return
 	var human := HumanModel.is_human(variant)
 	# v10.28: the human bodies already carry their rot and dried blood in the textures
-	var lv := maxi(wound_level(float(hp) / maxf(1.0, float(max_hp))), 0 if human else UndeadLook.base_wound())
+	var lv := maxi(wound_level(float(hp) / maxf(1.0, float(max_hp))), UndeadLook.base_wound())   # v10.44: humans show wounds from the start too
 	if crawler: lv = maxi(lv, 2)
 	if lv == _wound_lv: return
 	_wound_lv = lv
