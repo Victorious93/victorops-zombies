@@ -1966,6 +1966,13 @@ func in_dome(pos: Vector3) -> bool:
 		if e.d.covers(pos): return true
 	return false
 
+## Seconds left on the dome over pos (0 when none).
+func dome_left(pos: Vector3) -> float:
+	var best := 0.0
+	for e in domes:
+		if e.d.covers(pos): best = maxf(best, e.d.time_left)
+	return best
+
 func _update_domes(dt: float) -> void:
 	var t := Time.get_ticks_msec() / 1000.0
 	for e in domes.duplicate():
@@ -1976,6 +1983,12 @@ func _update_domes(dt: float) -> void:
 		e.light.light_energy = 1.4 * a
 		if ended:
 			if sfx: sfx.play_at("shield_down_v13", d.at + Vector3.UP, -2)
+			# it gives way with a shove: undead waiting at its edge stagger back, so whoever sheltered in it
+			# gets a moment to break out instead of stepping straight into the crowd
+			if not net_client():
+				for z in zombies:
+					if is_instance_valid(z) and z.state == Zombie.State.CHASE and HavenDome.flat(z.global_position, d.at) < HavenDome.RADIUS + HavenDome.SHOVE:
+						z.emp_stun(HavenDome.SHOVE_STUN, HavenDome.SHOVE_SLOW)
 			e.node.queue_free(); domes.erase(e); continue
 		if net_client(): continue   # the host keeps zombies out and heals; this phone only shows the dome
 		for q in players:

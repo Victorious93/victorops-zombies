@@ -782,9 +782,10 @@ func _t_dome() -> void:
 	ok(pl.health >= 30.0 and not pl.is_downed, "nothing hurts you under the dome", "%.0f" % pl.health)
 	await frames(60)
 	ok(pl.health > 40.0, "standing in it heals you", "%.0f" % pl.health)
-	z.queue_free(); game.zombies.erase(z)
 	await frames(int(HavenDome.TIME * 60.0) + 10)
 	ok(game.domes.is_empty(), "the dome is gone after its time")
+	ok(not is_instance_valid(z) or z.stagger_t > 1.0, "when it ends, the zombie waiting at its edge staggers back", "%.2f" % (z.stagger_t if is_instance_valid(z) else -1.0))
+	if is_instance_valid(z): z.queue_free(); game.zombies.erase(z)
 	pl.health = pl.max_health
 
 # ---------------------------------------------------------------- death, records, restart

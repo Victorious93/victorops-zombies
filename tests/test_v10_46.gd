@@ -35,3 +35,9 @@ func test_heals_from_low_to_full_inside_it():
 func test_version_is_10_46():
 	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.46.0")
 	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=56"))
+
+func test_ending_shoves_the_waiting_crowd_back_long_enough_to_break_out():
+	# a walker at its edge stands frozen long enough for the player to cross the dome and get clear
+	assert_gt(HavenDome.SHOVE_STUN, (HavenDome.RADIUS * 2.0) / 7.0, "frozen longer than a run across the dome")
+	assert_gt(HavenDome.SHOVE_SLOW, HavenDome.SHOVE_STUN)
+	assert_gt(HavenDome.SHOVE, HavenDome.BODY)

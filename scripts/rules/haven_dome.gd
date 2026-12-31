@@ -11,6 +11,9 @@ const TIME := 10.0         ## seconds it stands
 const HEAL := 18.0         ## health per second for anyone inside, on top of nothing (no wait after a hit)
 const FADE := 1.5          ## the last seconds it flickers out
 const BODY := 0.4          ## a zombie's body radius, kept outside the edge
+const SHOVE := 1.6         ## when it ends, undead this far past the edge stagger back...
+const SHOVE_STUN := 2.5    ## ...frozen this long (heavies half)...
+const SHOVE_SLOW := 5.0    ## ...and slowed until this, so you can break out
 
 var at := Vector3.ZERO
 var time_left := TIME
