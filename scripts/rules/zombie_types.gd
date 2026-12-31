@@ -91,7 +91,7 @@ const STANDING_HEAD_Y := 1.45
 ## as a headshot, the crackling shell around it as a body hit.
 const WISP_CORE_Y := 1.35
 const WISP_CORE_R := 0.16
-const WISP_BODY_H := 0.9    ## its hit capsule, centred on the core
+const WISP_BODY_H := 1.75   ## its capsule, floor to just above the core (it has to stand on the floor to move)
 
 static func head_height(type: String, scale_y: float) -> float:
 	if type == "wisp": return WISP_CORE_Y

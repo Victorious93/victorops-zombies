@@ -148,8 +148,9 @@ func _ready() -> void:
 	if ztype == "courser":
 		cap.radius = 0.28; cap.height = ZombieTypes.COURSER_BODY_H; shape.position.y = ZombieTypes.COURSER_BODY_H * 0.5
 		agent.radius = 0.28; agent.height = 0.7
-	elif ztype == "wisp":   # v10.48: the hit capsule floats round the core; it still walks the navmesh like the rest
-		cap.radius = 0.3; cap.height = ZombieTypes.WISP_BODY_H; shape.position.y = ZombieTypes.WISP_CORE_Y
+	elif ztype == "wisp":   # v10.48: it moves like the rest, so its capsule stands on the floor (a floating
+		# capsule sank 0.9 m into the ground and the wisps got stuck all over the map); it reaches just past the core
+		cap.radius = 0.3; cap.height = ZombieTypes.WISP_BODY_H; shape.position.y = ZombieTypes.WISP_BODY_H * 0.5
 		agent.radius = 0.3; agent.height = 1.6
 	var td: Dictionary = ZombieTypes.ALL[ztype]
 	var sc: float = td.scale
