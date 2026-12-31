@@ -6,7 +6,7 @@ func test_version_is_10_19_or_later():
 
 func test_label_drops_the_bracket_tag_when_the_badge_is_drawn():
 	PromptLook.pill = true
-	assert_eq(PromptLook.label_text("Hold to rebuild barricade (+10 points)", true), "Hold to rebuild barricade (+10 points)")
+	assert_eq(PromptLook.label_text("Hold to rebuild barricade (+10 points)", true), "Hold to rebuild barricade\n+10 points", "v10.42: the reward goes on its own line")
 	assert_eq(PromptLook.label_text("", true), "")
 	PromptLook.pill = false
 	assert_eq(PromptLook.label_text("Open door", true), "[USE] Open door")

@@ -59,6 +59,10 @@ Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Re
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
+## Status (v10.41.0 — health bar and buttons)
+
+**v10.41:** The health bar is bigger, with your health number beside it and armour under it. It glows green while you heal and pulses red when you are low. Health now comes back slowly, about 7 seconds from low to full, once you have gone 3.5 seconds without a hit, so you can see it happen. The buttons for boarding windows, opening doors, buying and turning on power are now a dark card with a coloured icon and white text; the touch USE button shows the same icon. Not tried on a phone yet. Version **10.41.0** (code 51). Built on v10.40.
+
 ## Status (v10.40.0 — touch buttons out of the way)
 
 **v10.40:** The grenade, gadget and knife buttons moved to a short column down the right edge, under your points, so the middle of the right side is free for aiming. The grenade and gadget buttons now need a short press and hold (a ring fills) before they go, and a thumb that slides off them turns the view instead, so they no longer go off by accident. The swap button joined the ring around FIRE. The buttons have a plainer look: smoked glass, a thin light edge and white icons, without the neon glow. Not tried on a phone yet. Version **10.40.0** (code 50). Built on v10.39.

@@ -36,17 +36,43 @@ static var enabled := true    ## capture toggle (off = the old plain white text)
 static var pill := true
 const RADIUS := 22.0          ## corner radius at 720 px (clamped to half the chip height)
 const BADGE_R := 15.0         ## badge circle radius at 720 px
-const BADGE_W := 40.0         ## room the badge takes on the left of the text, at 720 px
+const BADGE_W := 62.0         ## room the icon tile takes on the left of the text, at 720 px (v10.42: 40 -> 62, a square tile)
 const ACCENT_H := 2.0         ## accent bar under the text
 const PILL_BG := Color(0.03, 0.045, 0.08, 0.72)
 const PRESSED_BG := Color(0.06, 0.12, 0.16, 0.86)
 const TOUCH_HIT_PAD := 14.0   ## extra touch area around the chip, px at 720 p
 
 ## Text shown in the prompt. The key/button is drawn as the badge, so the text no longer carries "[USE]" or "[E]".
+## v10.42: the action on the first line and its price or reward on the second ("Open Back Alley" / "750 points").
 static func label_text(prompt: String, touch: bool) -> String:
 	if prompt == "": return ""
-	if pill and enabled: return prompt
+	if pill and enabled:
+		var parts := split(prompt)
+		return parts[0] if parts[1] == "" else "%s\n%s" % [parts[0], parts[1]]
 	return "%s %s" % ["[USE]" if touch else "[E]", prompt]
+
+## [action, detail]: "Buy Rifle — 1400 points" -> ["Buy Rifle", "1400 points"]; "Hold to rebuild barricade (+10 points)"
+## -> ["Hold to rebuild barricade", "+10 points"]; "Hold to crank the generator  2/4" -> [..., "2/4"].
+static func split(prompt: String) -> PackedStringArray:
+	var i := prompt.find(" — ")
+	if i > 0: return PackedStringArray([prompt.substr(0, i), prompt.substr(i + 3)])
+	if prompt.ends_with(")"):
+		i = prompt.rfind(" (")
+		if i > 0: return PackedStringArray([prompt.substr(0, i), prompt.substr(i + 2, prompt.length() - i - 3)])
+	i = prompt.find("  ")
+	if i > 0: return PackedStringArray([prompt.substr(0, i), prompt.substr(i + 2).strip_edges()])
+	return PackedStringArray([prompt, ""])
+
+## Which ActionIcons icon fits the prompt.
+static func kind(prompt: String) -> String:
+	var p := prompt.to_lower()
+	if p.contains("barricade") or p.contains("rebuild") or p.contains("board"): return "board"
+	if p.contains("generator") or p.contains("power") or p.contains("lever") or p.contains("switch"): return "power"
+	if p.contains("revive"): return "revive"
+	if p.begins_with("open"): return "door"
+	if p.begins_with("pick up") or p.begins_with("take "): return "pick"
+	if p.begins_with("buy") or is_priced(prompt): return "buy"
+	return "use"
 
 ## Chip rectangle around text of size [param text_sz] centred at [param c], with room for the badge on the left.
 static func chip_rect(c: Vector2, text_sz: Vector2, u := 1.0) -> Rect2:

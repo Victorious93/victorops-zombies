@@ -39,6 +39,7 @@ var opacity := 0.6
 var left_fire := true      ## v10.37: both FIRE buttons are always shown (kept so saved settings still load)
 var custom := {}         ## name -> Vector2 fraction of the safe rect (layout editor)
 var use_available := true   ## set by the game each frame: a buyable/interactable is in reach
+var use_kind := "use"       ## v10.42: ActionIcons kind for what USE would do (set by Hud from the prompt)
 ## v10.19: the on-screen interact prompt (screen px, set by Hud each frame). A finger that lands on it holds USE,
 ## because players press the prompt itself; before this a touch there started the move stick and nothing was used.
 var prompt_rect := Rect2()
@@ -290,10 +291,8 @@ func _icon(n: String, c: Vector2, s: float, col: Color) -> void:
 			_ln(PackedVector2Array([Vector2(-0.5, 0.15), Vector2(0.5, 0.15)]), c, s, col, w)
 		"skill":   # lightning bolt
 			_ln(PackedVector2Array([Vector2(0.15, -0.75), Vector2(-0.35, 0.1), Vector2(0.05, 0.1), Vector2(-0.15, 0.75), Vector2(0.4, -0.15), Vector2(0.0, -0.15), Vector2(0.15, -0.75)]), c, s, col, w)
-		"use":   # hand / grab
-			_ln(PackedVector2Array([Vector2(-0.45, 0.0), Vector2(-0.45, 0.45), Vector2(-0.1, 0.7), Vector2(0.35, 0.7), Vector2(0.5, 0.3), Vector2(0.5, -0.3)]), c, s, col, w)
-			for x in [-0.25, 0.0, 0.25]:
-				_ln(PackedVector2Array([Vector2(x, 0.15), Vector2(x, -0.55)]), c, s, col, w)
+		"use":   # v10.42: shows what it will do (hammer, door, coin...), a hand when unknown
+			ActionIcons.draw(self, use_kind, c, s, col, w)
 		"sprint":   # double chevron forward
 			_ln(PackedVector2Array([Vector2(-0.5, 0.35), Vector2(-0.1, -0.1), Vector2(-0.5, -0.55)]), c, s, col, w)
 			_ln(PackedVector2Array([Vector2(0.0, 0.55), Vector2(0.45, 0.05), Vector2(0.0, -0.45)]), c, s, col, w)

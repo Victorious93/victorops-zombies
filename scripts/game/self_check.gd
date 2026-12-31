@@ -306,7 +306,7 @@ func _t_damage_and_pause() -> void:
 	ok(is_equal_approx(pl.health, pl.max_health - 60.0), "the next hit lands after the grace window")
 	await frames(int(Player.REGEN_DELAY * 60) - 30)
 	ok(pl.health < pl.max_health - 59.0, "no regeneration right after a hit")
-	await frames(120)
+	await frames(int((60.0 / Player.REGEN_RATE + 1.0) * 60.0) + 30)
 	ok(pl.health >= pl.max_health - 0.01, "health regenerates after the delay", "health %.0f" % pl.health)
 	# pause / resume, including the focus-loss rule
 	ok(Game.wants_auto_pause(true, false, false, false) and not Game.wants_auto_pause(true, true, false, false) and not Game.wants_auto_pause(true, false, true, false), "focus loss pauses a live match only")

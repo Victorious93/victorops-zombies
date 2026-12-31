@@ -60,6 +60,11 @@ compatibility build. Its ideas are ported here as original content.
 - In a Wi-Fi match: no tree pause, no slow motion, no tutorial, no auto-pause; Restart returns to the menu. `_pay` now pops points only for the local player (a teammate's pop was on the wrong screen since M1).
 - CI: `tools/net_sim.sh` runs `--sim=10 --net-host --speed=3` and `--sim=10 --net-join=127.0.0.1 --speed=3`, knocks the joining player down in rounds 2 (revived) and 4 (bleeds out, back next round) via `VOZ_NET_DOWNS`, compares every zombie's look and the map seed on both sides (`VOZ_NET_LOOKS`), and checks traffic against section 4. `--speed` keeps the physics step at 1/60 s.
 
+## v10.41 notes
+
+- Health (owner, 2026-12-30: no health bar to see, health should come back slowly once you get away). `Player.REGEN_DELAY` 3.5 s, `REGEN_RATE` 14 HP/s (was 4 s and 60, too fast to notice). HUD health bar 300x26 with the number beside it, armour 300x10 under it; `HUD.health_colour` pulses green while healing and red when low (`LOW_HEALTH` 0.35).
+- Buttons (owner: the board-windows / tech locker / door buttons look bad). The use prompt is an action card: dark rounded card, square coloured tile with an `ActionIcons` icon, white label on two lines (`PromptLook.split`), pink when you can't afford it. `PromptLook.kind` picks the icon (board, power, revive, door, pick, buy, use) and the touch USE button shows the same icon.
+
 ## v10.40 notes
 
 - Touch controls (owner, 2026-12-30: buttons in the way while moving, the grenade kept going off, the controller looked ugly). `TouchLayout`: swap moved into ring 1 (ads, reload, jump, swap, crouch), ring 2 is USE only, and grenade / gadget / knife are `SIDE`, a column down the right safe edge under the points (`POINTS_BOTTOM`). `TouchControls`: grenade and gadget fire after `HOLD_TIME` 0.22 s held (a ring fills); a finger that drifts `HOLD_SLIP` px first becomes the look finger. Discs are plain smoked glass with a thin light rim and light icons (no neon glow).

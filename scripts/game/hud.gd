@@ -16,6 +16,10 @@ var bark_lbl: Label
 var info_lbl: Label
 var perks_lbl: Label
 var health_bar: ProgressBar
+var health_fill: StyleBoxFlat
+const HEALTH_COL := Color(0.95, 0.12, 0.35)
+const HEAL_COL := Color(0.35, 0.95, 0.55)     ## v10.41: the bar while health is coming back
+const LOW_HEALTH := 0.35
 var armor_bar: ProgressBar
 var ability_lbl: Label
 var vignette: ColorRect
@@ -148,8 +152,10 @@ func _ready() -> void:
 	bark_lbl = _lbl(30, Color(1, 0.85, 0.3), HORIZONTAL_ALIGNMENT_CENTER); _place(bark_lbl, Control.PRESET_CENTER, Vector2(0, -60), Vector2(900, 50))
 	info_lbl = _lbl(24, Color(0.7, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER); _place(info_lbl, Control.PRESET_CENTER, Vector2(0, PromptLook.INFO_TOP_Y + 20.0), Vector2(PromptLook.INFO_W, 40))
 	ability_lbl = _lbl(20, Color(0.7, 0.85, 1)); _place(ability_lbl, Control.PRESET_BOTTOM_LEFT, Vector2(28, -130), Vector2(400, 30))
-	health_bar = _bar(Color(0.95, 0.12, 0.35)); _place(health_bar, Control.PRESET_BOTTOM_LEFT, Vector2(28, -90), Vector2(260, 16))
-	armor_bar = _bar(NEON_A); _place(armor_bar, Control.PRESET_BOTTOM_LEFT, Vector2(28, -66), Vector2(260, 12))
+	# v10.41 (owner: "I don't see a health bar"): taller and wider, and its colour says when you are healing
+	health_bar = _bar(HEALTH_COL); _place(health_bar, Control.PRESET_BOTTOM_LEFT, Vector2(28, -98), Vector2(300, 26))
+	health_fill = health_bar.get_theme_stylebox("fill") as StyleBoxFlat
+	armor_bar = _bar(NEON_A); _place(armor_bar, Control.PRESET_BOTTOM_LEFT, Vector2(28, -66), Vector2(300, 10))
 	armor_bar.max_value = 200
 	hit = Control.new(); hit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hit.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hit.draw.connect(_draw_center); add_child(hit)
@@ -166,7 +172,7 @@ func _ready() -> void:
 	stamina_bar = _bar(Color(0.9, 0.85, 0.5)); _place(stamina_bar, Control.PRESET_BOTTOM_LEFT, Vector2(28, -50), Vector2(160, 6))
 	gear = GearHud.new(); gear.game = game; add_child(gear)
 	count_lbl = _lbl(30, Color(0.85, 0.95, 1.0), HORIZONTAL_ALIGNMENT_CENTER); _place(count_lbl, Control.PRESET_CENTER_TOP, Vector2(0, 64), Vector2(500, 44))
-	hp_lbl = _lbl(18, Color(1.0, 0.8, 0.85)); _place(hp_lbl, Control.PRESET_BOTTOM_LEFT, Vector2(300, -96), Vector2(120, 26))
+	hp_lbl = _lbl(20, Color(1.0, 0.85, 0.88)); _place(hp_lbl, Control.PRESET_BOTTOM_LEFT, Vector2(336, -98), Vector2(82, 26))
 	obj_lbl = _lbl(20, Color(1.0, 0.82, 0.35), HORIZONTAL_ALIGNMENT_CENTER); _place(obj_lbl, Control.PRESET_CENTER_TOP, Vector2(0, 14), Vector2(900, 30))
 	obj_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	# v10.25: dark plate behind the objective line (drawn by the label itself, under its text)
@@ -217,7 +223,7 @@ func set_touch_layout(on: bool) -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var u := vp.y / 720.0
 	if on:
-		for pair in [[ability_lbl, Vector2(28, 118)], [health_bar, Vector2(28, 150)], [armor_bar, Vector2(28, 172)]]:
+		for pair in [[ability_lbl, Vector2(28, 114)], [health_bar, Vector2(28, 142)], [armor_bar, Vector2(28, 172)]]:
 			var c: Control = pair[0]; c.set_anchors_preset(Control.PRESET_TOP_LEFT); c.position = pair[1]
 		for pair in [[ammo_lbl, -70.0], [weapon_lbl, -110.0], [grenade_lbl, -140.0]]:
 			var c: Control = pair[0]; c.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -429,31 +435,24 @@ func _draw_prompt_plate() -> void:
 		return
 	var p = game.player if game else null
 	var held: bool = p != null and p.prev_use
+	# v10.42 action card (owner: these buttons "just suck"): a solid dark card with a coloured tile on the left
+	# that shows what the button does (hammer, door, coin, lever...), white text, no glow.
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = PromptLook.PRESSED_BG if held else PromptLook.PILL_BG
-	sb.set_corner_radius_all(int(PromptLook.corner_radius(r)))
-	sb.shadow_color = Color(c.r, c.g, c.b, 0.28 if held else 0.16); sb.shadow_size = 10 if held else 6
-	sb.border_color = Color(c.r, c.g, c.b, 0.35); sb.set_border_width_all(1); sb.anti_aliasing = true
+	sb.bg_color = Color(0.05, 0.06, 0.09, 0.93) if not held else Color(0.09, 0.12, 0.16, 0.96)
+	sb.set_corner_radius_all(12); sb.anti_aliasing = true
+	sb.border_color = Color(1, 1, 1, 0.14); sb.set_border_width_all(1)
 	prompt_plate.draw_style_box(sb, r)
-	# accent bar under the text, inset from the rounded ends
-	var ax0 := r.position.x + PromptLook.BADGE_W + PromptLook.PAD.x * 0.5; var ax1 := r.end.x - PromptLook.PAD.x * 0.6
-	prompt_plate.draw_line(Vector2(ax0, r.end.y - 2.0), Vector2(ax1, r.end.y - 2.0), Color(c.r, c.g, c.b, 0.85), PromptLook.ACCENT_H, true)
-	# badge: E on desktop, a hand on touch (same glyph as the USE button)
-	var bc := Vector2(r.position.x + PromptLook.PAD.x * 0.55 + PromptLook.BADGE_R, r.position.y + r.size.y * 0.5)
-	var br := PromptLook.BADGE_R
-	prompt_plate.draw_circle(bc, br, Color(c.r, c.g, c.b, 0.95 if held else 0.8))
+	var side := minf(r.size.y - 12.0, PromptLook.BADGE_W - 10.0)
+	var tile := Rect2(r.position + Vector2(7, (r.size.y - side) * 0.5), Vector2(side, side))
+	var tb := StyleBoxFlat.new(); tb.bg_color = Color(c.r, c.g, c.b, 1.0 if held else 0.88); tb.set_corner_radius_all(8); tb.anti_aliasing = true
+	prompt_plate.draw_style_box(tb, tile)
+	var bc := tile.get_center()
+	var br := minf(tile.size.x, tile.size.y) * 0.5
 	var ink := Color(0.03, 0.045, 0.08)
-	if touch_layout:
-		var s := br * 0.62
-		var pts := PackedVector2Array()
-		for v: Vector2 in [Vector2(-0.45, 0.0), Vector2(-0.45, 0.45), Vector2(-0.1, 0.7), Vector2(0.35, 0.7), Vector2(0.5, 0.3), Vector2(0.5, -0.3)]:
-			pts.append(bc + v * s)
-		prompt_plate.draw_polyline(pts, ink, 2.4, true)
-		for fx: float in [-0.25, 0.05, 0.35]:
-			prompt_plate.draw_line(bc + Vector2(fx, 0.05) * s, bc + Vector2(fx, -0.62) * s, ink, 2.4, true)
-	else:
+	ActionIcons.draw(prompt_plate, PromptLook.kind(game.current_prompt), bc, br * 0.66, ink, 2.6)
+	if not touch_layout:   # the key to press, small in the tile's corner
 		var font := prompt_lbl.get_theme_font("font")
-		prompt_plate.draw_string(font, bc + Vector2(-br, 7.0), "E", HORIZONTAL_ALIGNMENT_CENTER, br * 2.0, 20, ink)
+		prompt_plate.draw_string(font, tile.position + Vector2(tile.size.x - 13.0, tile.size.y - 3.0), "E", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
 	# hold ring: fills over one repeat while USE is held on a hold prompt
 	if held and PromptLook.is_hold(game.current_prompt):
 		var k := clampf(1.0 - p.use_repeat / Player.USE_REPEAT, 0.0, 1.0)
@@ -735,6 +734,7 @@ func _process(dt: float) -> void:
 	fps_lbl.visible = game.settings.show_fps or game.force_fps_label
 	if fps_lbl.visible: fps_lbl.text = perf_text(Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	health_bar.max_value = p.max_health; health_bar.value = p.health
+	health_fill.bg_color = health_colour(p.health / maxf(p.max_health, 1.0), p.since_hit > Player.REGEN_DELAY and p.health < p.max_health - 0.5 and not p.is_downed, Time.get_ticks_msec() / 1000.0)
 	armor_bar.max_value = p.armor.max_value; armor_bar.value = p.armor.value; armor_bar.visible = p.armor.value > 0
 	var cd: float = p.ability_cd
 	# v10.31: no keyboard key on a touch screen (the skill button is the lightning bolt)
@@ -744,7 +744,8 @@ func _process(dt: float) -> void:
 	prompt_lbl.text = PromptLook.label_text(pr, touch_on)
 	if touch_layout and pr != "":
 		prompt_lbl.add_theme_font_size_override("font_size", PromptLook.fit_size(prompt_lbl.get_theme_font("font"), prompt_lbl.text, prompt_lbl.size.x, PromptLook.TOUCH_PROMPT_MAX_H * u_scale(), PromptLook.TOUCH_PROMPT_SIZES))
-	prompt_lbl.add_theme_color_override("font_color", PromptLook.color_for(pr) if PromptLook.enabled and pr != "" else Color.WHITE)
+	prompt_lbl.add_theme_color_override("font_color", Color(0.96, 0.97, 1.0) if not PromptLook.is_unaffordable(pr) else Color(1.0, 0.72, 0.8))
+	if game.touch: game.touch.use_kind = PromptLook.kind(pr)
 	prompt_plate.queue_redraw()
 	if game.touch: game.touch.prompt_rect = prompt_chip_rect()
 	count_lbl.text = countdown_text(game.round + 1, game.intermission) if game.auto_rounds and not game.over else ""
@@ -755,7 +756,7 @@ func _process(dt: float) -> void:
 	hp_lbl.text = "%d HP" % ceili(p.health)
 	_apply_hp_look()
 	hp_lbl.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	hp_lbl.position = health_bar.position + Vector2(health_bar.size.x + 10, -6)
+	hp_lbl.position = health_bar.position + Vector2(health_bar.size.x + 8, -1)
 	feed_t -= dt; feed_lbl.visible = feed_t > 0.0
 	feed_lbl.scale = feed_lbl.scale.lerp(Vector2.ONE, clampf(dt * 10, 0, 1))
 	round_t = maxf(0.0, round_t - dt * 0.8)
@@ -868,6 +869,12 @@ static func perf_text(fps: int, draw_calls: int) -> String:
 
 ## v10.26: dark plate behind the health number so neon stair strips behind it do not cut through the text.
 var _hp_plate_on := -1
+## v10.41: red, green while it comes back, and a slow pulse when low.
+static func health_colour(frac: float, healing: bool, t: float) -> Color:
+	if healing: return HEALTH_COL.lerp(HEAL_COL, 0.55 + 0.25 * sin(t * 5.0))
+	if frac < LOW_HEALTH: return HEALTH_COL.lerp(Color(1.0, 0.85, 0.85), 0.35 + 0.35 * sin(t * 7.0))
+	return HEALTH_COL
+
 func _apply_hp_look() -> void:
 	if hp_lbl == null: return
 	var want := 1 if HpLook.enabled else 0
