@@ -22,6 +22,44 @@ var target_l := Node3D.new()
 var pole_r := Node3D.new()
 var pole_l := Node3D.new()
 var mat: StandardMaterial3D
+var skin_mat: ShaderMaterial   ## v10.44: skin hands + jacket sleeves (shaders/fps_arms.gdshader)
+
+## v10.44: bones whose weight makes a vertex part of the hand (the wrists and every finger joint).
+static func hand_bone(bone_name: String) -> bool:
+	return bone_name.begins_with("wrist.") or bone_name.begins_with("finger_") or bone_name.begins_with("socket.")
+
+static var _arms_mat: ShaderMaterial
+static func arms_material() -> ShaderMaterial:
+	if _arms_mat == null:
+		_arms_mat = ShaderMaterial.new(); _arms_mat.shader = load("res://shaders/fps_arms.gdshader")
+		_arms_mat.set_shader_parameter("skin_tex", load("res://assets/models/fps_arms_arm_albedo_pale.png"))
+	return _arms_mat
+
+## Copy of the arms mesh with COLOR.r = the vertex's total weight on hand bones, so the shader can tell
+## hand from sleeve without a second texture. Cached: every player shares one mesh.
+static var _marked: Dictionary = {}
+static func hand_marked(src: Mesh, sk: Skeleton3D) -> Mesh:
+	if src == null or not (src is ArrayMesh): return src
+	if _marked.has(src): return _marked[src]
+	var hand := {}
+	for i in sk.get_bone_count(): if hand_bone(sk.get_bone_name(i)): hand[i] = true
+	var out := ArrayMesh.new()
+	for si in src.get_surface_count():
+		var a := src.surface_get_arrays(si)
+		var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]; var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+		var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var per := bones.size() / maxi(n, 1)
+		var cols := PackedColorArray(); cols.resize(n)
+		for v in n:
+			var hw := 0.0
+			for k in per: if hand.has(bones[v * per + k]): hw += w[v * per + k]
+			cols[v] = Color(hw, 0, 0, 1)
+		a[Mesh.ARRAY_COLOR] = cols
+		var flags := Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if per == 8 else 0
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, flags)
+		out.surface_set_name(si, src.surface_get_name(si))
+	_marked[src] = out
+	return out
 ## v7.8 ADS support hand: when aiming, the left hand rolls out to the left of the handguard (thumb over,
 ## C-clamp style) and the elbow drops, so the glove peeks out beside the gun instead of hiding behind it
 ## and the forearm angles up from the bottom-left instead of jutting out flat like a pole.
@@ -40,13 +78,13 @@ func _init() -> void:
 	scn.position = SHOULDER_POS   # head bone sits ~at the eye; shoulders a little behind/below
 	add_child(scn)
 	skel = scn.find_children("*", "Skeleton3D", true, false)[0]
-	mat = StandardMaterial3D.new()
-	# olive tactical sleeves + gloves: a flat dyed-fabric albedo (the pale skin map multiplied by a tint
-	# still read as bare skin under the viewmodel fill light, so it is not used)
+	mat = StandardMaterial3D.new()   # v7: flat olive (kept for tests and as the fallback colour)
 	mat.albedo_color = GLOVE_COLOR
-	mat.roughness = 0.85; mat.rim_enabled = true; mat.rim = 0.3; mat.rim_tint = 0.5
+	mat.roughness = 0.85
+	skin_mat = arms_material()
 	for mi in scn.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).material_override = mat
+		(mi as MeshInstance3D).mesh = hand_marked((mi as MeshInstance3D).mesh, skel)
+		(mi as MeshInstance3D).material_override = skin_mat
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(mi as MeshInstance3D).custom_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 40, 40))   # skinned: rest-pose AABB hangs below the view and got frustum-culled once IK lifted the hands
 	for n in [target_r, target_l, pole_r, pole_l]: add_child(n)

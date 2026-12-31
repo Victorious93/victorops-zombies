@@ -30,9 +30,13 @@ void fragment() {
 		smoothstep(0.76 - wound * 0.22, 0.86 - wound * 0.18, n),
 		smoothstep(0.84 - wound * 0.16, 0.93 - wound * 0.10, n2) * 0.9
 	) * step(0.01, wound);
-	// wet sheen: brighter glint on the patch edge that faces the camera
-	float wet = pow(ndv, 6.0) * 0.45;
-	vec3 blood = vec3(0.18, 0.015, 0.01) + vec3(0.38, 0.06, 0.04) * wet;
+	// v10.44: darker, drier wounds (the owner read the old bright glint as glowing), with a bruised rim round
+	// each patch so it reads as torn flesh, not paint: dried blood core, purple-brown bruise edge, faint wet glint
+	float wet = pow(ndv, 8.0) * 0.18;
+	float edge = clamp(patch * (1.0 - patch) * 4.0, 0.0, 1.0);
+	vec3 blood = vec3(0.13, 0.012, 0.01) + vec3(0.22, 0.03, 0.02) * wet;
+	vec3 bruise = vec3(0.16, 0.07, 0.10);
+	blood = mix(blood, bruise, edge * 0.6);
 	ALBEDO = mix(rim_color.rgb, blood, patch);
 	ALPHA = clamp(max(rim, patch * (0.62 + wound * 0.32)), 0.0, 0.9);
 }

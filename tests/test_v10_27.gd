@@ -6,9 +6,9 @@ func after_all():
 	HordeLook.enabled = true
 
 func test_version_is_10_27():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.43.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=53"))
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.43.0"'))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.44.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=54"))
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.44.0"'))
 
 func test_at_least_eight_distinct_walker_archetypes():
 	assert_gte(HordeLook.ARCHETYPES.size(), 8)
@@ -60,7 +60,7 @@ func test_grey_green_skins_and_consistent_cyan_eyes_magenta_rim():
 		assert_gte(c.g, c.r, "grey-green, never orange")
 	for ty in ["walker", "crawler", "sprinter", "brute", "bloater", "special", "courser", "warden"]:
 		assert_eq(HordeLook.eye_color(ty), HordeLook.EYE_CYAN, "%s cyan eyes" % ty)
-		assert_eq(HordeLook.rim_color(ty), HordeLook.RIM_MAGENTA, "%s magenta rim" % ty)
+		assert_eq(HordeLook.rim_color(ty), HordeLook.RIM_MAGENTA if ty == "special" else HordeLook.RIM_DUSK, "%s rim (v10.44: pink is the special's only)" % ty)
 	assert_gt(HordeLook.eye_energy("special"), HordeLook.eye_energy("walker"))
 	assert_gt(HordeLook.rim_strength("special"), HordeLook.rim_strength("walker"))
 
