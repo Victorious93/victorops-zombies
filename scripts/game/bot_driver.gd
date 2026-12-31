@@ -52,6 +52,8 @@ static func want_pickup(drop_dist: float, nearest_zombie: float) -> bool:
 ## v10.42: which armour pack the bot buys between rounds ("" for none): from round 3, when it has under
 ## half a light plate left and can keep ARMOR_SPARE points afterwards; the bigger vest once it can afford it.
 const ARMOR_SPARE := 700
+const BLOATER_FIRST := 8.0   ## v10.42: a visible bloater this close is shot before anything else
+const BLOATER_KEEP := 4.5    ## and the bot backs away from one inside this, out of its burst
 static func want_armor(armor: float, points: int, round_n: int) -> String:
 	if round_n < 3 or armor >= 25.0: return ""
 	if points >= int(ArmorState.PACKS.medium.cost) + ARMOR_SPARE: return "medium"
@@ -108,6 +110,13 @@ func _physics_process(dt: float) -> void:
 		var d: float = z.global_position.distance_to(p.global_position)
 		var c := OS.has_environment("VOZ_SIM_NOLOS") or game.shot_clear(p, eye0, z.global_position + Vector3(0, z.head_y() if not z.crawler else 0.35, 0), z)
 		if (c and not clear) or (c == clear and d < bd): bd = d; target = z; clear = c
+	# v10.42: with slow healing (v10.41) a bloater bursting at arm's length costs too much: shoot a visible
+	# bloater first while it is still a few metres off
+	for z in game.zombies:
+		if not is_instance_valid(z) or z.state == Zombie.State.DEAD or z.ztype != "bloater" or z == target: continue
+		var dz: float = z.global_position.distance_to(p.global_position)
+		if dz < BLOATER_FIRST and game.shot_clear(p, eye0, z.global_position + Vector3(0, z.head_y(), 0), z):
+			target = z; bd = dz; clear = true; break
 	gadget_cd -= dt
 	_gear(p, bd)
 	if target == null:
@@ -135,7 +144,7 @@ func _physics_process(dt: float) -> void:
 	var crowd := 0
 	for z in game.zombies:
 		if is_instance_valid(z) and z.state == Zombie.State.CHASE and z.global_position.distance_to(p.global_position) < 3.0: crowd += 1
-	if crowd >= 2 or (bd < 3.2 and not tearing and p.health < 70.0) or (bd < 1.6 and p.knife_cd > 0.0) or (tearing and bd < 3.0):
+	if crowd >= 2 or (target.ztype == "bloater" and bd < BLOATER_KEEP and not tearing) or (bd < 3.2 and not tearing and p.health < 70.0) or (bd < 1.6 and p.knife_cd > 0.0) or (tearing and bd < 3.0):
 		var away := (p.global_position - target.global_position); away.y = 0
 		var home := (Vector3(0, 0, 3) - p.global_position); home.y = 0
 		var go := (away.normalized() + home.normalized() * 0.6).normalized()
