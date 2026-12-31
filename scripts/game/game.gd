@@ -922,7 +922,7 @@ func shot_clear(p: Player, from: Vector3, to: Vector3, z: Zombie) -> bool:
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	return r.is_empty() or r.collider == z
 
-func hitscan(p: Player, origin: Vector3, dir: Vector3, w: WeaponDef) -> void:
+func hitscan(p: Player, origin: Vector3, dir: Vector3, w: WeaponDef, heard := {}) -> void:
 	var space := get_world_3d().direct_space_state
 	var exclude: Array[RID] = [p.get_rid()]
 	exclude.append_array(prop_box_rids())   # movement-only boxes; bullets use the mesh-accurate twins
@@ -947,14 +947,19 @@ func hitscan(p: Player, origin: Vector3, dir: Vector3, w: WeaponDef) -> void:
 			_pay(p, r.position + Vector3.UP * 0.3, before)
 			var armored := ZombieTypes.is_heavy(z.ztype) and not head and not z.exposed
 			hud.hitmarker(killed, head, armored)
-			sfx.play("hitmarker", -10, 1.25 if head else 1.0)
-			sfx.play("hit_tick_v6", -8 if killed else -12, 0.8 if killed else (1.2 if head else 1.0))
-			sfx.play_at(GunFeel.impact_sound(true, armored, false), r.position, -3, randf_range(0.9, 1.1))
-			var wisp := z.ztype == "wisp"   # v10.48: static, not flesh: sparks and a crackle instead of blood
-			if not wisp: sfx.play_at("thwack", r.position, -6, randf_range(0.9, 1.1))
-			if head: sfx.play("headshot_pop", -4 if killed else -9, randf_range(0.95, 1.08))
-			if killed: sfx.play("kill_confirm", -10)
-			if killed and not wisp: sfx.play("gore", -8, randf_range(0.9, 1.1))
+			var wisp := z.ztype == "wisp"
+			if Sfx.first_layer(heard, "impact"):
+				sfx.play("hit_tick_v6", -13, 1.2 if head else 1.0)
+				if armored or wisp:
+					sfx.play_at("impact_metal", r.position, -7)
+				else:
+					sfx.play_at("thwack", r.position, -5)
+			if head and not wisp and Sfx.first_layer(heard, "head"):
+				sfx.play("headshot_pop", -6 if killed else -9)
+			if killed and Sfx.first_layer(heard, "kill"):
+				sfx.play("kill_confirm", -12)
+			if killed and not wisp and not armored and Sfx.first_layer(heard, "gore"):
+				sfx.play("gore", -10)
 			# v7.12 fix: throttle mist for very fast guns so it can't stack into dark blobs
 			var now_ms := Time.get_ticks_msec()
 			if w.fire_interval >= 0.09 or now_ms - _blood_ms >= 120:
@@ -1544,9 +1549,16 @@ func _seal_pact() -> void:
 
 func bark(text: String) -> void:
 	hud.bark(text)
+	if text == Barks.RELOAD: character_line("reload")
+	elif text == Barks.DANGER: character_line("danger")
+
+func character_line(event: String) -> void:
+	var duration := sfx.speak(player.char_id, event)
+	if duration > 0.0: duck_music(duration)
 
 # ---------------------------------------------------------------- abilities
 func use_ability(p: Player) -> void:
+	if p.local: character_line("ability")
 	match p.cdef.ability:
 		"bass_drop":
 			var dmg := Characters.bass_damage(maxi(round, 1))

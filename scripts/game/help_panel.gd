@@ -47,6 +47,7 @@ static func settings_lines() -> Array:
 		"Extra guns — when this Settings toggle is on, the Mystery Crate can also roll %s." % _names(Weapons.EXTRA_IDS, Weapons.EXTRA_WONDER),
 		"Wall-buy loadout — Classic hangs %s. Swapped hangs %s. The wall signs change with the loadout; the Armory still picks which of the three starts in the diner." % [_names(WallBuys.guns(WallBuys.CLASSIC)), _names(WallBuys.guns(WallBuys.SWAPPED))],
 		"Frame limit (30 / 60 / Unlimited) and resolution scale (100% / 75% / 50%) apply immediately. Unlimited uses vsync. Resolution scale is the 3D render scale; Preset keeps the Low / Medium / High scale.",
+		"Combat audio — a shotgun blast gives one kill cue even when several pellets connect. Reload and danger text stays visible with or without recorded lines.",
 		"Audio driver is saved and applied on the next launch when the OS allows it; Android usually keeps the engine's built-in driver. Mix presets and an output-device list (when the OS provides one) are also in Settings.",
 		"Graphics — Low keeps the neon signs and barrel fires as glowing cards with no extra lights; Medium adds neon and fire light; High adds drifting ground fog and more embers.",
 		"Save log file writes a timestamped report (game log, FPS and frame times, device and renderer, current settings) to the app folder, and tries a copy in Downloads or Documents.",

@@ -3,6 +3,10 @@
 Living record of decisions, findings and progress. Update it with every meaningful change.
 (`README.md` is the player/developer manual and the status table; this file is for whoever changes the code next.)
 
+## Combat mix (unreleased)
+
+Player shares a fresh heard dictionary across a trigger pull. Hitscan gates sound layers only. ShotSounds keeps the previous sample per player and shifts pitch by family. Sfx.speak uses optional local character WAVs documented in README. Eight seconds between starts, danger bypasses the timer but never interrupts a line. No voice clips shipped here.
+
 ## Goal
 An original, offline, first-person round-based zombie game for Android (first-class) and desktop, in the
 spirit of the classic zombies modes: points, doors, wall guns, a Mystery Crate, tonics, an upgrade machine.

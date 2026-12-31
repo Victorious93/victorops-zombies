@@ -21,3 +21,17 @@ static func ids(model: String) -> Array:
 static func pick(model: String, roll: int) -> String:
 	var all := ids(model)
 	return all[posmod(roll, all.size())]
+
+## Keep the same number of random draws even during sustained fire.
+static func avoid_repeat(model: String, candidate: String, previous: String) -> String:
+	if candidate != previous: return candidate
+	var choices := ids(model)
+	return choices[(choices.find(candidate) + 1) % choices.size()]
+
+static func pitch_scale(model: String) -> float:
+	match model:
+		"smg": return 1.08
+		"shotgun": return 0.90
+		"lmg": return 0.94
+		"rifle": return 0.98
+	return 1.0
