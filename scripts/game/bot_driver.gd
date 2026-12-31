@@ -387,7 +387,8 @@ func _shop() -> void:
 		if p.loadout.slots[i].weapon.id != "sidearm" and p.loadout.current != i:
 			p.swap()
 	if want_locker(p.economy.points, game.round, _bag_full(p)):
-		game.personal_use(p, func(): game.use_tech_locker(p)); print("[sim] r%d tech locker -> bag %s" % [game.round, str(p.backpack.slots)])
+		var g: String = Backpack.GADGETS.keys()[game.rng.randi_range(0, Backpack.GADGETS.size() - 1)]
+		game.terminal_buy(p, "gadget:" + g); print("[sim] r%d terminal %s -> bag %s" % [game.round, g, str(p.backpack.slots)])
 	# v10.42: health now comes back slowly (v10.41), so a bot that only stands and shoots wears down; it buys
 	# armour between rounds like a player who has learned that, keeping enough back for ammo
 	var pack := want_armor(p.armor.value, p.economy.points, game.round)

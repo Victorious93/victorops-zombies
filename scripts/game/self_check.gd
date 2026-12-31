@@ -44,6 +44,7 @@ func _ready() -> void:
 	await _t_damage_and_pause()
 	await _t_touch()
 	await _t_diner_upper()
+	await _t_terminal()
 	await _t_coop()
 	await _t_death_and_restart()
 	print("[check] %d passed, %d failed" % [passes, fails])
@@ -725,6 +726,38 @@ func _t_diner_upper() -> void:
 	ok(other_ok, "a zombie stuck twice comes back through another window", first.name)
 	z.queue_free(); game.zombies.erase(z)
 	await frames(2)
+
+## v10.43: the Victor-Net terminal opens a buy wheel; it sells what you pick, and closes when you walk away.
+func _t_terminal() -> void:
+	ok(game.map.terminals.size() == 4, "four terminals replace the Tech Locker and the armour racks", str(game.map.terminals.size()))
+	var t: Node3D = game.map.terminals[0]
+	var at := t.to_global(Vector3(0, 1.0, -1.0))
+	pl.global_position = Vector3(at.x, 0.1, at.z); pl.velocity = Vector3.ZERO
+	var d := t.global_position - pl.global_position
+	pl.yaw = atan2(-d.x, -d.z)
+	await frames(3)
+	game._update_prompt()
+	ok(game.current_prompt.begins_with("Use the " + Terminal.NAME), "the terminal offers its menu", game.current_prompt)
+	game.player_use(pl, true, false)
+	await frames(2)
+	var m: TerminalMenu = game.terminal_menu
+	ok(is_instance_valid(m) and m.rows.size() == Backpack.GADGETS.size() + 4, "USE opens the buy wheel with gadgets, armour and plating", str(m.rows.size() if m else -1))
+	if not is_instance_valid(m): return
+	var start := m.pick
+	m.turn(1); m.turn(1)
+	ok(m.pick == Terminal.spin(start, 2, m.rows.size()), "the wheel turns one row a step")
+	var ai := -1
+	for i in m.rows.size(): if m.rows[i].id == "armor:light": ai = i
+	m.pick = ai
+	pl.armor.value = 0.0; pl.economy.points = 3000
+	m.buy()
+	ok(pl.armor.value > 0.0 and pl.economy.points == 3000 - int(ArmorState.PACKS.light.cost), "buying on the wheel charges once and fits the armour", "%d pts, %.0f armour" % [pl.economy.points, pl.armor.value])
+	game.player_use(pl, true, false)
+	ok(pl.economy.points == 3000 - int(ArmorState.PACKS.light.cost), "USE does nothing while the wheel is open")
+	pl.global_position += Vector3(0, 0, 4.5); await frames(3)
+	ok(not is_instance_valid(game.terminal_menu), "walking away closes the terminal")
+	pl.global_position = Vector3(0, 0.1, 3); pl.velocity = Vector3.ZERO; pl.armor.value = 0.0
+	await frames(3)
 
 # ---------------------------------------------------------------- death, records, restart
 # ---------------------------------------------------------------- v11.0 co-op M1 (one process, no network)

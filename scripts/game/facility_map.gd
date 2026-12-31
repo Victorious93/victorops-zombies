@@ -330,6 +330,7 @@ func _make_window(p: Vector2, along_x: bool, g: Dictionary, y := 0.0) -> void:
 
 ## v10.42: a steel balcony outside an upstairs window, at floor height, with a railing on three sides and
 ## two struts down to the ground. Upstairs zombies rise onto it, tear the boards and climb in like any other.
+var terminals: Array = []   ## v10.43
 const BALCONY_D := 2.8
 func _balcony(p: Vector2, along_x: bool, g: Dictionary) -> void:
 	var outv: Vector2 = g.out
@@ -1154,11 +1155,8 @@ func _place_machines() -> void:
 			func(pl): return game.perk_prompt(pl, pid),
 			func(pl): game.buy_perk(pl, pid))
 	_build_forge(Vector3(18, 0, -24.4))
-	# v7.13 Tech Locker: buy a random backpack gadget (no power needed)
-	var tl := _machine(Vector3(6.5, 0, 9.1), 0.0, Color(0.35, 0.6, 1.0), "Tech Locker", "bolt")
-	game.add_interactable(_front(tl), 2.2,
-		func(pl): return game.tech_locker_prompt(pl),
-		func(pl): game.use_tech_locker(pl))
+	# v10.43 Victor-Net terminal where the Tech Locker stood (gadgets work without power)
+	_terminal(Vector3(6.5, 0, 9.1), 0.0)
 	# the generator trailer in the Back Alley keeps its breaker box, now dead: the switch moved (v10.42)
 	var sw := Node3D.new(); sw.position = Vector3(3, 0, -24.3); add_child(sw)
 	box(Vector3(0.8, 1.2, 0.3), Vector3(0, 1.4, 0), mats.metal, true, 1, sw)
@@ -1199,9 +1197,10 @@ func _place_machines() -> void:
 	_wall_buy(order[1][0], Vector3(-9.75, 1.6, -20), PI / 2)
 	_wall_buy(order[2][0], Vector3(12.6, 1.6, 9.75), PI)
 	# Armor racks
-	_armor_rack("light", Vector3(-4, 0, -9.6), 0.0)
-	_armor_rack("medium", Vector3(25.6, 0, -4), -PI / 2)
-	_armor_rack("heavy", Vector3(13.6, 0, -25.6), 0.0)
+	# v10.43: the three armour racks became terminals too (same spots); each terminal sells everything
+	_terminal(Vector3(-4, 0, -9.6), PI)
+	_terminal(Vector3(25.6, 0, -4), PI / 2)
+	_terminal(Vector3(13.6, 0, -25.6), PI)
 	_annex_stations()
 
 ## v10 environmental cues for the power objective: a heavy cable runs from the diner's back door to
@@ -1459,17 +1458,29 @@ func _annex_stations() -> void:
 	pl3.shaded = false; pl3.modulate = Color(0.5, 1.0, 0.7); pl3.position = Vector3(0, 2.15, 0); pd.add_child(pl3)
 	game.add_interactable(pd.to_global(Vector3(0, 1.0, 1.4)), 2.0, func(pl): return game.reaper_prompt(pl), func(pl): game.buy_reaper(pl))
 
-func _armor_rack(pack_id: String, pos: Vector3, rot_y: float) -> void:
-	var p: Dictionary = ArmorState.PACKS[pack_id]
+## v10.43 Victor-Net terminal: a kiosk with a lit screen and a keyboard ledge. Front faces local -Z, like _machine.
+const TERMINAL_COL := Color(0.3, 0.95, 0.6)
+func _terminal(pos: Vector3, rot_y: float) -> Node3D:
 	var root := Node3D.new(); root.position = pos; root.rotation.y = rot_y; add_child(root)
-	box(Vector3(1.0, 1.6, 0.3), Vector3(0, 0.8, 0), mats.plate, true, 1, root)
-	box(Vector3(0.6, 0.7, 0.15), Vector3(0, 1.1, 0.2), _emit(Color(0.2, 0.9, 0.4), 0.8), false, 1, root)
-	var l := Label3D.new(); l.text = "%s\n+%d armor  %d" % [p.name, p.armor, p.cost]; l.font_size = 30; l.pixel_size = 0.004
-	l.outline_size = 8; l.shaded = false; l.position = Vector3(0, 1.85, 0.2); root.add_child(l)
-	var pid: String = pack_id
-	game.add_interactable(root.to_global(Vector3(0, 1.0, 1.0)), 2.0,
-		func(pl): return "%s (+%d armor): %d" % [p.name, p.armor, p.cost],
-		func(pl): game.buy_armor(pl, pid))
+	box(Vector3(1.0, 1.0, 0.7), Vector3(0, 0.5, 0), _pbr("metalplates006", Color(0.16, 0.18, 0.2), 0.9, 0.6), true, 1, root)
+	box(Vector3(1.04, 0.08, 0.5), Vector3(0, 1.02, -0.3), mats.trim, false, 1, root)   # keyboard ledge
+	var keys := _emit(TERMINAL_COL, 0.25); keys.albedo_color = Color(0.08, 0.1, 0.1)
+	box(Vector3(0.7, 0.03, 0.22), Vector3(0, 1.075, -0.35), keys, false, 1, root)
+	var head := Node3D.new(); head.position = Vector3(0, 1.55, -0.05); head.rotation.x = -0.18; root.add_child(head)
+	box(Vector3(0.95, 0.72, 0.35), Vector3.ZERO, mats.metal, false, 1, head)
+	var scr := _emit(TERMINAL_COL, 0.9); scr.albedo_color = Color(0.03, 0.12, 0.07)
+	box(Vector3(0.8, 0.56, 0.02), Vector3(0, 0.02, -0.18), scr, false, 1, head)
+	var txt := Label3D.new(); txt.text = "> GADGETS\n> ARMOUR\n> UPGRADES"; txt.font_size = 22; txt.pixel_size = 0.0035
+	txt.shaded = false; txt.modulate = TERMINAL_COL.lightened(0.3); txt.position = Vector3(0, 0.02, -0.2); txt.rotation.y = PI
+	txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; head.add_child(txt)
+	var l := Label3D.new(); l.text = "VICTOR-NET"; l.font_size = 36; l.pixel_size = 0.004; l.outline_size = 10; l.shaded = false
+	l.position = Vector3(0, 2.15, -0.1); l.rotation.y = PI; l.modulate = TERMINAL_COL.lightened(0.35); root.add_child(l)
+	var ml := OmniLight3D.new(); ml.light_color = TERMINAL_COL; ml.light_energy = 0.6; ml.omni_range = 2.6; ml.position = Vector3(0, 1.5, -0.9); root.add_child(ml)
+	neon.append([scr, 0.9, TERMINAL_COL])
+	var at := root.to_global(Vector3(0, 1.0, -1.0))
+	game.add_interactable(at, 2.2, func(pl): return game.terminal_prompt(pl), func(pl): game.open_terminal(pl, at))
+	terminals.append(root)
+	return root
 
 ## v7.9 power-on drama: lights come on in a wave out from the lever, each one sputtering
 ## (on-off-on) before it holds. Delay grows with distance and is capped so the wave stays short.

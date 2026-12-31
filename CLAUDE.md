@@ -60,6 +60,10 @@ compatibility build. Its ideas are ported here as original content.
 - In a Wi-Fi match: no tree pause, no slow motion, no tutorial, no auto-pause; Restart returns to the menu. `_pay` now pops points only for the local player (a teammate's pop was on the wrong screen since M1).
 - CI: `tools/net_sim.sh` runs `--sim=10 --net-host --speed=3` and `--sim=10 --net-join=127.0.0.1 --speed=3`, knocks the joining player down in rounds 2 (revived) and 4 (bleeds out, back next round) via `VOZ_NET_DOWNS`, compares every zombie's look and the map seed on both sides (`VOZ_NET_LOOKS`), and checks traffic against section 4. `--speed` keeps the physics step at 1/60 s.
 
+## v10.43 notes
+
+- Victor-Net terminal (owner, 2026-12-30: replace the Tech Locker and that kind of machine with a computer and a roll dial; also armour upgrades). `FacilityMap._terminal` builds a kiosk where the Tech Locker and the three armour racks stood (`map.terminals`, 4). USE opens `TerminalMenu` (a Control on the HUD, this phone only): a wheel of `Terminal.items` (each gadget by name at the old locker price, the three armour packs, the next Vault Plating tier, which needs power). Drag or mouse-wheel turns it, tap the middle row or BUY to buy, X / Esc or walking `WALK_AWAY` m closes it. Buys go through `game.terminal_buy` -> `personal_use`, so a joining phone pays the host as before. While it is open the use prompt is hidden and `player_use` does nothing. The Annex Vault Plating station is unchanged. Bots buy gadgets with `terminal_buy` too.
+
 ## v10.42 notes
 
 - Upstairs windows (owner, 2026-12-30: no zombies coming in upstairs). Wall gap kind `upper_window` in `FacilityMap`: diner `w_up_w` (west) and `w_up_n` (north), both in Facility.WINDOWS area "intake" so they are live from round 1. Each has a `BALCONY_D` 2.8 m deck with railings; zombies spawn on the deck (`WindowBarricade.spawn_out` / `spawn_spread`) and tear and vault in like downstairs. The self-check's spawn-lane test uses the narrower balcony spread.
