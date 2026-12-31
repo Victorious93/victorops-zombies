@@ -155,7 +155,23 @@ func _respawn_spectators() -> void:
 	for p in players:
 		if not is_instance_valid(p) or not p.spectating: continue
 		var mate := spectate_target(p)
-		p.respawn((mate.global_position + Vector3(0.8, 0.0, 0.0)) if mate else Vector3(0, 0.1, 3))
+		p.respawn(respawn_spot(mate.global_position) if mate else Vector3(0, 0.1, 3))
+## v10.46: where a spectator comes back next to its teammate. It used to be the teammate's spot plus 0.8 m
+## along x, which could be inside the staircase (a bot game found a player stuck in the stairs, with a zombie
+## pacing on the steps above). Now the first of a ring of spots that lies on open, walkable floor on the
+## same level; the teammate's own spot if none does.
+const RESPAWN_RING := [Vector3(0.8, 0, 0), Vector3(-0.8, 0, 0), Vector3(0, 0, 0.8), Vector3(0, 0, -0.8),
+	Vector3(1.2, 0, 1.2), Vector3(-1.2, 0, 1.2), Vector3(1.2, 0, -1.2), Vector3(-1.2, 0, -1.2)]
+func respawn_spot(near: Vector3) -> Vector3:
+	var nav := map.get_navigation_map() if map else RID()
+	for off in RESPAWN_RING:
+		var want: Vector3 = near + off
+		if not nav.is_valid(): return want
+		var c := NavigationServer3D.map_get_closest_point(nav, want)
+		if Vector2(c.x - want.x, c.z - want.z).length() < 0.25 and absf(c.y - near.y) < 0.9:
+			return Vector3(want.x, near.y + 0.1, want.z)
+	return near + Vector3(0, 0.1, 0)
+
 # ------------------------------------------------------------------ v10.34 co-op M2 (Wi-Fi), called by NetSession
 ## Someone on another phone: no camera, HUD or device input here; their moves (host) or the host's
 ## snapshots (joining phone) place them.

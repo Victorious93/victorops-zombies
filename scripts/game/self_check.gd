@@ -725,6 +725,10 @@ func _t_diner_upper() -> void:
 	var other_ok := true
 	for i in 8: if game.respawn_window_for(z) == first: other_ok = false
 	ok(other_ok, "a zombie stuck twice comes back through another window", first.name)
+	# v10.46: a spectator never comes back inside the stairs beside its teammate
+	var foot := Vector3(-5.5 - 1.2, 0.0, 0.3)   # next to the west staircase, which is 0.8 m to the right
+	var spot := game.respawn_spot(foot)
+	ok(not (absf(spot.x - (-5.5)) < 0.8 and spot.z < 3.0 and spot.z > -3.0), "a respawn next to the stairs lands on open floor", str(spot))
 	z.queue_free(); game.zombies.erase(z)
 	await frames(2)
 

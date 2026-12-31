@@ -1420,6 +1420,8 @@ var chase_watch := ProgressWatch.make(1.5, 1e9, CHASE_GIVE_UP)
 ## different window, so a spot it cannot get past does not catch it again and again (a CI stall: 30 re-entries
 ## through the same west window, stopped at the same stair corner each time).
 var stuck_in_row := 0
+const STACKED_GIVE_UP := 8.0
+var stacked_t := 0.0
 func _unstick(dt: float, goal: Vector3) -> void:
 	if game and game.has_method("in_dome") and game.in_dome(goal):   # v10.46: waiting at a Haven Dome is not being stuck
 		watch.reset(); chase_watch.reset(); last_pos = global_position; return
@@ -1430,6 +1432,14 @@ func _unstick(dt: float, goal: Vector3) -> void:
 	var d := _flat_dist(goal)
 	if state == State.CHASE and moved > speed * dt * 0.6 and watch.since < ProgressWatch.SIDESTEP: watch.since = maxf(0.0, watch.since - dt)
 	var verdict := watch.update(d, dt)
+	# v10.46: right above or below its target (on the stairs over someone standing under them) it can neither
+	# reach nor give up, because it is already "close": after STACKED_GIVE_UP s like that it re-enters too
+	var dy := absf(goal.y - global_position.y)
+	if state == State.CHASE and d < 1.2 and dy > 0.5 and dy < 2.8:
+		stacked_t += dt
+		if stacked_t > STACKED_GIVE_UP: verdict = "respawn"; stacked_t = 0.0
+	else:
+		stacked_t = 0.0
 	if state == State.CHASE:
 		var other_floor := absf(goal.y - global_position.y) > 1.6   # e.g. on the upper floor right above you
 		if d < CHASE_FAR and not other_floor: chase_watch.reset()
