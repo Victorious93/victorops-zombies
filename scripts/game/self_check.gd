@@ -45,6 +45,7 @@ func _ready() -> void:
 	await _t_touch()
 	await _t_diner_upper()
 	await _t_terminal()
+	await _t_dome()
 	await _t_coop()
 	await _t_death_and_restart()
 	print("[check] %d passed, %d failed" % [passes, fails])
@@ -758,6 +759,29 @@ func _t_terminal() -> void:
 	ok(not is_instance_valid(game.terminal_menu), "walking away closes the terminal")
 	pl.global_position = Vector3(0, 0.1, 3); pl.velocity = Vector3.ZERO; pl.armor.value = 0.0
 	await frames(3)
+
+## v10.46: the Haven Dome keeps zombies out, stops damage, heals, and is gone after its time.
+func _t_dome() -> void:
+	pl.global_position = Vector3(0, 0.1, 3); pl.velocity = Vector3.ZERO
+	await frames(3)
+	pl.backpack = Backpack.new(); game.give_gadget(pl, "aegis")
+	game.use_gadget(pl, pl.backpack.slot_of("aegis"))
+	ok(game.domes.size() == 1, "throwing the Haven Dome puts one down", str(game.domes.size()))
+	if game.domes.is_empty(): return
+	var z := game.spawn_zombie("w_west", "walker")
+	await frames(2)
+	z.global_position = pl.global_position + Vector3(0.8, 0, 0); z.state = Zombie.State.CHASE; z.model.position.y = 0.0
+	await frames(3)
+	ok(HavenDome.flat(z.global_position, game.domes[0].d.at) >= HavenDome.RADIUS, "a zombie inside is pushed out to the edge", str(HavenDome.flat(z.global_position, game.domes[0].d.at)))
+	pl.since_hit = 99.0; pl.health = 30.0
+	pl.take_damage(45.0, z.global_position)
+	ok(pl.health >= 30.0 and not pl.is_downed, "nothing hurts you under the dome", "%.0f" % pl.health)
+	await frames(60)
+	ok(pl.health > 40.0, "standing in it heals you", "%.0f" % pl.health)
+	z.queue_free(); game.zombies.erase(z)
+	await frames(int(HavenDome.TIME * 60.0) + 10)
+	ok(game.domes.is_empty(), "the dome is gone after its time")
+	pl.health = pl.max_health
 
 # ---------------------------------------------------------------- death, records, restart
 # ---------------------------------------------------------------- v11.0 co-op M1 (one process, no network)

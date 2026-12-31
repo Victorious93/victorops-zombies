@@ -46,7 +46,7 @@ func test_backpack_slots_stack_and_full() -> void:
 	assert_eq(b.add("sentry"), 1, "stack of 2 spills into the next slot")
 	assert_eq(b.add("aegis"), 2)
 	assert_eq(b.add("pulse"), -1, "bag full")
-	assert_eq(b.add("aegis"), 2); assert_eq(b.add("aegis"), -1)
+	assert_eq(b.add("aegis"), -1, "v10.46: one Haven Dome at a time")
 	assert_true(b.is_full_for("pulse"))
 
 func test_backpack_use_consumes() -> void:

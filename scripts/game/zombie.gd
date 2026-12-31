@@ -1421,6 +1421,8 @@ var chase_watch := ProgressWatch.make(1.5, 1e9, CHASE_GIVE_UP)
 ## through the same west window, stopped at the same stair corner each time).
 var stuck_in_row := 0
 func _unstick(dt: float, goal: Vector3) -> void:
+	if game and game.has_method("in_dome") and game.in_dome(goal):   # v10.46: waiting at a Haven Dome is not being stuck
+		watch.reset(); chase_watch.reset(); last_pos = global_position; return
 	# chasing a player who is moving around isn't "stuck" just because distance doesn't shrink:
 	# measure progress toward the goal, but count actual movement as progress too.
 	var moved := global_position.distance_to(last_pos)

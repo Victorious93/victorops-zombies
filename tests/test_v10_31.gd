@@ -5,8 +5,8 @@ const TALLY := Rect2(24, 14, 230, 90)        ## painted tally + its frame stroke
 const HP_PLATE := Rect2(28, 140, 392, 36)    ## health bar + the "100 HP" plate on touch
 
 func test_version_is_10_31():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.45.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=55"))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.46.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=56"))
 
 func _circle_hits(c: Vector2, r: float, rect: Rect2) -> bool:
 	var q := Vector2(clampf(c.x, rect.position.x, rect.end.x), clampf(c.y, rect.position.y, rect.end.y))

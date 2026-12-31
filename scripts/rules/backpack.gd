@@ -5,9 +5,12 @@ extends RefCounted
 
 const SLOTS := 3
 const STACK := 2
+## v10.46: the owner wanted the force field to be one you carry at a time.
+const STACK_FOR := {"aegis": 1}
+static func stack_of(gid: String) -> int: return int(STACK_FOR.get(gid, STACK))
 const GADGETS := {
 	"sentry": {"name": "Sentry Pod", "desc": "Auto-turret, 20 s", "color": Color(1.0, 0.6, 0.2), "icon": "Ψ"},
-	"aegis": {"name": "Aegis Bubble", "desc": "Blocks hits for 8 s", "color": Color(0.4, 0.8, 1.0), "icon": "◎"},
+	"aegis": {"name": "Haven Dome", "desc": "Keeps zombies out and heals you, 10 s", "color": Color(0.35, 1.0, 0.65), "icon": "◠"},   # v10.46: replaced the Aegis Bubble (same id, so saves and co-op keep working)
 	"pulse": {"name": "Pulse Charge", "desc": "EMP: stuns and slows", "color": Color(0.35, 0.6, 1.0), "icon": "ϟ"},
 }
 ## Gadget tuning (pure numbers, used by game.gd and the tests).
@@ -36,14 +39,16 @@ func _init() -> void:
 	for i in SLOTS: slots.append({})
 
 func is_full_for(gid: String) -> bool:
+	if STACK_FOR.has(gid) and count(gid) >= stack_of(gid): return true   # v10.46: one Haven Dome at a time
 	for s in slots:
-		if s.is_empty() or (s.id == gid and s.count < STACK): return false
+		if s.is_empty() or (s.id == gid and s.count < stack_of(gid)): return false
 	return true
 
 ## Returns the slot index the gadget went into, or -1 when the bag is full.
 func add(gid: String) -> int:
+	if is_full_for(gid): return -1
 	for i in slots.size():
-		if not slots[i].is_empty() and slots[i].id == gid and slots[i].count < STACK:
+		if not slots[i].is_empty() and slots[i].id == gid and slots[i].count < stack_of(gid):
 			slots[i].count += 1; return i
 	for i in slots.size():
 		if slots[i].is_empty():

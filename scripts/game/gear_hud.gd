@@ -59,5 +59,7 @@ func _draw() -> void:
 			if s.count > 1: draw_string(f, rr.position + Vector2(36, 56), "x%d" % s.count, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 		draw_string(f, rr.position + Vector2(4, 14), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.7, 0.8, 0.9, 0.7))
 	var g = game
-	if g.aegis.up():
-		draw_string(f, o + Vector2(0, -12), "AEGIS %.0fs · %d hits" % [g.aegis.time_left, g.aegis.hits_left], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.5, 0.85, 1.0))
+	for e in g.domes:   # v10.46: the Haven Dome you stand under, with its time left
+		if is_instance_valid(g.player) and e.d.covers(g.player.global_position):
+			draw_string(f, o + Vector2(0, -12), "HAVEN DOME %.0fs · healing" % e.d.time_left, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.45, 1.0, 0.7))
+			break

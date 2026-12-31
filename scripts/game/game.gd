@@ -378,7 +378,7 @@ func net_effect(id: int, kind: int, at: Vector3) -> bool:
 	match kind:
 		NetCodec.Fx.PULSE: emp_blast(at)
 		NetCodec.Fx.FORTIFY: _fortify(p)
-		NetCodec.Fx.AEGIS: p.net_aegis.start()
+		NetCodec.Fx.AEGIS: raise_dome(at)
 	return true
 
 ## Joining phone: an Upgrade Pak or gadget case the host dropped, and who took it.
@@ -1900,8 +1900,8 @@ func use_gadget(p: Player, slot := -1) -> void:
 	match id:
 		"sentry": deploy_sentry(p.global_position + fwd * 2.6)
 		"aegis":
-			raise_aegis()
-			if net_client(): net.send_effect(NetCodec.Fx.AEGIS, p.global_position)   # v10.38: the host's copy is shielded too
+			raise_dome(p.global_position)
+			if net_client(): net.send_effect(NetCodec.Fx.AEGIS, p.global_position)   # v10.46: the host runs the real dome
 		"pulse":
 			emp_blast(p.global_position + fwd * 3.0)
 			if net_client(): net.send_effect(NetCodec.Fx.PULSE, p.global_position + fwd * 3.0)   # v10.38: stuns the host's zombies
@@ -1916,33 +1916,67 @@ func deploy_sentry(at: Vector3) -> Dictionary:
 	sfx.play_at("turret_deploy_v13", root.global_position, 0)
 	return e
 
-func raise_aegis() -> void:
-	aegis.start(); sfx.play("shield_up_v13", 0); hud.pickup_flash(Color(0.4, 0.8, 1.0))
-	if player:
-		var old := player.get_node_or_null("AegisDome")
-		if old: old.queue_free()
-		var dome := MeshInstance3D.new(); dome.name = "AegisDome"; var sm := SphereMesh.new(); sm.radius = 1.1; sm.height = 2.2
-		var m := StandardMaterial3D.new(); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(0.4, 0.8, 1.0, 0.12)
-		m.emission_enabled = true; m.emission = Color(0.3, 0.7, 1.0); m.emission_energy_multiplier = 0.6; m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		dome.mesh = sm; dome.material_override = m; dome.position.y = 0.9; player.add_child(dome)
+## v10.46 Haven Dome (replaces the Aegis Bubble; gadget id "aegis"). raise_dome puts one down where the player
+## stands. On the host (and solo) it keeps zombies out, stops all damage to anyone inside and heals them; a
+## joining phone shows its own dome and the host runs the real one from its EFFECT. The host also sends its
+## domes to the joining phones so everyone sees every dome.
+var domes: Array = []   ## each {d: HavenDome, node: Node3D, mat: ShaderMaterial}
 
-## Damage after the Aegis Bubble (0 while it holds). v10.38: the shield is the local player's; a player on
-## another phone has their own (`Player.net_aegis`, raised by their EFFECT), and bot teammates have none.
+func raise_dome(at: Vector3, tell := true) -> Dictionary:
+	for e in domes:   # the same dome arriving twice (a joining phone's own, then the host's copy of it)
+		if HavenDome.flat(e.d.at, at) < 0.6 and e.d.time_left > HavenDome.TIME - 1.0: return e
+	var d := HavenDome.new(Vector3(at.x, at.y, at.z))
+	var root := Node3D.new(); root.name = "HavenDome"; add_child(root); root.global_position = Vector3(at.x, at.y, at.z)
+	var mi := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = HavenDome.RADIUS; sm.height = HavenDome.RADIUS * 2.0
+	sm.radial_segments = 32; sm.rings = 16; mi.mesh = sm
+	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/haven_dome.gdshader"); mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(mi)
+	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = HavenDome.RADIUS - 0.06; tm.outer_radius = HavenDome.RADIUS
+	ring.mesh = tm; ring.scale = Vector3(1, 0.3, 1); ring.position.y = 0.03
+	var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rm.albedo_color = Color(0.45, 1.0, 0.7)
+	ring.material_override = rm; root.add_child(ring)
+	var l := OmniLight3D.new(); l.light_color = Color(0.4, 1.0, 0.65); l.light_energy = 1.4; l.omni_range = HavenDome.RADIUS + 1.5
+	l.position.y = 1.6; l.shadow_enabled = false; root.add_child(l)
+	var e := {d = d, node = root, mat = mat, light = l}
+	domes.append(e)
+	if sfx: sfx.play_at("shield_up_v13", at + Vector3.UP, 2)
+	if hud: hud.pickup_flash(Color(0.35, 1.0, 0.65))
+	if tell and net_host(): net.send_effect_to_all(NetCodec.Fx.AEGIS, at)
+	return e
+
+## True while p stands under a dome (nothing hurts them there).
+func in_dome(pos: Vector3) -> bool:
+	for e in domes:
+		if e.d.covers(pos): return true
+	return false
+
+func _update_domes(dt: float) -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	for e in domes.duplicate():
+		var d: HavenDome = e.d
+		var ended := d.update(dt)
+		var a := d.alpha(t)
+		(e.mat as ShaderMaterial).set_shader_parameter("strength", a)
+		e.light.light_energy = 1.4 * a
+		if ended:
+			if sfx: sfx.play_at("shield_down_v13", d.at + Vector3.UP, -2)
+			e.node.queue_free(); domes.erase(e); continue
+		if net_client(): continue   # the host keeps zombies out and heals; this phone only shows the dome
+		for q in players:
+			if is_instance_valid(q) and not q.is_downed and not q.spectating and d.covers(q.global_position):
+				q.health = minf(q.max_health, q.health + HavenDome.HEAL * dt)
+		for z in zombies:
+			if not is_instance_valid(z) or z.state == Zombie.State.DEAD: continue
+			if z.state != Zombie.State.CHASE: continue
+			var to := d.push_out(z.global_position)
+			if to != z.global_position: z.global_position = to
+
+## Damage after the Haven Dome: nothing reaches a player who stands under one.
 func aegis_filter(d: float, p = null) -> float:
-	if p != null and p != player:
-		if not p.net_driven or not p.net_aegis.up() or d <= 0.0: return d
-		return p.net_aegis.absorb(d)
-	if not aegis.up() or d <= 0.0: return d
-	var out := aegis.absorb(d)
-	if sfx: sfx.play("shield_hit_v13", -4, randf_range(0.95, 1.05))
-	if not aegis.up(): _drop_aegis()
-	return out
-
-func _drop_aegis() -> void:
-	aegis.time_left = 0.0
-	if sfx: sfx.play("shield_down_v13", -2)
-	if player and player.get_node_or_null("AegisDome"): player.get_node("AegisDome").queue_free()
+	var who = p if p != null else player
+	if d > 0.0 and who != null and in_dome(who.global_position):
+		return 0.0
+	return d
 
 ## EMP: zombies within PULSE_RADIUS are stunned, then slowed. Returns how many were hit.
 func emp_blast(at: Vector3) -> int:
@@ -1977,9 +2011,7 @@ func _update_gear(dt: float) -> void:
 	elif paks.warning():
 		var sec := ceili(paks.time_left)
 		if sec != _pak_warn_s: _pak_warn_s = sec; sfx.play("pak_warn_v13", -6)
-	if aegis.update(dt): _drop_aegis()
-	for q in players:
-		if q != player and q.net_driven: q.net_aegis.update(dt)
+	_update_domes(dt)
 	for e in sentries.duplicate(): _tick_sentry(e, dt)
 	for d in gear_drops.duplicate():
 		d.life -= dt

@@ -2,9 +2,9 @@ extends GutTest
 ## v10.30: human walkers drop to the procedural crawl after a leg shot.
 
 func test_version_is_10_30():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.45.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=55"))
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.45.0"'))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.46.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=56"))
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains('version/name="10.46.0"'))
 
 func test_humans_can_crawl():
 	for v in ["human_m", "human_f"]:

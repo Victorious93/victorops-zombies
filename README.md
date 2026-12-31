@@ -59,6 +59,10 @@ Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Re
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
+## Status (v10.46.0 — Haven Dome)
+
+**v10.46:** The Aegis Bubble is now the Haven Dome. Throw it down and a green force field forms over you for 10 seconds: zombies can't get inside, nothing hurts you while you stand in it, and you heal fast (from nearly dead to full before it ends). You can carry one at a time. In co-op, both phones see every dome and it protects whoever stands in it. Not tried on a phone yet. Version **10.46.0** (code 56). Built on v10.45.
+
 ## Status (v10.45.0 — recorded sounds)
 
 **v10.45:** Most sound effects are now real recordings instead of sounds made by code: footsteps, shell casings hitting the floor, bullets and the knife hitting flesh, headshots and gore, the reload, the zombies' groans and attack calls, and a heavy lever for the main breaker. They come from Meta's free "Oculus Audio Pack 01" (CC BY 4.0), credited in How to play > Credits. The gunshots are still made by code for now. Not tried on a phone yet. Version **10.45.0** (code 55). Built on v10.44.

@@ -347,7 +347,7 @@ func _gear(p: Player, nearest: float) -> void:
 		if d < SENTRY_NEAR and z.state == Zombie.State.CHASE: chasing_10 += 1
 	var bag := {}
 	for g in Backpack.GADGETS: bag[g] = p.backpack.count(g)
-	var g := pick_gadget(bag, p.health, near_25, within_5, chasing_10, game.aegis.up(), game.sentries.size())
+	var g := pick_gadget(bag, p.health, near_25, within_5, chasing_10, game.in_dome(p.global_position), game.sentries.size())
 	if g == "": return
 	game.use_gadget(p, p.backpack.slot_of(g)); gadget_cd = 1.5
 	print("[sim] r%d used %s (hp %.0f, near %d/%d/%d)" % [game.round, g, p.health, near_25, within_5, chasing_10])

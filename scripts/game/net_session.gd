@@ -492,6 +492,11 @@ func send_effect(kind: int, at: Vector3) -> void:
 	stats.effects_sent = int(stats.get("effects_sent", 0)) + 1
 	_send(1, NetCodec.effect(kind, at), true)
 
+## v10.46 host: tell every joining phone about an effect it should show (a Haven Dome).
+func send_effect_to_all(kind: int, at: Vector3) -> void:
+	if not started or not is_host(): return
+	_broadcast(NetCodec.effect(kind, at), true)
+
 func send_drop(did: int, power_id: String, at: Vector3) -> void:
 	_broadcast(NetCodec.drop(did, power_id, at), true)
 
@@ -557,6 +562,9 @@ func _client_handle(_from: int, d: Dictionary) -> void:
 			if game: stats.gear_drops = int(stats.get("gear_drops", 0)) + 1; game.net_gear_drop(d.gid, d.kind, d.id, d.pos)
 		NetCodec.T.GEAR_PICKUP:
 			if game: game.net_gear_pickup(d.gid, d.taker)
+		NetCodec.T.EFFECT:   # v10.46: a Haven Dome the host put down (its own, or one it runs for a joining phone)
+			if game and d.kind == NetCodec.Fx.AEGIS:
+				stats.domes_seen = int(stats.get("domes_seen", 0)) + 1; game.raise_dome(d.pos, false)
 		NetCodec.T.LEFT:
 			if game: game.net_player_left(d.id)
 		NetCodec.T.END:
