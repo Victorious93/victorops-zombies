@@ -303,7 +303,7 @@ func _instrument(p: Player, dt: float) -> void:
 			Zombie.State.CHASE:
 				if d < 4.0: chase4 += 1
 				if d < 8.0: chase8 += 1
-		if z.ztype == "courser" and z.state == Zombie.State.CHASE and d < 8.0: cour += 1
+		if ZombieTypes.is_beast(z.ztype) and z.state == Zombie.State.CHASE and d < 8.0: cour += 1
 	inst.alive_peak = maxi(int(inst.get("alive_peak", 0)), alive)
 	inst.vault_peak = maxi(int(inst.get("vault_peak", 0)), vault)
 	inst.vault_s = float(inst.get("vault_s", 0.0)) + vault * dt

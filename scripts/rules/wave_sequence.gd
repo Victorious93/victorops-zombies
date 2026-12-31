@@ -1,12 +1,15 @@
 class_name WaveSequence
 ## v10.4 classic round-based wave sequence (original rules, no third-party content).
-## Special rounds arrive every 4-6 rounds as a Nightcourser pack, and never replace a Brute or Warden round.
+## Special rounds arrive every 4-6 rounds, and never replace a Brute or Warden round.
+## v10.48 (owner, 2026-12-30: something that is not a pack of dogs on those rounds): the special round is now a
+## Static Storm of Static Wisps, floating knots of crackling static. The Nightcourser stays in the code (old
+## tests and captures) but no longer comes.
 
-const PACK_TYPE := "courser"
-const PACK_NAME := "Nightcourser"
-const PACK_BANNER := "NIGHTCOURSER PACK"
+const PACK_TYPE := "wisp"
+const PACK_NAME := "Static Wisp"
+const PACK_BANNER := "STATIC STORM"
 const PACK_DROP := "restock"   ## max-ammo-style refill (existing original drop)
-const PACK_HINT := "NIGHTCOURSER PACK  ·  fast original pack creatures  ·  clear them for a guaranteed RESTOCK"
+const PACK_HINT := "STATIC STORM  ·  Static Wisps drift in and shock you up close  ·  shoot the bright core  ·  clear them for a guaranteed RESTOCK"
 const FIRST_SPECIAL := 5
 const GAP_PREF := 5
 const GAP_MIN := 4

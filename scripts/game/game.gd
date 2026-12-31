@@ -950,14 +950,17 @@ func hitscan(p: Player, origin: Vector3, dir: Vector3, w: WeaponDef) -> void:
 			sfx.play("hitmarker", -10, 1.25 if head else 1.0)
 			sfx.play("hit_tick_v6", -8 if killed else -12, 0.8 if killed else (1.2 if head else 1.0))
 			sfx.play_at(GunFeel.impact_sound(true, armored, false), r.position, -3, randf_range(0.9, 1.1))
-			sfx.play_at("thwack", r.position, -6, randf_range(0.9, 1.1))
+			var wisp := z.ztype == "wisp"   # v10.48: static, not flesh: sparks and a crackle instead of blood
+			if not wisp: sfx.play_at("thwack", r.position, -6, randf_range(0.9, 1.1))
 			if head: sfx.play("headshot_pop", -4 if killed else -9, randf_range(0.95, 1.08))
 			if killed: sfx.play("kill_confirm", -10)
-			if killed: sfx.play("gore", -8, randf_range(0.9, 1.1))
+			if killed and not wisp: sfx.play("gore", -8, randf_range(0.9, 1.1))
 			# v7.12 fix: throttle mist for very fast guns so it can't stack into dark blobs
 			var now_ms := Time.get_ticks_msec()
 			if w.fire_interval >= 0.09 or now_ms - _blood_ms >= 120:
-				_blood_ms = now_ms; fx.blood_hit(r.position, dir)
+				_blood_ms = now_ms
+				if wisp: fx.sparks(r.position, -dir, WispModel.GLOW, 8, 0.18, 4.0)
+				else: fx.blood_hit(r.position, dir)
 			if w.splash > 0.0: _splash(p, r.position, w, z)
 			if not net_client(): _alt_ammo(p, z, w, dmg, killed)
 			if pierce > 0:

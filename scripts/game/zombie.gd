@@ -123,6 +123,8 @@ func setup(p_game, p_window: WindowBarricade, round: int, p_type := "walker") ->
 			runner = gait != Gait.Tier.WALK; speed *= 1.15; lean = 0.25; voice_pitch *= 1.15
 		"courser":
 			runner = true; speed = Rounds.RUN_SPEED * randf_range(0.95, 1.08); lean = 0.4; voice_pitch *= 1.45; drop_in = true
+		"wisp":   # v10.48: glides rather than runs, a touch slower than a courser; drifts down into the yard
+			runner = true; speed = Rounds.RUN_SPEED * randf_range(0.78, 0.9); lean = 0.0; voice_pitch = randf_range(0.85, 1.25); drop_in = true
 	outfit = pick_outfit(ztype, randi())   # v7.5: fitted per variant
 	if HordeLook.uses_archetype(ztype) and archetype == "":
 		archetype = HordeLook.pick_archetype("", randi())
@@ -141,11 +143,14 @@ func _ready() -> void:
 	agent.radius = 0.4; agent.height = 1.8
 	add_child(agent)
 	var ch := HEIGHT * randf_range(0.94, 1.06); set_meta("char_h", ch)
-	var c: Array = CourserModel.build() if ztype == "courser" else ModelLib.character(variant, ch)
+	var c: Array = CourserModel.build() if ztype == "courser" else (WispModel.build() if ztype == "wisp" else ModelLib.character(variant, ch))
 	model = c[0]; ap = c[1]
 	if ztype == "courser":
 		cap.radius = 0.28; cap.height = ZombieTypes.COURSER_BODY_H; shape.position.y = ZombieTypes.COURSER_BODY_H * 0.5
 		agent.radius = 0.28; agent.height = 0.7
+	elif ztype == "wisp":   # v10.48: the hit capsule floats round the core; it still walks the navmesh like the rest
+		cap.radius = 0.3; cap.height = ZombieTypes.WISP_BODY_H; shape.position.y = ZombieTypes.WISP_CORE_Y
+		agent.radius = 0.3; agent.height = 1.6
 	var td: Dictionary = ZombieTypes.ALL[ztype]
 	var sc: float = td.scale
 	var arch_sc := HordeLook.archetype_scale(archetype) if (HordeLook.enabled and HordeLook.uses_archetype(ztype) and archetype != "") else Vector3.ONE
@@ -199,7 +204,7 @@ func _ready() -> void:
 	if ztype == "crawler" and can_crawl(): _become_crawler(true)
 	if zpose and has_hat(): zpose.head_twitch = 0.3   # hatted heads twitch less so caps stay seated
 	if pre_maimed: _maim_silently()
-	if ztype != "courser" and UndeadLook.missing_jaw(randf()): _missing_jaw()
+	if not ZombieTypes.is_beast(ztype) and UndeadLook.missing_jaw(randf()): _missing_jaw()
 	t = 0.9; groan_cd = randf_range(1, 6)
 	if drop_in:
 		# climbs over the yard wall: appears on top, drops down with a thud
@@ -387,7 +392,7 @@ static func _dress_mat(key: String) -> StandardMaterial3D:
 
 ## Type silhouettes: brute dark-navy armoured plates + glowing weak head, bloater pustules, glowing special accents.
 func _dress() -> void:
-	if ztype in ["walker", "sprinter", "crawler", "courser"]: return
+	if ztype in ["walker", "sprinter", "crawler", "courser", "wisp"]: return
 	var root := model
 	var inv := Vector3.ONE
 	if skel: var gs := skel.global_transform.basis.get_scale(); inv = Vector3(1.0 / gs.x, 1.0 / gs.y, 1.0 / gs.z)
@@ -699,11 +704,12 @@ func _climb_cue(ph: String) -> void:
 			game.sfx.play_at("climb_v6", window.center(), -4, randf_range(0.9, 1.1))
 		"perch":
 			_play("Idle" if anims.has("Idle") else "Walk", 0.2)
-			game.sfx.play_at(UndeadEntry.attack_sound(randi()), window.center(), -6, voice_pitch)
+			game.sfx.play_at(_attack_sfx(), window.center(), -6, voice_pitch)
 		"land":
 			_play("Run" if (runner and anims.has("Run")) else ("Walk" if anims.has("Walk") else "Idle"), 0.15)
-			game.sfx.play_at("land_thud", global_position, -5, randf_range(0.8, 1.0))
-			game.fx.dirt_burst(global_position)
+			if ztype != "wisp":
+				game.sfx.play_at("land_thud", global_position, -5, randf_range(0.8, 1.0))
+				game.fx.dirt_burst(global_position)
 
 ## v11.0 co-op: whom to chase. Solo: always the local player. Co-op: the nearest standing player
 ## (Coop.pick_target), re-picked every Coop.RETARGET seconds so it doesn't flip between two.
@@ -729,7 +735,7 @@ func _window_swipe(dt: float) -> void:
 			and pl.global_position.distance_to(window.inside_point) < SWIPE_REACH:
 		swipe_cd = 1.3
 		pl.take_damage(SWIPE_DAMAGE * dmg_mult, global_position)
-		game.sfx.play_at(UndeadEntry.attack_sound(randi()), window.center(), -2, voice_pitch)
+		game.sfx.play_at(_attack_sfx(), window.center(), -2, voice_pitch)
 
 func _play(key: String, blend := 0.2, spd := 1.0) -> void:
 	if ap == null or not anims.has(key): return
@@ -784,7 +790,7 @@ func take_damage(dmg: int, headshot: bool, player, part := "body", force := Vect
 	flash_t = CombatLook.HIT_FLASH_TIME
 	if game and game.fx:
 		var hit_at := global_position + Vector3.UP * (1.55 if headshot else 1.1)
-		game.fx.flesh_flash(hit_at, force)
+		if ztype != "wisp": game.fx.flesh_flash(hit_at, force)
 	# v7.11 gibbing: heavy hits and explosives tear limbs off (legs → crawler) on non-lethal hits
 	if hp > 0 and not headshot:
 		var g := Gib.decide(part, float(dmg) / max_hp, explosive_hit, randf(), arm_lost, crawler)
@@ -799,7 +805,7 @@ func take_damage(dmg: int, headshot: bool, player, part := "body", force := Vect
 	if hp <= 0:
 		die(player, headshot, force, dmg)
 		return
-	_limb_gore(part)
+	if ztype != "wisp": _limb_gore(part)
 	_apply_rim()
 	# stagger: knocked back, slowed, interrupts a wind-up on big hits
 	var heavy := float(dmg) / max_hp * (0.25 if ZombieTypes.is_heavy(ztype) else 1.0)
@@ -863,7 +869,7 @@ static func rim_material(level: int, type := "walker") -> ShaderMaterial:
 	return _rim_mats[key]
 var _wound_lv := -1
 func _apply_rim() -> void:
-	if last_glow: return
+	if last_glow or ztype == "wisp": return   # v10.48: light has no wounds
 	var human := HumanModel.is_human(variant)
 	# v10.28: the human bodies already carry their rot and dried blood in the textures
 	var lv := maxi(wound_level(float(hp) / maxf(1.0, float(max_hp))), UndeadLook.base_wound())   # v10.44: humans show wounds from the start too
@@ -880,6 +886,7 @@ func _apply_rim() -> void:
 ## v7.14 blood trail: distance walked since the last drop.
 var trail_dist := 0.0
 func _trail(moved: float) -> void:
+	if ztype == "wisp": return   # v10.48: it leaves no blood
 	trail_dist += moved
 	var hf := float(hp) / maxf(1.0, float(max_hp))
 	if BloodTrail.should_drop(trail_dist, hf, crawler):
@@ -904,7 +911,7 @@ func make_crawler() -> void:
 	if not crawler and state != State.DEAD and can_crawl(): _become_crawler()
 ## zombie_a has a keyframed Crawl clip; zombie_b (simple rig) crawls procedurally: prone body, arms dragging.
 func can_crawl() -> bool:
-	if ztype == "courser": return false
+	if ZombieTypes.is_beast(ztype): return false
 	if HumanModel.is_human(variant): return skel != null   # v10.30: procedural crawl on the human rig
 	return anims.has("Crawl") or (skel != null and skel.find_bone("Body") >= 0)
 var proc_crawl := false
@@ -962,6 +969,10 @@ func _pop_bone(bone: String) -> void:
 func _exit_tree() -> void:
 	if ragdoll: live_ragdolls = maxi(0, live_ragdolls - 1); ragdoll = null
 
+## v10.48: the swing's sound: a voice for the undead, a crackle of static for a wisp.
+func _attack_sfx() -> String:
+	return "alt_shock_v7" if ztype == "wisp" else UndeadEntry.attack_sound(randi())
+
 func head_y() -> float:
 	return ZombieTypes.head_height(ztype, model.scale.y if model else 1.0)   # v10.8 courser fix
 
@@ -979,6 +990,11 @@ func die(player, headshot: bool, force := Vector3.ZERO, dmg := 0) -> void:
 		game.fx.sparks(global_position + Vector3.UP, Vector3.UP, AltAmmo.COLORS[AltAmmo.FREEZE], 18, 0.6, 5.0)
 		game.sfx.play_at("shatter_v7", global_position + Vector3.UP, -2)
 	velocity = Vector3.ZERO
+	if ztype == "wisp":   # v10.48: it bursts into sparks and is gone; no body, no blood
+		_wisp_burst()
+		queue_free()
+		if game: game.on_zombie_killed(self, player, headshot, knifed)
+		return
 	if game and game.fx: game.fx.kill_burst(global_position + Vector3.UP * (head_y() if headshot else 1.1), headshot)   # v10.7
 	if ztype == "bloater":
 		_burst()
@@ -1011,6 +1027,15 @@ func die(player, headshot: bool, force := Vector3.ZERO, dmg := 0) -> void:
 		game.on_zombie_killed(self, player, headshot, knifed)
 		if eye_light: eye_light.queue_free()
 		if ZombieTypes.is_heavy(ztype): game.sfx.play_at("brute_roar", global_position + Vector3.UP * 2, 2, 0.8)
+
+## v10.48 Static Wisp death: a flash of sparks and a crackle where its core was.
+func _wisp_burst() -> void:
+	if game == null: return
+	var at := global_position + Vector3.UP * ZombieTypes.WISP_CORE_Y
+	if game.fx:
+		game.fx.sparks(at, Vector3.UP, WispModel.GLOW, 26, 0.5, 6.0, 0.04)
+		game.fx.sparks(at, Vector3.DOWN, WispModel.CORE, 12, 0.3, 3.0, 0.03)
+	if game.sfx: game.sfx.play_at("emp_burst_v13", at, -6, randf_range(1.3, 1.6))
 
 ## Bloater pop: toxic burst that hurts the player nearby and leaves a lingering gas cloud.
 func _burst() -> void:
@@ -1170,7 +1195,7 @@ func _physics_process(dt: float) -> void:
 						and _flat_dist(pl.global_position) < SWIPE_REACH + 0.6 and pl.global_position.distance_to(window.inside_point) < SWIPE_REACH:
 					swipe_cd = 1.3
 					pl.take_damage(SWIPE_DAMAGE * dmg_mult, global_position)
-					game.sfx.play_at(UndeadEntry.attack_sound(randi()), window.center(), -2, voice_pitch)
+					game.sfx.play_at(_attack_sfx(), window.center(), -2, voice_pitch)
 				t -= dt
 				if t <= 0.0:
 					t = randf_range(0.9, 1.4)
@@ -1233,7 +1258,7 @@ func _physics_process(dt: float) -> void:
 					if d < (1.25 if crawler else 1.75) and dy < 1.6 and not pl.is_downed and game.melee_clear(global_position, pl.global_position):
 						pl.take_damage((CRAWLER_DAMAGE if crawler else SWIPE_DAMAGE) * dmg_mult, global_position)
 						if ZombieTypes.is_heavy(ztype): pl.add_trauma(0.5)
-						game.sfx.play_at(UndeadEntry.attack_sound(randi()), global_position + Vector3.UP, -2, voice_pitch)
+						game.sfx.play_at(_attack_sfx(), global_position + Vector3.UP, -2, voice_pitch)
 					else:
 						game.sfx.play_at("swipe_miss", global_position + Vector3.UP, -8, randf_range(0.9, 1.1))
 			elif lunge_t > 0.0:
@@ -1285,8 +1310,10 @@ func _rise_visual(dt: float) -> bool:
 		drop_v -= 18.0 * dt
 		model.position.y = maxf(0.0, model.position.y + drop_v * dt)
 		if model.position.y <= 0.0 and drop_v < -1.0:
-			drop_v = 0.0; game.fx.dirt_burst(global_position)
-			game.sfx.play_at("land_thud", global_position, -6, randf_range(0.8, 1.0))
+			drop_v = 0.0
+			if ztype != "wisp":   # a wisp floats down; nothing hits the ground
+				game.fx.dirt_burst(global_position)
+				game.sfx.play_at("land_thud", global_position, -6, randf_range(0.8, 1.0))
 			_play("Idle", 0.1)
 	else:
 		# v7.10: staged claw-out — lurches up in jolts, kicking dirt each heave
@@ -1506,7 +1533,7 @@ func _nav_move(target: Vector3, dt: float, set_target := true) -> void:
 	_face(global_position + dir)
 	_trail(before.distance_to(global_position))
 	step_cd -= dt * speed
-	if step_cd <= 0.0:
+	if step_cd <= 0.0 and ztype != "wisp":
 		step_cd = 0.55 if not crawler else 0.8
 		if game.player and global_position.distance_to(game.player.global_position) < 14.0:
 			game.sfx.play_at("drag" if crawler else "step%d" % (randi() % 3 + 1), global_position, -12, randf_range(0.8, 1.0))
