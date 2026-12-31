@@ -1,6 +1,6 @@
 # Assets & licenses
 
-VICTOR ZOMBIES (by Victorious Framework; repository name `victorops-zombies`) is 100% original IP. No assets, audio, names, maps or code from any other game franchise are used or referenced. Every third-party asset below is CC0 1.0 (public domain dedication).
+VICTOR ZOMBIES (by Victorious Framework; repository name `victorops-zombies`) is 100% original IP. No assets, audio, names, maps or code from any other game franchise are used or referenced. Every third-party asset below is CC0 1.0 (public domain dedication), except the recorded sounds added in v10.45, which are CC BY 4.0 and credited below and in the game's How to play > Credits.
 
 ## 3D models (`assets/models/`, fetched by `tools/fetch_models.py`, list in `assets/models/SOURCES.tsv`)
 
@@ -109,6 +109,7 @@ Derived files (original work on top of the CC0 sources): `*_Rot.png` (rot, wound
 | Asset | Source | License |
 |---|---|---|
 | Map layout, gun arms/sleeves, sights, machines, Forge, decals, particles, gibs | Built in GDScript from Godot primitives (`scripts/game/*.gd`) | Original, same license as repo |
+| v10.45 recorded sounds: footsteps (`step1-3`, `land_thud`), shell casings (`shell1-2`), bullet and knife hits (`thwack`, `knife_hit`, `knife_swing`), headshot and gore (`headshot_pop`, `gore`), reload cloth, zombie voices (`groan_v106_1-6`, `attack_v106_1-3`) and the main breaker (`lever_pull`) | "Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0, from Meta's repository github.com/facebookincubator/meta-open-sound (files renamed to the UCS naming convention there; OGG previews transcoded from the original WAVs). Cut, mixed, made mono 22.05 kHz and levelled by `tools/import_meta_sounds.py` | CC BY 4.0: credit kept here and in the game |
 | All sound effects, 3D groans/footsteps, music loop, round sting (`audio/*.wav`) | Synthesized by `tools/gen_audio.py` (Python + numpy DSP, no samples) | Original, same license as repo |
 | Feel-pass sounds: hit thwack, headshot pop, kill confirm, slide, crate tink/ready, Phantom laugh, power-up stings, downed, forge done | Synthesized by `tools/gen_audio_feel.py` (numpy formant/tone synthesis, no samples, no voice recordings) | Original, same license as repo |
 | v4 polish sounds: groan4/groan5, lunge screech, swipe miss, dirt rise, land thud, heartbeat, mag release, reload cloth, rack, shot punch | Synthesized by `tools/gen_audio_v4.py` (numpy noise/formant synthesis, no samples, no voice recordings) | Original, same license as repo |

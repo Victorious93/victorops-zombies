@@ -59,6 +59,10 @@ Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Re
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
+## Status (v10.45.0 — recorded sounds)
+
+**v10.45:** Most sound effects are now real recordings instead of sounds made by code: footsteps, shell casings hitting the floor, bullets and the knife hitting flesh, headshots and gore, the reload, the zombies' groans and attack calls, and a heavy lever for the main breaker. They come from Meta's free "Oculus Audio Pack 01" (CC BY 4.0), credited in How to play > Credits. The gunshots are still made by code for now. Not tried on a phone yet. Version **10.45.0** (code 55). Built on v10.44.
+
 ## Status (v10.44.0 — wounds instead of glow, real-looking hands)
 
 **v10.44:** The undead no longer glow. The pink edge light and pink hair are gone (only the special keeps its pink), human zombies have darker corpse skin with no glow of their own, and every zombie shows dried wounds and bruises from the start, getting bloodier as you hurt them. Your first-person hands now look like hands: skin with knuckles and creases, in a dark jacket sleeve, instead of a single grey shape. Not tried on a phone yet. Version **10.44.0** (code 54). Built on v10.43.
