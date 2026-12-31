@@ -1352,7 +1352,7 @@ func _tells(dt: float) -> void:
 			game.sfx.play_at("bloater_gurgle", global_position + Vector3.UP, -4 if d < 7.0 else -10, randf_range(0.9, 1.05))
 
 func _start_swing() -> void:
-	stuck_in_row = 0
+	stuck_in_row = 0; since_swing = 0.0
 	var heavy := ZombieTypes.is_heavy(ztype)
 	windup_t = ZombieTypes.HEAVY_SWING_WINDUP if heavy else WINDUP
 	cur_anim = ""; _play("Punch", 0.06, 0.9 if heavy else 1.7); attack_anim_t = 0.8 if heavy else 0.5
@@ -1422,6 +1422,13 @@ var chase_watch := ProgressWatch.make(1.5, 1e9, CHASE_GIVE_UP)
 var stuck_in_row := 0
 const STACKED_GIVE_UP := 8.0
 var stacked_t := 0.0
+## v10.46: the last zombies of a round that chase for LAST_GIVE_UP s without one swing re-enter from a window.
+## A CI round sat for ten minutes on one walker pacing at the foot of the stairs 4.8 m from its target: inside
+## CHASE_FAR, walking all the time, so neither watch above ever fired. Only with LAST_FEW or fewer left, so a
+## crowd queuing behind the front row is never touched.
+const LAST_GIVE_UP := 25.0
+const LAST_FEW := 3
+var since_swing := 0.0
 func _unstick(dt: float, goal: Vector3) -> void:
 	if game and game.has_method("in_dome") and game.in_dome(goal):   # v10.46: waiting at a Haven Dome is not being stuck
 		watch.reset(); chase_watch.reset(); last_pos = global_position; return
@@ -1440,6 +1447,11 @@ func _unstick(dt: float, goal: Vector3) -> void:
 		if stacked_t > STACKED_GIVE_UP: verdict = "respawn"; stacked_t = 0.0
 	else:
 		stacked_t = 0.0
+	if state == State.CHASE and d > 2.0 and game and game.get("zombies") != null and game.zombies.size() <= LAST_FEW:
+		since_swing += dt
+		if since_swing > LAST_GIVE_UP: verdict = "respawn"
+	else:
+		since_swing = 0.0
 	if state == State.CHASE:
 		var other_floor := absf(goal.y - global_position.y) > 1.6   # e.g. on the upper floor right above you
 		if d < CHASE_FAR and not other_floor: chase_watch.reset()
@@ -1458,7 +1470,7 @@ func _unstick(dt: float, goal: Vector3) -> void:
 			global_position = window.spawn_point + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
 			velocity = Vector3.ZERO; knock = Vector3.ZERO
 			state = State.TO_WINDOW; agent.target_position = window.outside_point
-			watch.reset(); chase_watch.reset()
+			watch.reset(); chase_watch.reset(); since_swing = 0.0
 
 func _flat_dist(p: Vector3) -> float:
 	return Vector2(p.x - global_position.x, p.z - global_position.z).length()

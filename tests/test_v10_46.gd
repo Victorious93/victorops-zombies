@@ -41,3 +41,7 @@ func test_ending_shoves_the_waiting_crowd_back_long_enough_to_break_out():
 	assert_gt(HavenDome.SHOVE_STUN, (HavenDome.RADIUS * 2.0) / 7.0, "frozen longer than a run across the dome")
 	assert_gt(HavenDome.SHOVE_SLOW, HavenDome.SHOVE_STUN)
 	assert_gt(HavenDome.SHOVE, HavenDome.BODY)
+
+func test_last_zombies_give_up_on_a_chase_that_goes_nowhere():
+	assert_gt(Zombie.LAST_GIVE_UP, Zombie.CHASE_GIVE_UP, "slower than the far-chase watch, so it only catches what that one misses")
+	assert_lte(Zombie.LAST_FEW, 3, "never the crowd")
