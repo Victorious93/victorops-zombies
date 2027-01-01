@@ -19,8 +19,8 @@ func test_bar_is_bigger_than_v10_40():
 	assert_gte(h.health_bar.size.x, 300.0); assert_gte(h.health_bar.size.y, 24.0)
 
 func test_version_is_10_41():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.48.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=58"))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.49.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=59"))
 
 func test_prompt_splits_into_action_and_price():
 	assert_eq(PromptLook.split("Buy Rifle — 1400 points"), PackedStringArray(["Buy Rifle", "1400 points"]))

@@ -2,8 +2,8 @@ extends GutTest
 ## v10.33: co-op stage M1 rules (docs/coop_scope.md). Solo values stay as they were.
 
 func test_version_is_10_33():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.48.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=58"))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.49.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=59"))
 
 func test_solo_is_unchanged():
 	for r in [1, 5, 10, 20]:

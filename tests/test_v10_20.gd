@@ -23,7 +23,7 @@ func test_launcher_and_energy_guns_keep_their_sounds():
 	ShotSounds.enabled = true
 	assert_eq(ShotSounds.ids("launcher"), ["shot_launcher"])
 	assert_eq(ShotSounds.ids("raygun"), ["shot_nova"])
-	assert_true(ShotSounds.pick("unknown_model", 5).begins_with("shot_pistol_v19_"), "unknown models fall back to the pistol")
+	assert_true(ShotSounds.pick("unknown_model", 5).begins_with("shot_pistol_v49_"), "unknown models fall back to the pistol")
 
 func test_pick_is_stable_and_covers_every_variant():
 	ShotSounds.enabled = true

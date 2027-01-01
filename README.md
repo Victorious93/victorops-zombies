@@ -65,6 +65,10 @@ Automatic fire sits lower in the mix. Consecutive shots alternate samples on the
 
 For optional character lines, put short, dry, non-looping mono PCM WAV recordings in `audio/voices/rook/` or `audio/voices/hollis/` before Godot import and export. Use `reload.wav` for automatic reload on empty, `danger.wav` for low health and `ability.wav` for the character skill. Aim for 1–2 seconds per take. Missing clips are silent. The existing text remains. No microphone permission is needed.
 
+## Status (v10.49.0 — new gun sounds)
+
+**v10.49:** **Reworked gun sounds.** The pistol, SMG, rifle, shotgun and LMG shots are rebuilt (`tools/gen_audio_v49.py`): each one starts from the pressure shape of a real blast wave instead of a burst of noise, the rifle and LMG add a supersonic crack, the slide or bolt clatters after the shot, a close-microphone overload holds the body up, and the sound rolls back off the buildings of the street in slap echoes that fade darker. Still three variants a gun, as loud as before, and still made in code. The reload and action clicks (mag release, mag out, mag in, rack, bolt) are now cut from the recorded Meta audio pack the game already uses and credits. Not heard on a phone yet. Version **10.49.0** (code 59). Built on v10.48.
+
 ## Status (v10.48.0 — Static Wisps)
 
 **v10.48:** The special rounds (round 5, then every 4 to 6 rounds) are now a Static Storm instead of a dog-like pack: Static Wisps, floating knots of crackling blue static, drift in through the windows and shock you up close. Shoot the bright core for a headshot; they burst into sparks with no body left behind. Clearing them still drops a Restock. Not tried on a phone yet. Version **10.48.0** (code 58). Built on v10.47.
