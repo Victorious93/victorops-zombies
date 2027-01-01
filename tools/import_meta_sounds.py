@@ -10,7 +10,7 @@ run this after them if they are ever re-run.
 """
 import os, re, subprocess, sys, tempfile
 
-# key: ([source files], max seconds, mean dB target or None to match the old file)
+# key: ([source files], max seconds, mean dB target or None to match the old file[, start second])
 MAP = {
     "step1": (["FEETHmn_ShoeConcreteWalk_OS_01"], 0.25, None),
     "step2": (["FEETHmn_ShoeConcreteWalk_OS_02"], 0.25, None),
@@ -34,6 +34,16 @@ MAP = {
     "attack_v106_2": (["CREAHmn_OgreHurt_OS_02"], 0.9, None),
     "attack_v106_3": (["CREAHmn_TrollHurt_OS_02"], 0.7, None),
     "lever_pull": (["MECHLvr_LeverPull_OS_01"], 1.2, -16.0),   # new: the main breaker (v10.42)
+    # v10.49: reload and action foley, cut from the pack's switch, latch, lever and drop recordings (each one
+    # starts a few ms before its first click). These replace the code-made clicks from tools/gen_audio_v6.py.
+    "mag_release": (["MECHSwtch_SwitchSmallOn_OS_01"], 0.07, None, 0.0),
+    "mag_out": (["MECHLock_DoorUnlockKey_OS_02"], 0.22, None, 0.205),
+    "mag_out_v6": (["METLHndl_ElectricBoxOpen_OS_01"], 0.30, None, 0.355),
+    "mag_in": (["DOORHdwr_FrontDoorLock_OS_01"], 0.20, None, 0.072),
+    "mag_in_v6": (["PLASImpt_PlasticObjOnMetalDrop_OS_01"], 0.15, -18.2, 0.030),
+    "rack": (["MECHLvr_LeverPull_OS_05"], 0.36, None, 0.0),
+    "bolt": (["MECHLvr_LeverPull_OS_04"], 0.40, None, 0.145),
+    "bolt_v6": (["MECHLvr_LeverPull_OS_06"], 0.36, -17.3, 0.040),
 }
 
 def levels(path):
@@ -45,7 +55,8 @@ def levels(path):
 def mean_db(path): return levels(path)[0]
 
 def main(src):
-    for key, (files, secs, target) in MAP.items():
+    for key, spec in MAP.items():
+        files, secs, target = spec[:3]; start = spec[3] if len(spec) > 3 else 0.0
         dst = os.path.join("audio", key + ".wav")
         tgt = target if target is not None else (mean_db(dst) if os.path.exists(dst) else -18.0)
         ins = []
@@ -56,7 +67,8 @@ def main(src):
         mix = "".join("[%d:a]" % i for i in range(len(files)))
         mix += ("amix=inputs=%d:normalize=0," % len(files)) if len(files) > 1 else "anull,"
         fade_at = max(0.0, secs - min(0.12, secs * 0.3))
-        chain = mix + "pan=mono|c0=0.5*c0+0.5*c1,aresample=22050,atrim=0:%.3f,afade=t=out:st=%.3f:d=%.3f" % (secs, fade_at, secs - fade_at)
+        chain = mix + "pan=mono|c0=0.5*c0+0.5*c1,aresample=22050,atrim=%.3f:%.3f,asetpts=PTS-STARTPTS,afade=t=in:d=0.002,afade=t=out:st=%.3f:d=%.3f" % (
+            start, start + secs, fade_at, secs - fade_at)
         with tempfile.TemporaryDirectory() as td:
             raw = os.path.join(td, "raw.wav")
             subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *ins, "-filter_complex", chain + "[o]",

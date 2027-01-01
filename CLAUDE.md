@@ -68,6 +68,10 @@ compatibility build. Its ideas are ported here as original content.
 
 Original haunted Ashgrove scenery. Scenery._last_service uses TownKit batches, with no new colliders, lamps or gameplay randomness. The upstairs and garage clocks face +Z. Wet treads turn from the floor onto the north wall. The bare tree starts inside the existing fountain spout. Keep the crown above the route. DuskLook controls the silver haze, Game.fog_base shifts it toward rust, and AtmosFx uses noise opacity for High ground mist. Check the stairs, counter and checkpoint at both power states when reviewing on a phone.
 
+## v10.49 notes
+
+- Gun sounds (owner, 2026-12-31: "VictorOps needs updated sound effects"; recordings could not be fetched, owner picked "Improve built-in ones" 2027-01-01). `ShotSounds.GENERATION` 49: shots are `shot_<model>_v49_<1..3>.wav` from `tools/gen_audio_v49.py` (Friedlander blast pulse, N-wave crack on rifle/LMG, two-part noise body, falling-sine thump, struck metal modes for the action, asymmetric soft clip + compressor, slap echoes and a three-band diffuse tail). Levels match the old v19 set over the first 150 ms (`TARGET_RMS`, measured before the v19 files were removed). Reload/action keys `mag_release`, `mag_out`, `mag_out_v6`, `mag_in`, `mag_in_v6`, `rack`, `bolt`, `bolt_v6` now come from the Meta pack via `tools/import_meta_sounds.py` (MAP entries can carry a start second); re-running `tools/gen_audio_v6.py` would overwrite them, so run the import after it.
+
 ## v10.48 notes
 
 - Static Wisps (owner, 2026-12-30: something other than a pack of dogs on the special rounds; answered "Use your picks" 2026-12-31). `WaveSequence.PACK_TYPE` is now "wisp" ("STATIC STORM" banner); the schedule, counts, entry gate and RESTOCK drop are unchanged. The Nightcourser (`courser`) stays in the code for old tests and captures but no longer spawns. A wisp is a `Zombie` with ztype "wisp" (so windows, navmesh, co-op puppets, points and bots all work as for any zombie) and a code-built `WispModel` (core sphere, two additive billboard shells, three orbiting sparks, jagged bolts from `WispModel.zigzag`, `WispDrift` bob and flicker; no light of its own). Its hit capsule floats around `ZombieTypes.WISP_CORE_Y`; a hit within `WISP_CORE_R` of the core is a headshot. `ZombieTypes.is_beast` covers courser and wisp wherever the code means "not an undead person" (no outfit, no crawl, no jaw). No blood anywhere for a wisp: hits spark, death is `_wisp_burst` (sparks + `emp_burst_v13`) and the node is freed; no footsteps, landing thud or dirt; idle and attack sounds are the `alt_shock_v7` crackle.
@@ -228,7 +232,7 @@ Sharper zombies, softer glow (10.29.0 / code 39). `HordeLook.sharp` (default on)
 
 ## v10.20 notes
 
-- Gunshots: `ShotSounds` (scripts/rules/shot_sounds.gd) maps a viewmodel model to sound ids; `Player.try_fire` plays `ShotSounds.pick(model, randi())` (the old `Player.SHOT_SOUND` const is gone). Files: `shot_<gun>_v19_<1..3>.wav` from `tools/gen_audio_v19.py` (deterministic seeds; re-run to regenerate). Toggle `ShotSounds.enabled` for old-vs-new.
+- Gunshots: `ShotSounds` (scripts/rules/shot_sounds.gd) maps a viewmodel model to sound ids; `Player.try_fire` plays `ShotSounds.pick(model, randi())` (the old `Player.SHOT_SOUND` const is gone). Files: `shot_<gun>_v49_<1..3>.wav` from `tools/gen_audio_v49.py` since v10.49 (was v19) (deterministic seeds; re-run to regenerate). Toggle `ShotSounds.enabled` for old-vs-new.
 - Measured with an FFT (power share by band, <150 / 150-600 / 600-2k / 2-6k / >6k Hz): old pistol 90/4/5/1/0, new pistol about 15/31/21/24/9; old rifle 93 % under 150 Hz, new 12 %. Shotgun keeps the most low end (about 36 %). Nobody has listened to them on a phone yet; tune `GUNS` in the generator if they are too bright or too loud.
 - Sfx.MAX_VOICES (4) is per id, so three variants allow up to 12 overlapping shots of one gun; the SMG tail is short (0.32 s) to keep bursts clean.
 

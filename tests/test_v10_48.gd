@@ -44,8 +44,8 @@ func test_model_builds_with_a_core_and_no_rig():
 	root.free()
 
 func test_version_is_10_48():
-	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.48.0")
-	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=58"))
+	assert_eq(ProjectSettings.get_setting("application/config/version"), "10.49.0")
+	assert_true(FileAccess.get_file_as_string("res://export_presets.cfg").contains("version/code=59"))
 
 func test_capsule_stands_on_the_floor_and_covers_the_core():
 	assert_gt(ZombieTypes.WISP_BODY_H, ZombieTypes.WISP_CORE_Y + ZombieTypes.WISP_CORE_R, "the core is inside the capsule")
