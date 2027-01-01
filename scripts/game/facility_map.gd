@@ -124,14 +124,14 @@ func _build_mats() -> void:
 	mats.brick = _pbr("bricks090", Color(0.62, 0.56, 0.54), 0.45)
 	mats.brick_dark = _pbr("bricks090", Color(0.42, 0.4, 0.42), 0.45)
 	mats.wall_brick = mats.brick; mats.wall_ext = mats.brick_dark
-	mats.diner_wall = _pbr("paintedplaster017", Color(0.74, 0.69, 0.58), 0.4)
+	mats.diner_wall = _pbr("paintedplaster017", Color(0.64, 0.67, 0.56), 0.4)
 	mats.store_wall = _pbr("paintedplaster016", Color(0.62, 0.62, 0.58), 0.3)
 	mats.wall = mats.store_wall
 	mats.conc = _pbr("concrete044c", Color(0.72, 0.72, 0.7), 0.5)
 	mats.wall_low = mats.conc
 	mats.kerb = _pbr("concrete034", Color(0.62, 0.62, 0.6), 0.5)
 	mats.floor = _pbr("concrete031", Color(0.6, 0.6, 0.58), 0.3)
-	mats.tile = _pbr("tiles074", Color(0.78, 0.76, 0.72), 0.5)
+	mats.tile = _pbr("tiles074", Color(0.66, 0.69, 0.63), 0.5)
 	mats.woodfloor = _pbr("woodfloor041", Color(0.7, 0.66, 0.6), 0.4)
 	mats.ground = _pbr("asphalt026c", Color(0.56, 0.57, 0.6), 0.22)
 	mats.cobble = _pbr("bricks076c", Color(0.6, 0.6, 0.62), 0.4)
@@ -149,6 +149,8 @@ func _build_mats() -> void:
 	mats.steel = _pbr("metal032", Color(0.46, 0.48, 0.5), 0.8, 0.6)
 	mats.plate = _pbr("diamondplate008c", Color(0.75, 0.75, 0.78), 0.6, 0.85)
 	mats.ceiling = _pbr("paintedplaster017", Color(0.5, 0.5, 0.48), 0.3)
+	for surface in [mats.diner_wall, mats.store_wall, mats.ceiling, mats.conc]:
+		_grimy(surface)
 	mats.roof = _pbr("concrete031", Color(0.34, 0.34, 0.36), 0.3)
 	mats.lamp = _emit(Color(1.0, 0.86, 0.62), LAMP_OFF)
 	mats.lamp_cool = _emit(Color(0.82, 0.9, 1.0), 1.6)
@@ -171,6 +173,7 @@ func _build_mats() -> void:
 	mats.paint = rp
 	var rpy := rp.duplicate() as StandardMaterial3D; rpy.albedo_color = Color(0.95, 0.78, 0.25); mats.paint_yellow = rpy
 	var vn := StandardMaterial3D.new(); vn.albedo_texture = _town("vinyl_red"); vn.roughness = 0.45; vn.uv1_triplanar = true; vn.uv1_scale = Vector3.ONE * 1.6
+	vn.albedo_color = Color(0.64, 0.53, 0.51)
 	mats.vinyl = vn
 	mats.formica = _mat(Color(0.78, 0.74, 0.66), 0.35)
 	mats.chrome = _mat(Color(0.72, 0.74, 0.76), 0.25, 0.9)
@@ -182,7 +185,7 @@ func _build_mats() -> void:
 	mats.sandbag = _mat(Color(0.5, 0.45, 0.34), 1.0)
 	mats.awn_red = _mat(Color(0.5, 0.13, 0.11), 0.9); mats.awn_green = _mat(Color(0.16, 0.3, 0.22), 0.9)
 	mats.awn_cream = _mat(Color(0.66, 0.62, 0.5), 0.9)
-	mats.cream = _mat(Color(0.74, 0.7, 0.6), 0.5); mats.diner_red = _mat(Color(0.56, 0.1, 0.09), 0.4)
+	mats.cream = _mat(Color(0.74, 0.7, 0.6), 0.5); mats.diner_red = _mat(Color(0.36, 0.085, 0.065), 0.4)
 	mats.red_glow = _emit(Color(1.0, 0.12, 0.06), 1.6)
 	mats.amber_glow = _emit(Color(1.0, 0.62, 0.2), 1.4)
 
@@ -449,7 +452,7 @@ var moon_light: DirectionalLight3D
 func build_sky() -> void:
 	if game == null or game.env == null: return
 	var sm := ProceduralSkyMaterial.new()
-	# v10.1 dusk pass: indigo overhead, a narrow dusty-rose band where the sun went down
+	# v10.1 dusk pass: cold cloud cover over the town
 	sm.sky_top_color = DuskLook.SKY_TOP; sm.sky_horizon_color = DuskLook.SKY_HORIZON; sm.sky_curve = DuskLook.SKY_CURVE
 	sm.ground_horizon_color = DuskLook.GROUND_HORIZON; sm.ground_bottom_color = DuskLook.GROUND_BOTTOM
 	sm.sun_angle_max = 0.0; sm.sky_energy_multiplier = DuskLook.SKY_ENERGY
@@ -459,7 +462,7 @@ func build_sky() -> void:
 	if moon_light == null: return
 	var dir := Vector3(-0.35, 0.5, -0.8).normalized()
 	var at := Vector3(18, 0, -8) + dir * 170.0
-	for pair in [[9.0, Color(0.85, 0.9, 1.0, 0.9)], [34.0, Color(0.4, 0.5, 0.8, 0.22)]]:
+	for pair in [[9.0, Color(0.86, 0.92, 0.84, 0.46)], [34.0, Color(0.46, 0.58, 0.59, 0.16)]]:
 		var mi := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2.ONE * pair[0]; mi.mesh = qm
 		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
@@ -473,7 +476,7 @@ func build_sky() -> void:
 
 func _dusk_light() -> void:
 	var sun := DirectionalLight3D.new(); sun.name = "DuskLight"
-	sun.light_color = Color(0.56, 0.64, 0.82); sun.light_energy = 0.95; sun.light_specular = 0.3
+	sun.light_color = Color(0.52, 0.65, 0.69); sun.light_energy = 0.95; sun.light_specular = 0.3
 	sun.rotation_degrees = Vector3(-38, -62, 0); sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 48.0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.light_cull_mask = 0xFFFFF & ~TownKit.INDOOR_LAYER
@@ -766,7 +769,7 @@ func _build_lamps() -> void:
 		kit.outdoor = not inside
 		kit.box(mats.red_glow, Vector3(0.24, 0.14, 0.24), p + Vector3(2, -0.02, 2), 0.0, Vector2.ZERO, false)
 		# soft bounce fill (stand-in for baked GI on mobile): wide, no shadow/specular, brightens with power
-		var bf := light(Vector3(p.x, 1.2, p.z), Color(0.55, 0.6, 0.75), BOUNCE_OFF, 13.0, false)
+		var bf := light(Vector3(p.x, 1.2, p.z), Color(0.51, 0.66, 0.65), BOUNCE_OFF, 13.0, false)
 		bf.light_specular = 0.0; bf.omni_attenuation = 0.7; bf.light_bake_mode = Light3D.BAKE_STATIC
 		bounce_lights.append(bf)
 		if inside: _dust(p + Vector3(0, -1.6, 0), Vector3(6, 1.6, 6))
@@ -1517,7 +1520,7 @@ func set_power(on: bool) -> void:
 	for l in room_lights: l.visible = on
 	for l in emergency_lights: l.base = 0.3 if on else 1.2
 	for l in bounce_lights: l.light_energy = BOUNCE_ON if on else BOUNCE_OFF
-	for l in bounce_lights: l.light_color = Color(1.0, 0.9, 0.76) if on else Color(0.55, 0.6, 0.75)
+	for l in bounce_lights: l.light_color = Color(1.0, 0.9, 0.76) if on else Color(0.51, 0.66, 0.65)
 	for pair in machine_lights:
 		pair[0].light_energy = MACHINE_LIGHT_ON if on else 0.0
 		pair[1].emission_energy_multiplier = MACHINE_PANEL_ON if on else 0.3

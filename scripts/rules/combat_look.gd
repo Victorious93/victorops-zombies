@@ -57,12 +57,12 @@ static func pool_tint(light_color: Color, glow_on: bool) -> Color:
 	return c
 
 ## Sodium flicker: almost steady, with a rare dip — not a disco strobe.
-const FLICKER_DIP_CHANCE := 0.10
+const FLICKER_DIP_CHANCE := 0.16
 const FLICKER_DIP_MIN := 0.58
 const FLICKER_DIP_MAX := 0.84
 const FLICKER_STEADY_MIN := 0.94
 const FLICKER_STEADY_MAX := 1.05
-const FLICKER_DIP_WAIT := Vector2(0.04, 0.16)
+const FLICKER_DIP_WAIT := Vector2(0.22, 0.54)
 const FLICKER_STEADY_WAIT := Vector2(0.7, 2.8)
 
 static func flicker_mul(dip: bool, k: float) -> float:

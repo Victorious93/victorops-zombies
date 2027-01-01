@@ -486,7 +486,7 @@ func _ready() -> void:
 		randomize()
 		net.attach(self)
 
-const SATURATION := 0.94
+const SATURATION := 0.82
 func _build_env() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -1193,7 +1193,7 @@ func _apply_atmosphere() -> void:
 	env.ambient_light_energy = (AMBIENT_ON if facility.power_on else AMBIENT_OFF) * DuskLook.AMBIENT_SCALE * lerpf(1.0, 0.86, k)
 
 func fog_base() -> Color:
-	return BASE_FOG.lerp(Color(0.3, 0.14, 0.12), atmosphere01(round) * 0.7)
+	return BASE_FOG.lerp(Color(0.39, 0.205, 0.145), atmosphere01(round) * 0.82)
 
 func headless_sim() -> bool:
 	return DisplayServer.get_name() == "headless"

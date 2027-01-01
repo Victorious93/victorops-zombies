@@ -79,3 +79,14 @@ func test_round_transition_curves() -> void:
 	assert_almost_eq(DuskLook.round_out_alpha(DuskLook.ROUND_OUT_TIME / 2.0), 0.45, 0.001)
 	assert_eq(DuskLook.round_out_alpha(DuskLook.ROUND_OUT_TIME), 0.0)
 	assert_lt(DuskLook.ROUND_OUT_TIME, Rounds.INTERMISSION, "fades out before the next round")
+
+func test_last_service_details_clear_the_playable_floor():
+	for seat: Vector3 in Scenery.HANGING_CHAIRS:
+		assert_gt(seat.z, FacilityMap.UPPER_Z1)
+		assert_gt(seat.x, FacilityMap.STAIRS.max() + FacilityMap.STAIR_W)
+		assert_gt(seat.y, 3.0)
+		assert_lt(seat.y + 1.0, FacilityMap.DINER_H)
+	for sheet in AtmosLook.FOG_SHEETS:
+		assert_lt(sheet[0].y, 0.7)
+	assert_gt(DuskLook.FOG_COLOR.g, DuskLook.FOG_COLOR.r)
+	assert_gt(DuskLook.SKY_HORIZON.g, DuskLook.SKY_HORIZON.r)
