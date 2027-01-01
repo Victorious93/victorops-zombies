@@ -1,6 +1,33 @@
 class_name Sfx
 extends Node
-## Tiny audio helper. All sounds are synthesised by tools/gen_audio.py (original).
+## Combat mix and optional local character recordings.
+var callout: AudioStreamPlayer
+var next_line_ms := 0
+
+static func first_layer(heard: Dictionary, layer: String) -> bool:
+	if heard.has(layer): return false
+	heard[layer] = true
+	return true
+
+func speak(character: String, event: String) -> float:
+	if not Characters.ALL.has(character) or event not in ["reload", "danger", "ability"]: return 0.0
+	if callout and callout.playing: return 0.0
+	if event != "danger" and Time.get_ticks_msec() < next_line_ms: return 0.0
+	var path := "res://audio/voices/%s/%s.wav" % [character, event]
+	if not ResourceLoader.exists(path): return 0.0
+	var clip := load(path) as AudioStreamWAV
+	if clip == null or clip.loop_mode != AudioStreamWAV.LOOP_DISABLED: return 0.0
+	if not callout:
+		callout = AudioStreamPlayer.new()
+		add_child(callout)
+	callout.stream = clip
+	callout.play()
+	next_line_ms = Time.get_ticks_msec() + 8000
+	return clip.get_length()
+
+func combat_gain(sound: String) -> float:
+	if callout and callout.playing and sound.begins_with("shot_"): return -5.0
+	return 0.0
 
 var cache := {}
 var ambient: AudioStreamPlayer
@@ -37,7 +64,7 @@ func play(sound: String, volume_db := 0.0, pitch := 1.0) -> void:
 	if not _claim(sound): return
 	pitch = vary(pitch, sound)
 	var p := AudioStreamPlayer.new()
-	p.stream = stream(sound); p.volume_db = volume_db; p.pitch_scale = pitch
+	p.stream = stream(sound); p.volume_db = volume_db + combat_gain(sound); p.pitch_scale = pitch
 	add_child(p); p.play()
 	p.finished.connect(func(): _release(sound); p.queue_free())
 

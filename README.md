@@ -59,6 +59,12 @@ Tagged v10 pre-releases, oldest first (the v4 to v7.14 test builds are on the Re
 - [`AGENTS.md`](AGENTS.md) — Project rules, Android spec, build/test commands, and report-back format.
 - [`TASKS.md`](TASKS.md) — Concrete open tasks with acceptance criteria.
 
+## Combat audio
+
+Automatic fire sits lower in the mix. Consecutive shots alternate samples on the five conventional weapon families. A pellet spread or penetrating shot now plays each impact layer once, so a later headshot or kill still comes through.
+
+For optional character lines, put short, dry, non-looping mono PCM WAV recordings in `audio/voices/rook/` or `audio/voices/hollis/` before Godot import and export. Use `reload.wav` for automatic reload on empty, `danger.wav` for low health and `ability.wav` for the character skill. Aim for 1–2 seconds per take. Missing clips are silent. The existing text remains. No microphone permission is needed.
+
 ## Status (v10.48.0 — Static Wisps)
 
 **v10.48:** The special rounds (round 5, then every 4 to 6 rounds) are now a Static Storm instead of a dog-like pack: Static Wisps, floating knots of crackling blue static, drift in through the windows and shock you up close. Shoot the bright core for a headshot; they burst into sparks with no body left behind. Clearing them still drops a Restock. Not tried on a phone yet. Version **10.48.0** (code 58). Built on v10.47.

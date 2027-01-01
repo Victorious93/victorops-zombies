@@ -44,3 +44,27 @@ func test_player_fires_through_shot_sounds():
 	var src := FileAccess.get_file_as_string("res://scripts/game/player.gd")
 	assert_true(src.contains("ShotSounds.pick(model, randi())"))
 	assert_false(src.contains("SHOT_SOUND"))
+
+func test_burst_never_repeats_a_variant_and_singletons_still_work():
+	for model in ShotSounds.NEW:
+		for id in ShotSounds.ids(model):
+			var next := ShotSounds.avoid_repeat(model, id, id)
+			assert_ne(next, id)
+			assert_has(ShotSounds.ids(model), next)
+	assert_eq(ShotSounds.avoid_repeat("launcher", "shot_launcher", "shot_launcher"), "shot_launcher")
+
+func test_pellets_share_layers_but_late_kills_still_sound():
+	var heard := {}
+	assert_true(Sfx.first_layer(heard, "impact"))
+	assert_false(Sfx.first_layer(heard, "impact"))
+	assert_true(Sfx.first_layer(heard, "head"))
+	assert_true(Sfx.first_layer(heard, "kill"))
+	assert_false(Sfx.first_layer(heard, "kill"))
+	assert_true(Sfx.first_layer({}, "impact"))
+
+func test_unavailable_voice_does_not_duck_shots():
+	var mix := Sfx.new()
+	assert_eq(mix.speak("unknown", "reload"), 0.0)
+	assert_eq(mix.speak("rook", "unknown"), 0.0)
+	assert_eq(mix.combat_gain("shot_smg"), 0.0)
+	mix.free()

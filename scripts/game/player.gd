@@ -48,6 +48,7 @@ var use_repeat := 0.0
 const USE_REPEAT := 0.45   ## seconds between hold-to-use ticks (one board per tick)
 var step_t := 0.0
 var reload_beats := {}
+var last_shot_id := ""
 var sens := 1.0
 var invert_y := false   ## Settings > Invert vertical look
 var aim_assist := true
@@ -460,11 +461,12 @@ func try_fire(moving: bool) -> void:
 	var spread := deg_to_rad(w.spread_deg) * lerpf(1.0, 0.3 * (Perks.MARKSMAN_ADS_SPREAD if perks.get("marksman", false) else 1.0), ads01) * (1.4 if moving else 1.0) * (1.6 if slide_t > 0.0 else 1.0)
 	var origin := cam.global_position
 	var fwd := -cam.global_basis.z
+	var heard := {}  # one set of impacts across pellets and penetrations
 	for i in w.pellets:
 		var d := fwd.rotated(cam.global_basis.x, randf_range(-spread, spread)).rotated(cam.global_basis.y, randf_range(-spread, spread))
-		game.hitscan(self, origin, d.normalized(), w)
+		game.hitscan(self, origin, d.normalized(), w, heard)
 	if not game.paks.infinite_ammo() and a.fire():
-		game.bark(Barks.RELOAD)
+		if local: game.bark(Barks.RELOAD)
 		_start_reload_sfx()
 	elif a.by_shell() and a.rounds > 0:
 		get_tree().create_timer(PUMP_DELAY, true, true).timeout.connect(func(): if is_instance_valid(self) and weapon() == w: _pump())
@@ -480,10 +482,13 @@ func try_fire(moving: bool) -> void:
 	vm.fire((0.5 + w.recoil * 0.15) * w.kick_mult() * first)
 	add_trauma((0.06 + w.recoil * 0.025 * (0.5 if ads else 1.0)) * w.kick_mult() * first)
 	fov_kick = minf(fov_kick + (0.8 + w.weight * 1.2) * first, 5.0)
-	if (first > 1.2 or w.weight >= 1.2) and w.id != Weapons.ALIEN: _sfx("shot_punch", -8.0 + w.weight * 3.0, randf_range(0.9, 1.05) / sqrt(w.weight))
+	if (first > 1.2 or w.weight >= 1.2) and w.id != Weapons.ALIEN: _sfx("shot_punch", -11.0 + minf(w.weight, 1.5) * 2.0, randf_range(0.9, 1.05) / sqrt(w.weight))
 	var model: String = vm.model_name
 	if w.id == Weapons.ALIEN: _sfx("shot_reaper_v12", -6.0, randf_range(0.92, 1.08) * lerpf(0.85, 1.05, spin))
-	else: _sfx(ShotSounds.pick(model, randi()), -7.0 if w.automatic else -4.0, randf_range(0.97, 1.03) * (0.88 if w.tier > 0 else 1.0))   # v10.20 variants
+	else:
+		last_shot_id = ShotSounds.avoid_repeat(model, ShotSounds.pick(model, randi()), last_shot_id)
+		var pitch := ShotSounds.pitch_scale(model) * randf_range(0.98, 1.02)
+		_sfx(last_shot_id, -9.0 if w.automatic else -5.0, pitch * (0.88 if w.tier > 0 else 1.0))
 	if w.tier > 0: _sfx("shot_energy", -16, 1.6)
 	if w.id == Weapons.QUEST_WONDER: _sfx("gloam_fire_v7", -2, randf_range(0.95, 1.05))
 	if model != "raygun" and model != "launcher":
@@ -552,7 +557,7 @@ func take_damage(d: float, from := Vector3.INF) -> void:
 	add_trauma(0.35)
 	if local: game.hud.damage_flash(_dir_angle(from), from)
 	_sfx("hurt", -3)
-	if low_trigger.check(health, max_health): game.bark(Barks.DANGER)
+	if local and low_trigger.check(health, max_health): game.bark(Barks.DANGER)
 	if health <= 0.0:
 		health = 0.0
 		go_down()

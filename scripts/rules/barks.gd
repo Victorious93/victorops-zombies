@@ -1,5 +1,5 @@
 class_name Barks
-## Text callouts (no voice audio), shared by every character. Original lines.
+## Text callouts (optional character recordings), shared by every character. Original lines.
 const DANGER := "They're on me!"
 const RELOAD := "Reloading!"
 const GAME_OVER := "The annex goes dark."
